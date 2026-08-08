@@ -23,8 +23,21 @@ class CodeEvidence(StrictModel):
     excerpt_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
 
 
+class GherkinCriterion(StrictModel):
+    given: str = Field(min_length=1)
+    when: str = Field(min_length=1)
+    then: str = Field(min_length=1)
+
+
+class RequirementPoint(StrictModel):
+    requirement_id: str = Field(min_length=1)
+    statement: Claim
+    acceptance_criteria: list[GherkinCriterion] = Field(min_length=1)
+
+
 class RequirementSet(StrictModel):
     claims: list[Claim] = Field(min_length=1)
+    points: list[RequirementPoint] = Field(default_factory=list)
 
 
 class MappingResult(StrictModel):

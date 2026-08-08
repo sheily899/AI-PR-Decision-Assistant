@@ -1,0 +1,18 @@
+[
+  {
+    "pattern_id": "authorization-sensitive-action",
+    "keywords": ["authorization", "permission", "administrator", "refund"],
+    "questions": [
+      "Which actor is allowed to perform the action?",
+      "What observable result is required when authorization fails?"
+    ]
+  },
+  {
+    "pattern_id": "destructive-or-financial-operation",
+    "keywords": ["delete", "payment", "refund", "transfer"],
+    "questions": [
+      "Is the operation idempotent?",
+      "Which audit evidence must be retained?"
+    ]
+  }
+]

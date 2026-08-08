@@ -122,8 +122,8 @@ T1 真实 PR smoke 骨架
 
 **验证方式：** `pytest tests/test_requirement_interpreter.py -v`；检查两个 Case 的 trace。  
 **依赖：** Task 3  
-**涉及文件：** `src/pr_decision/agents/requirement.py`、`src/pr_decision/prompts/requirement.md`、`src/pr_decision/tools/risk_patterns.py`、`knowledge/security-risk-patterns.yaml`、`tests/test_requirement_interpreter.py`  
-**规模评级：** M（5 个文件）  
+**涉及文件：** `src/pr_decision/models.py`、`src/pr_decision/agents/__init__.py`、`src/pr_decision/agents/requirement.py`、`src/pr_decision/prompts/requirement.md`、`src/pr_decision/tools/__init__.py`、`src/pr_decision/tools/risk_patterns.py`、`knowledge/security-risk-patterns.yaml`、`tests/test_requirement_interpreter.py`  
+**规模评级：** M（8 个文件）  
 **预计：** 0.40 人日
 
 #### Task 5: 实现 Requirement-aware Diff Selection 与基础映射

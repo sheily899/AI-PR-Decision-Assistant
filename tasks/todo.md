@@ -29,7 +29,7 @@
 
 ## Phase 2: 三 Agent 的真实最小能力
 
-- [ ] **Task 4：Requirement Agent 注册风险模式工具**（M，预计：0.40 人日）
+- [x] **Task 4：Requirement Agent 注册风险模式工具**（M，预计：0.40 人日）
   - 描述：生成可追溯需求/Gherkin，由模型经 StructuredAction 决定是否查风险模式。
   - 验收：①L1/L2 可追溯；②充分/不足输入 action 可不同；③最多 3 次并可降级。
   - 验证：`pytest tests/test_requirement_interpreter.py -v`；检查 trace。
