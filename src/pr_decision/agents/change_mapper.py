@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, ValidationError
+
+from pr_decision.diff_parser import ParsedHunk, parse_unified_diff
+from pr_decision.diff_selector import select_hunks
+from pr_decision.model_provider import ModelProvider
+from pr_decision.models import Claim, CodeEvidence, MappingResult, RequirementSet, StrictModel
+from pr_decision.tool_loop import ToolLoop, ToolLoopMetrics
+from pr_decision.tool_trace import TraceEvent
+
+PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "change_mapper.md"
+
+
+class InvalidMappingOutputError(RuntimeError):
+    """Raised when a completed Change Mapper result violates its output contract."""
+
+
+class MappingFinalOutput(StrictModel):
+    claims: list[Claim] = Field(min_length=1)
+    coverage_status: Literal["covered", "uncovered", "not_assessable"]
+
+
+class ChangeMappingResult(StrictModel):
+    status: Literal["completed", "degraded"]
+    mapping: MappingResult | None = None
+    limitations: list[str] = Field(default_factory=list)
+    trace: list[TraceEvent]
+    metrics: ToolLoopMetrics
+
+
+class ChangeMapper:
+    def __init__(self, *, provider: ModelProvider) -> None:
+        self._loop = ToolLoop(provider=provider, tools={}, max_tool_calls=0)
+
+    def run(
+        self,
+        *,
+        requirements: RequirementSet,
+        patch: str,
+        input_level: Literal["L1", "L2", "L3"],
+        max_tokens: int,
+    ) -> ChangeMappingResult:
+        selection = select_hunks(
+            parse_unified_diff(patch),
+            requirements,
+            max_tokens=max_tokens,
+        )
+        if not selection.selected_hunks:
+            return ChangeMappingResult(
+                status="degraded",
+                limitations=["No Diff hunk fit within the selection budget."],
+                trace=[],
+                metrics=ToolLoopMetrics(
+                    structured_action_attempts=0,
+                    schema_validation_failures=0,
+                    schema_validation_failure_rate=0.0,
+                    repair_retries=0,
+                    repair_retry_rate=0.0,
+                    tool_calls=0,
+                ),
+            )
+
+        evidence = _build_evidence(selection.selected_hunks)
+        loop_result = self._loop.run(
+            {
+                "system_prompt": PROMPT_PATH.read_text(encoding="utf-8"),
+                "input_level": input_level,
+                "requirements": requirements.model_dump(mode="json"),
+                "selected_hunks": [
+                    {
+                        "evidence_id": item.evidence_id,
+                        "file_path": item.file_path,
+                        "line_start": item.line_start,
+                        "line_end": item.line_end,
+                        "excerpt": hunk.excerpt,
+                    }
+                    for item, hunk in zip(evidence, selection.selected_hunks, strict=True)
+                ],
+                "omitted_files": selection.omitted_files,
+            }
+        )
+        if loop_result.status == "degraded":
+            return ChangeMappingResult(
+                status="degraded",
+                limitations=[loop_result.limitation or "Change mapping was limited."],
+                trace=loop_result.trace,
+                metrics=loop_result.metrics,
+            )
+
+        try:
+            output = MappingFinalOutput.model_validate(loop_result.final_result)
+            _validate_mapping_contract(output, input_level, requirements, evidence)
+        except (ValidationError, ValueError) as error:
+            raise InvalidMappingOutputError(
+                "Change Mapper returned an invalid MappingResult"
+            ) from error
+
+        return ChangeMappingResult(
+            status="completed",
+            mapping=MappingResult(
+                claims=output.claims,
+                evidence=evidence,
+                coverage_status=output.coverage_status,
+                omitted_files=selection.omitted_files,
+            ),
+            trace=loop_result.trace,
+            metrics=loop_result.metrics,
+        )
+
+
+def _build_evidence(hunks: list[ParsedHunk]) -> list[CodeEvidence]:
+    evidence: list[CodeEvidence] = []
+    for index, hunk in enumerate(hunks, start=1):
+        line_start = max(1, hunk.new_start)
+        line_end = max(line_start, line_start + max(1, hunk.new_count) - 1)
+        digest = hashlib.sha256(hunk.excerpt.encode("utf-8")).hexdigest()
+        evidence.append(
+            CodeEvidence(
+                evidence_id=f"EV-HUNK-{index:03d}",
+                file_path=hunk.file_path,
+                line_start=line_start,
+                line_end=line_end,
+                source="diff",
+                excerpt_hash=f"sha256:{digest}",
+            )
+        )
+    return evidence
+
+
+def _validate_mapping_contract(
+    output: MappingFinalOutput,
+    input_level: Literal["L1", "L2", "L3"],
+    requirements: RequirementSet,
+    evidence: list[CodeEvidence],
+) -> None:
+    if input_level == "L3" and output.coverage_status != "not_assessable":
+        raise ValueError("L3 mapping must use not_assessable")
+    allowed_ids = {
+        *(item.evidence_id for item in evidence),
+        *(evidence_id for claim in requirements.claims for evidence_id in claim.evidence_ids),
+    }
+    code_evidence_ids = {item.evidence_id for item in evidence}
+    for claim in output.claims:
+        if not set(claim.evidence_ids) <= allowed_ids:
+            raise ValueError("mapping claim cites unknown evidence")
+        if not set(claim.evidence_ids) & code_evidence_ids:
+            raise ValueError("mapping claim requires Diff evidence")

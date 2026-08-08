@@ -43,6 +43,10 @@ class RequirementSet(StrictModel):
 class MappingResult(StrictModel):
     claims: list[Claim] = Field(min_length=1)
     evidence: list[CodeEvidence] = Field(min_length=1)
+    coverage_status: Literal["covered", "uncovered", "not_assessable"] = (
+        "not_assessable"
+    )
+    omitted_files: list[str] = Field(default_factory=list)
 
 
 class RiskAssessment(StrictModel):

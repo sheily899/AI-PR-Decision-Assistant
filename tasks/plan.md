@@ -137,8 +137,8 @@ T1 真实 PR smoke 骨架
 
 **验证方式：** `pytest tests/test_diff_mapping.py -v`；人工抽查 evidence 行号。  
 **依赖：** Task 2、Task 4  
-**涉及文件：** `src/pr_decision/diff_parser.py`、`src/pr_decision/diff_selector.py`、`src/pr_decision/agents/change_mapper.py`、`src/pr_decision/prompts/change_mapper.md`、`tests/test_diff_mapping.py`  
-**规模评级：** M（5 个文件）  
+**涉及文件：** `src/pr_decision/models.py`、`src/pr_decision/diff_parser.py`、`src/pr_decision/diff_selector.py`、`src/pr_decision/agents/change_mapper.py`、`src/pr_decision/prompts/change_mapper.md`、`tests/test_diff_mapping.py`  
+**规模评级：** M（6 个文件）  
 **预计：** 0.50 人日
 
 #### Task 5a: 收敛 Context Resolver 的完整 L0–L3 输入分级

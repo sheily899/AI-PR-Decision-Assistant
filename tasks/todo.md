@@ -35,7 +35,7 @@
   - 验证：`pytest tests/test_requirement_interpreter.py -v`；检查 trace。
   - 依赖：Task 3；文件：agent、prompt、tool、patterns、test。
 
-- [ ] **Task 5：Diff Selection 与基础 Change Mapping**（M，预计：0.50 人日）
+- [x] **Task 5：Diff Selection 与基础 Change Mapping**（M，预计：0.50 人日）
   - 描述：解析/压缩 Diff，输出可回查 coverage 与 evidence，不写临时触发器。
   - 验收：①evidence/omitted 可查；②L1/L2 有 mapping、L3 降级；③选择确定性。
   - 验证：`pytest tests/test_diff_mapping.py -v`；抽查行号。

@@ -1,0 +1,137 @@
+import hashlib
+
+import pytest
+
+from pr_decision.agents.change_mapper import ChangeMapper
+from pr_decision.diff_parser import DiffParseError, parse_unified_diff
+from pr_decision.diff_selector import select_hunks
+from pr_decision.model_provider import FakeProvider
+from pr_decision.models import Claim, RequirementSet
+
+PATCH = """diff --git a/src/payments.py b/src/payments.py
+--- a/src/payments.py
++++ b/src/payments.py
+@@ -10,2 +10,3 @@ def refund():
+ def refund():
++    check_permission()
+     send_money()
+diff --git a/docs/readme.md b/docs/readme.md
+--- a/docs/readme.md
++++ b/docs/readme.md
+@@ -1,2 +1,10 @@
+ # Guide
++This deliberately long documentation paragraph consumes the remaining deterministic selection budget.
++Another long documentation line describes unrelated formatting and usage details for readers.
++A third unrelated documentation line ensures this hunk is omitted rather than silently discarded.
+"""
+
+
+def requirement_set(*, basis: str = "explicit") -> RequirementSet:
+    return RequirementSet(
+        claims=[
+            Claim(
+                value="Refunds require a permission check.",
+                confidence=1.0,
+                basis=basis,
+                evidence_ids=["REQ-001"],
+            )
+        ]
+    )
+
+
+def mapping_provider(*, coverage_status: str = "covered") -> FakeProvider:
+    return FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {
+                    "coverage_status": coverage_status,
+                    "claims": [
+                        {
+                            "value": "The selected refund hunk adds a permission check.",
+                            "confidence": 0.9,
+                            "basis": "tool_observed",
+                            "evidence_ids": ["REQ-001", "EV-HUNK-001"],
+                        }
+                    ],
+                },
+                "reason": "The selected hunk is sufficient for a basic mapping.",
+            }
+        ]
+    )
+
+
+def test_l1_mapping_has_retraceable_evidence_and_records_omitted_files() -> None:
+    result = ChangeMapper(provider=mapping_provider()).run(
+        requirements=requirement_set(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=60,
+    )
+
+    assert result.status == "completed"
+    assert result.mapping is not None
+    assert result.mapping.coverage_status == "covered"
+    assert result.mapping.omitted_files == ["docs/readme.md"]
+    evidence = result.mapping.evidence[0]
+    assert evidence.file_path == "src/payments.py"
+    assert evidence.line_start == 10
+    assert evidence.line_end == 12
+    selected_excerpt = """@@ -10,2 +10,3 @@ def refund():
+ def refund():
++    check_permission()
+     send_money()"""
+    assert selected_excerpt in PATCH
+    assert evidence.excerpt_hash == "sha256:" + hashlib.sha256(
+        selected_excerpt.encode("utf-8")
+    ).hexdigest()
+
+
+def test_l2_requirement_receives_a_mapping() -> None:
+    result = ChangeMapper(provider=mapping_provider()).run(
+        requirements=requirement_set(basis="inferred"),
+        patch=PATCH,
+        input_level="L2",
+        max_tokens=60,
+    )
+
+    assert result.status == "completed"
+    assert result.mapping is not None
+    assert result.mapping.claims[0].basis == "tool_observed"
+
+
+def test_l3_mapping_uses_not_assessable() -> None:
+    result = ChangeMapper(
+        provider=mapping_provider(coverage_status="not_assessable")
+    ).run(
+        requirements=requirement_set(),
+        patch=PATCH,
+        input_level="L3",
+        max_tokens=60,
+    )
+
+    assert result.mapping is not None
+    assert result.mapping.coverage_status == "not_assessable"
+
+
+def test_hunk_selection_is_deterministic_for_the_same_input() -> None:
+    hunks = parse_unified_diff(PATCH)
+
+    first = select_hunks(hunks, requirement_set(), max_tokens=60)
+    second = select_hunks(hunks, requirement_set(), max_tokens=60)
+
+    assert first == second
+    assert [hunk.file_path for hunk in first.selected_hunks] == ["src/payments.py"]
+
+
+def test_parser_rejects_a_traversal_target_path() -> None:
+    malicious_patch = """diff --git a/a.py b/../../secret.py
+--- a/a.py
++++ b/../../secret.py
+@@ -1 +1 @@
+-old
++new
+"""
+
+    with pytest.raises(DiffParseError, match="safe relative path"):
+        parse_unified_diff(malicious_patch)
