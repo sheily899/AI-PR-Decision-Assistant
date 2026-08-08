@@ -78,7 +78,7 @@
   - 验证：`python scripts/validate_dataset.py datasets/showcase/manifest.jsonl`；人工复核 PR/SHA。
   - 依赖：Task 1、Task 8；文件：两个 Case、manifest、validator。
 
-- [ ] **Task 10：基础评分与 Diff-only 核心消融**（M，预计：0.60 人日）
+- [x] **Task 10：基础评分与 Diff-only 核心消融**（M，预计：0.60 人日）
   - 描述：计算质量、搜索范围、成本和 Schema 失败率，至少完成 Requirement+Diff 对比 Diff-only。
   - 验收：①逐 Case/聚合报告；②保留失败/退化 Case；③不声称 30% 时间提升。
   - 验证：`python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement`；`pytest tests/test_evaluation.py -v`。

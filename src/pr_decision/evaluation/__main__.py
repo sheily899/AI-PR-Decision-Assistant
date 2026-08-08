@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from pr_decision.evaluation.runner import run_requirement_ablation
 from pr_decision.evaluation.trace_report import build_trace_report, render_markdown
 
 
@@ -14,7 +15,29 @@ def main() -> int:
     trace_report.add_argument(
         "--output", type=Path, default=Path("docs/model-capability-report.md")
     )
+    run = subparsers.add_parser("run")
+    run.add_argument("--manifest", type=Path, required=True)
+    run.add_argument("--ablation", choices=["requirement"], required=True)
+    run.add_argument(
+        "--json-output",
+        type=Path,
+        default=Path("storage/evaluation/evaluation-report.json"),
+    )
+    run.add_argument(
+        "--markdown-output",
+        type=Path,
+        default=Path("docs/evaluation-report.md"),
+    )
     args = parser.parse_args()
+
+    if args.command == "run":
+        report = run_requirement_ablation(
+            args.manifest,
+            json_output=args.json_output,
+            markdown_output=args.markdown_output,
+        )
+        print(report.model_dump_json(indent=2))
+        return 0
 
     project_root = _find_project_root(args.cases.resolve())
     report = build_trace_report(args.cases, project_root=project_root)

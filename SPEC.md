@@ -201,7 +201,7 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 | 理解搜索范围 | Search Space Reduction | 与 Focus Recall 联合报告，不单独优化 |
 | 工程代价 | latency、token、工具调用、估算成本 | 记录基线 |
 
-必须运行三组消融：Diff-only vs Requirement+Diff、无工具 vs bounded tools、无反证复核 vs 有反证复核。
+核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 
 长期 North Star 仍是：在理解准确率不下降的前提下，将 Reviewer 达到可开始 Review 状态的时间降低至少 30%。未完成真实 Reviewer 的 counterbalanced 实验前，不得对外宣称已达成。
 
