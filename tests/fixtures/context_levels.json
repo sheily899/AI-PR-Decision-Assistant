@@ -1,0 +1,116 @@
+{
+  "patch": "diff --git a/src/example.py b/src/example.py\n--- a/src/example.py\n+++ b/src/example.py\n@@ -1 +1,2 @@\n old_value = 1\n+new_value = 2\n",
+  "cases": [
+    {
+      "name": "formal_requirement",
+      "expected_level": "L1",
+      "sources": [
+        {
+          "source_id": "SRC-PRD",
+          "kind": "prd",
+          "title": "Account update requirement",
+          "body": "Users can update their account setting."
+        },
+        {
+          "source_id": "SRC-PR",
+          "kind": "pr_description",
+          "title": "Implement account update",
+          "body": "Implements the linked requirement."
+        }
+      ]
+    },
+    {
+      "name": "structured_detailed_pr_description",
+      "expected_level": "L2",
+      "sources": [
+        {
+          "source_id": "SRC-PR",
+          "kind": "pr_description",
+          "title": "Update account setting",
+          "body": "This changes the account update behavior.",
+          "acceptance_criteria": ["The saved value is returned on the next read."]
+        }
+      ]
+    },
+    {
+      "name": "keyword_detailed_commit",
+      "expected_level": "L2",
+      "sources": [
+        {
+          "source_id": "SRC-COMMIT",
+          "kind": "commit_message",
+          "title": "Update account setting",
+          "body": "The update must preserve the existing default value."
+        }
+      ]
+    },
+    {
+      "name": "brief_commit",
+      "expected_level": "L3",
+      "sources": [
+        {
+          "source_id": "SRC-COMMIT",
+          "kind": "commit_message",
+          "title": "Update setting",
+          "body": ""
+        }
+      ]
+    },
+    {
+      "name": "descriptive_body_without_constraint",
+      "expected_level": "L3",
+      "sources": [
+        {
+          "source_id": "SRC-PR",
+          "kind": "pr_description",
+          "title": "Update setting",
+          "body": "当前实现更新账户设置，并记录相关背景信息。"
+        }
+      ]
+    },
+    {
+      "name": "diff_only",
+      "expected_level": "L3",
+      "sources": []
+    },
+    {
+      "name": "missing_diff",
+      "expected_level": "L0",
+      "patch": "",
+      "sources": [
+        {
+          "source_id": "SRC-PRD",
+          "kind": "prd",
+          "title": "Requirement without a change",
+          "body": "No Diff is available yet."
+        }
+      ]
+    },
+    {
+      "name": "unresolved_structured_conflict",
+      "expected_level": "L0",
+      "sources": [
+        {
+          "source_id": "SRC-PRD",
+          "kind": "prd",
+          "title": "PRD behavior",
+          "body": "Retain the previous value."
+        },
+        {
+          "source_id": "SRC-PR",
+          "kind": "pr_description",
+          "title": "PR behavior",
+          "body": "Replace the previous value."
+        }
+      ],
+      "conflicts": [
+        {
+          "conflict_id": "CONFLICT-001",
+          "source_ids": ["SRC-PRD", "SRC-PR"],
+          "description": "The sources specify different replacement behavior.",
+          "resolvable": false
+        }
+      ]
+    }
+  ]
+}

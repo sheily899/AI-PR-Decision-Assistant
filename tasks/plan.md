@@ -153,8 +153,8 @@ T1 真实 PR smoke 骨架
 
 **验证方式：** `pytest tests/test_context_resolver.py -v`。  
 **依赖：** Task 4、Task 5  
-**涉及文件：** `src/pr_decision/context_resolver.py`、`src/pr_decision/models.py`、`src/pr_decision/pipeline.py`、`tests/test_context_resolver.py`  
-**规模评级：** M（4 个文件）  
+**涉及文件：** `SPEC.md`、`src/pr_decision/context_resolver.py`、`src/pr_decision/models.py`、`src/pr_decision/pipeline.py`、`tests/fixtures/context_levels.json`、`tests/test_context_resolver.py`  
+**规模评级：** M（6 个文件）  
 **预计：** 0.35 人日
 
 #### Task 6: 将 Python callers 与 nearby-control 工具注册到 Change Mapper

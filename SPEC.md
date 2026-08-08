@@ -261,6 +261,7 @@ npm run build --prefix web
 - Python AST 的同名调用只能提供可能调用方，无法证明动态运行时关系；
 - 不同 Provider/模型的结构化 JSON 与自主 action 决策稳定性不同，需通过 Schema 失败率、重试率和 action trace 评估；
 - L2/L3 输入的结论依赖作者描述或 Diff，应明显降级；
+- 系统不主动检测 PRD 与 PR Description 之间的语义冲突，仅处理输入时已被结构化标注的冲突；自动冲突检测留待 Phase 2 之后评估；
 - 置信度未经概率校准，只可用于排序和披露；
 - 当前离线指标是 Reviewer 时间的代理指标，不能替代真实用户研究；
 - Phase 2 候选：tree-sitter、多语言支持、真实连接器/Bot、历史上下文检索、真实 Reviewer 实验、持久化与协作能力。

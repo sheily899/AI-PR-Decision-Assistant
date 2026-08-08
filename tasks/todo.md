@@ -41,7 +41,7 @@
   - 验证：`pytest tests/test_diff_mapping.py -v`；抽查行号。
   - 依赖：Task 2、Task 4；文件：parser、selector、agent、prompt、test。
 
-- [ ] **Task 5a：Context Resolver 完整 L0–L3 输入分级**（M，预计：0.35 人日）
+- [x] **Task 5a：Context Resolver 完整 L0–L3 输入分级**（M，预计：0.35 人日）
   - 描述：在 Task 4/5 的需求来源与 Diff 能力基础上，完整区分 L0–L3、保留冲突来源，并将 L0 的基础降级扩展为可复现的输入分级结果。
   - 验收：①正式需求文档与 PR Description/Commit/Diff 输入按 L1–L3 分级；②缺少有效 Diff、不可解析输入或无法判定的冲突进入 L0；③L0 跳过业务判断，仅输出缺失信息和安全建议；④输入不足不与内部 Schema/阶段状态错误混同。
   - 验证：`pytest tests/test_context_resolver.py -v`。

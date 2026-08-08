@@ -6,14 +6,19 @@ import re
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from pr_decision.context_resolver import ContextResolver, InvalidContextStateError
 from pr_decision.models import (
     Claim,
     CodeEvidence,
+    ContextInput,
+    DegradedContext,
     DegradedResult,
     MappingResult,
     RequirementSet,
+    RequirementSource,
+    ResolvedContext,
     RiskAssessment,
 )
 
@@ -31,9 +36,25 @@ class InvalidCaseError(ValueError):
 
 
 class StubRequirementInterpreter:
-    def run(self, requirement: dict[str, Any] | None) -> RequirementSet:
+    def run(
+        self,
+        requirement: dict[str, Any] | None,
+        *,
+        input_level: str = "L1",
+    ) -> RequirementSet:
         if not requirement:
-            raise InvalidCaseError("case is missing requirement context")
+            if input_level != "L3":
+                raise InvalidCaseError("case is missing requirement context")
+            return RequirementSet(
+                claims=[
+                    Claim(
+                        value="No explicit requirement context was provided; analyze the Diff only.",
+                        confidence=1.0,
+                        basis="explicit",
+                        evidence_ids=["CONTEXT-L3-DIFF-ONLY"],
+                    )
+                ]
+            )
         title = str(requirement.get("title", "")).strip()
         description = str(requirement.get("description", "")).strip()
         if not title or not description:
@@ -43,7 +64,7 @@ class StubRequirementInterpreter:
                 Claim(
                     value=f"{title}: {description}",
                     confidence=1.0,
-                    basis="explicit",
+                    basis="inferred" if input_level == "L2" else "explicit",
                     evidence_ids=["REQ-SOURCE-001"],
                 )
             ]
@@ -51,7 +72,13 @@ class StubRequirementInterpreter:
 
 
 class StubChangeMapper:
-    def run(self, requirements: RequirementSet | dict[str, Any] | None, patch: str) -> MappingResult:
+    def run(
+        self,
+        requirements: RequirementSet | dict[str, Any] | None,
+        patch: str,
+        *,
+        input_level: str = "L1",
+    ) -> MappingResult:
         if requirements is None:
             raise MissingUpstreamStateError("Change Mapper requires a RequirementSet")
         requirements = _validate_upstream_state(requirements, RequirementSet, "Change Mapper")
@@ -66,6 +93,9 @@ class StubChangeMapper:
                 )
             ],
             evidence=[evidence],
+            coverage_status=(
+                "not_assessable" if input_level == "L3" else "covered"
+            ),
         )
 
 
@@ -114,12 +144,21 @@ def run_pipeline(case_path: Path, output_dir: Path) -> None:
         _write_degraded_result(output_dir, str(error))
         return
 
-    if not _is_valid_unified_diff(case.get("patch")):
-        _write_degraded_result(output_dir, "A valid unified Diff is missing from the analysis input.")
+    context = _resolve_case_context(case)
+    if isinstance(context, DegradedContext):
+        _write_result(output_dir, context)
         return
 
-    requirements = StubRequirementInterpreter().run(case.get("requirement"))
-    mapping = StubChangeMapper().run(requirements, case["patch"])
+    requirement = _requirement_for_stub(case, context)
+    requirements = StubRequirementInterpreter().run(
+        requirement,
+        input_level=context.input_level,
+    )
+    mapping = StubChangeMapper().run(
+        requirements,
+        case["patch"],
+        input_level=context.input_level,
+    )
     risk = StubRiskSynthesizer().run(requirements, mapping)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -160,13 +199,6 @@ def _load_case(case_path: Path) -> dict[str, Any]:
     return case
 
 
-def _is_valid_unified_diff(patch: Any) -> bool:
-    if not isinstance(patch, str):
-        return False
-    required_markers = ("diff --git ", "--- a/", "+++ b/", "@@ ")
-    return bool(patch.strip()) and all(marker in patch for marker in required_markers)
-
-
 def _write_degraded_result(output_dir: Path, missing_information: str) -> None:
     result = DegradedResult(
         input_level="L0",
@@ -176,8 +208,84 @@ def _write_degraded_result(output_dir: Path, missing_information: str) -> None:
             "Do not infer coverage, risk, or Reviewer Focus until the missing input is available.",
         ],
     )
+    _write_result(output_dir, result)
+
+
+def _write_result(output_dir: Path, result: BaseModel) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     _write_model(output_dir / "result.json", result)
+
+
+def _resolve_case_context(case: dict[str, Any]) -> ResolvedContext | DegradedContext:
+    try:
+        context_input = ContextInput.model_validate(
+            {
+                "patch": case.get("patch"),
+                "sources": _context_sources(case),
+                "conflicts": _context_conflicts(case),
+            }
+        )
+        return ContextResolver().resolve(context_input)
+    except (ValidationError, InvalidCaseError, InvalidContextStateError) as error:
+        return DegradedContext(
+            missing_information=[f"Unable to parse analysis context: {error}"],
+            safe_recommendations=[
+                "Provide valid structured sources, conflict annotations, and a unified Diff.",
+                "Do not infer coverage, risk, or Reviewer Focus until the input is valid.",
+            ],
+        )
+
+
+def _context_sources(case: dict[str, Any]) -> list[dict[str, Any]]:
+    if "context" in case:
+        context = case["context"]
+        if not isinstance(context, dict):
+            raise InvalidCaseError("case context must be an object")
+        return context.get("sources", [])
+
+    requirement = case.get("requirement")
+    if requirement is None:
+        return []
+    if not isinstance(requirement, dict):
+        raise InvalidCaseError("case requirement must be an object")
+    title = str(requirement.get("title", "")).strip()
+    body = str(requirement.get("description", "")).strip()
+    if not title or not body:
+        raise InvalidCaseError("requirement title and description are required")
+    return [
+        RequirementSource(
+            source_id="REQ-SOURCE-001",
+            kind="pr_description",
+            title=title,
+            body=body,
+        ).model_dump(mode="json")
+    ]
+
+
+def _context_conflicts(case: dict[str, Any]) -> list[dict[str, Any]]:
+    context = case.get("context")
+    if context is None:
+        return []
+    if not isinstance(context, dict):
+        raise InvalidCaseError("case context must be an object")
+    return context.get("conflicts", [])
+
+
+def _requirement_for_stub(
+    case: dict[str, Any],
+    context: ResolvedContext,
+) -> dict[str, str] | None:
+    requirement = case.get("requirement")
+    if isinstance(requirement, dict):
+        return requirement
+    if not context.sources:
+        return None
+    title = " / ".join(source.title for source in context.sources if source.title)
+    description = "\n".join(source.body for source in context.sources if source.body)
+    return {
+        "title": title or "Structured requirement context",
+        "description": description or "No requirement body was provided.",
+    }
 
 
 def _validate_upstream_state(
@@ -227,6 +335,6 @@ def _extract_first_added_line(patch: str) -> CodeEvidence:
 
 def _write_model(
     path: Path,
-    model: RequirementSet | MappingResult | RiskAssessment | DegradedResult,
+    model: BaseModel,
 ) -> None:
     path.write_text(model.model_dump_json(indent=2) + "\n", encoding="utf-8")

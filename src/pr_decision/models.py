@@ -56,6 +56,60 @@ class RiskAssessment(StrictModel):
     security_severity: Literal["low", "medium", "high", "not_applicable"]
 
 
+class RequirementSource(StrictModel):
+    source_id: str = Field(min_length=1)
+    kind: Literal[
+        "prd",
+        "jira",
+        "tapd",
+        "feishu",
+        "github_issue",
+        "pr_description",
+        "commit_message",
+        "pr_title",
+    ]
+    title: str = ""
+    body: str = ""
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)
+
+
+class SourceConflict(StrictModel):
+    conflict_id: str = Field(min_length=1)
+    source_ids: list[str] = Field(min_length=2, max_length=2)
+    description: str = Field(min_length=1)
+    resolvable: bool
+
+
+class ContextInput(StrictModel):
+    patch: str
+    sources: list[RequirementSource] = Field(default_factory=list)
+    conflicts: list[SourceConflict] = Field(default_factory=list)
+
+
+class ResolvedContext(StrictModel):
+    input_level: Literal["L1", "L2", "L3"]
+    sources: list[RequirementSource]
+    conflicts: list[SourceConflict] = Field(default_factory=list)
+    capabilities: list[
+        Literal[
+            "interpret_requirements",
+            "infer_requirements",
+            "assess_requirement_coverage",
+            "summarize_changes",
+            "synthesize_review_focus",
+        ]
+    ]
+
+
+class DegradedContext(StrictModel):
+    input_level: Literal["L0"] = "L0"
+    sources: list[RequirementSource] = Field(default_factory=list)
+    conflicts: list[SourceConflict] = Field(default_factory=list)
+    missing_information: list[str] = Field(min_length=1)
+    safe_recommendations: list[str] = Field(min_length=1)
+
+
 class DegradedResult(StrictModel):
     input_level: Literal["L0"]
     missing_information: list[str] = Field(min_length=1)
