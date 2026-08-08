@@ -53,7 +53,7 @@
   - 验证：`pytest tests/test_code_tools.py tests/test_change_mapper_tools.py -v`；确认 repo 未变。
   - 依赖：Task 3、Task 5；文件：两个 tool、path guard、mapper、test。
 
-- [ ] **Task 7：Risk Agent 注册 threat 工具并反证复核**（M，预计：0.45 人日）
+- [x] **Task 7：Risk Agent 注册 threat 工具并反证复核**（M，预计：0.45 人日）
   - 描述：生成 Top 3；安全候选由模型决定是否分类，反证失败/低置信项降级。
   - 验收：①Top 3 有证据/问题/反证；②priority 与 severity 分离；③低置信进 limitations。
   - 验证：`pytest tests/test_risk_synthesizer.py tests/test_risk_tools.py -v`。

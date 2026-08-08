@@ -49,11 +49,30 @@ class MappingResult(StrictModel):
     omitted_files: list[str] = Field(default_factory=list)
 
 
+class ReviewFocus(StrictModel):
+    focus_id: str = Field(min_length=1)
+    claim: Claim
+    reviewer_question: str = Field(min_length=1)
+    counter_evidence: list[str] = Field(min_length=1)
+    review_status: Literal["passed", "failed", "not_assessable"]
+    attention_priority: Literal["P0", "P1", "P2"]
+    security_severity: Literal["low", "medium", "high", "not_applicable"] = (
+        "not_applicable"
+    )
+
+
+class RiskLimitation(StrictModel):
+    claim: Claim
+    reason: Literal["confidence_below_0.60", "counter_evidence_failed"]
+
+
 class RiskAssessment(StrictModel):
-    claims: list[Claim] = Field(min_length=1)
-    reviewer_questions: list[Claim] = Field(min_length=1, max_length=3)
+    claims: list[Claim] = Field(default_factory=list)
+    reviewer_questions: list[Claim] = Field(default_factory=list, max_length=3)
     attention_priority: Literal["P0", "P1", "P2"]
     security_severity: Literal["low", "medium", "high", "not_applicable"]
+    top_review_focus: list[ReviewFocus] = Field(default_factory=list, max_length=3)
+    limitations: list[RiskLimitation] = Field(default_factory=list)
 
 
 class RequirementSource(StrictModel):

@@ -56,14 +56,15 @@ def _validate_top_review_focus(focus_items: list[dict[str, Any]]) -> None:
     if len(focus_items) > 3:
         raise QualityGateViolation("Top Review Focus cannot contain more than three items")
     for focus in focus_items:
-        confidence = focus.get("confidence")
+        claim = focus.get("claim", focus)
+        confidence = claim.get("confidence")
         if not isinstance(confidence, int | float):
             raise QualityGateViolation("Top Review Focus confidence must be at least 0.60")
-        if not focus.get("evidence_ids"):
+        if not claim.get("evidence_ids"):
             raise QualityGateViolation("Top Review Focus requires evidence")
         if not focus.get("reviewer_question"):
             raise QualityGateViolation("Top Review Focus requires a Reviewer question")
-        if not focus.get("falsification_check"):
+        if not (focus.get("counter_evidence") or focus.get("falsification_check")):
             raise QualityGateViolation("Top Review Focus requires a falsification check")
 
 
@@ -71,7 +72,7 @@ def _downgrade_low_confidence_focus(risk: dict[str, Any]) -> None:
     retained: list[dict[str, Any]] = []
     downgraded: list[dict[str, Any]] = []
     for focus in risk.get("top_review_focus", []):
-        confidence = focus.get("confidence")
+        confidence = focus.get("claim", focus).get("confidence")
         if isinstance(confidence, int | float) and confidence < 0.60:
             downgraded.append(
                 {**focus, "limitation_reason": "confidence_below_0.60"}
