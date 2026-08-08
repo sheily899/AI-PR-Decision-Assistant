@@ -47,7 +47,7 @@
   - 验证：`pytest tests/test_context_resolver.py -v`。
   - 依赖：Task 4、Task 5；文件：context resolver、models、pipeline、context resolver test。
 
-- [ ] **Task 6：Change Mapper 注册 callers/control 工具**（M，预计：0.45 人日）
+- [x] **Task 6：Change Mapper 注册 callers/control 工具**（M，预计：0.45 人日）
   - 描述：将 AST callers 与附近控制作为 Task 3 循环工具，而非固定条件触发。
   - 验收：①callers 有限制；②control 仅观察枚举；③越界/非 Python 降级。
   - 验证：`pytest tests/test_code_tools.py tests/test_change_mapper_tools.py -v`；确认 repo 未变。

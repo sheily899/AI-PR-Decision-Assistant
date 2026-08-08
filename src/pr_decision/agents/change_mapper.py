@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, ValidationError
 
@@ -12,6 +13,8 @@ from pr_decision.model_provider import ModelProvider
 from pr_decision.models import Claim, CodeEvidence, MappingResult, RequirementSet, StrictModel
 from pr_decision.tool_loop import ToolLoop, ToolLoopMetrics
 from pr_decision.tool_trace import TraceEvent
+from pr_decision.tools.control_nearby import NearbyControlTool
+from pr_decision.tools.python_callers import PythonCallersTool
 
 PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "change_mapper.md"
 
@@ -34,8 +37,9 @@ class ChangeMappingResult(StrictModel):
 
 
 class ChangeMapper:
-    def __init__(self, *, provider: ModelProvider) -> None:
-        self._loop = ToolLoop(provider=provider, tools={}, max_tool_calls=0)
+    def __init__(self, *, provider: ModelProvider, repo_root: Path | None = None) -> None:
+        self._provider = provider
+        self._repo_root = repo_root
 
     def run(
         self,
@@ -65,8 +69,15 @@ class ChangeMapper:
                 ),
             )
 
-        evidence = _build_evidence(selection.selected_hunks)
-        loop_result = self._loop.run(
+        diff_evidence = _build_evidence(selection.selected_hunks)
+        repo_evidence: list[CodeEvidence] = []
+        tool_limitations: list[str] = []
+        tools = self._tools(repo_evidence, tool_limitations)
+        loop_result = ToolLoop(
+            provider=self._provider,
+            tools=tools,
+            max_tool_calls=3 if tools else 0,
+        ).run(
             {
                 "system_prompt": PROMPT_PATH.read_text(encoding="utf-8"),
                 "input_level": input_level,
@@ -79,19 +90,26 @@ class ChangeMapper:
                         "line_end": item.line_end,
                         "excerpt": hunk.excerpt,
                     }
-                    for item, hunk in zip(evidence, selection.selected_hunks, strict=True)
+                    for item, hunk in zip(diff_evidence, selection.selected_hunks, strict=True)
                 ],
                 "omitted_files": selection.omitted_files,
+                "registered_tools": sorted(tools),
             }
         )
         if loop_result.status == "degraded":
             return ChangeMappingResult(
                 status="degraded",
-                limitations=[loop_result.limitation or "Change mapping was limited."],
+                limitations=_unique(
+                    [
+                        *tool_limitations,
+                        loop_result.limitation or "Change mapping was limited.",
+                    ]
+                ),
                 trace=loop_result.trace,
                 metrics=loop_result.metrics,
             )
 
+        evidence = [*diff_evidence, *repo_evidence]
         try:
             output = MappingFinalOutput.model_validate(loop_result.final_result)
             _validate_mapping_contract(output, input_level, requirements, evidence)
@@ -108,9 +126,26 @@ class ChangeMapper:
                 coverage_status=output.coverage_status,
                 omitted_files=selection.omitted_files,
             ),
+            limitations=_unique(tool_limitations),
             trace=loop_result.trace,
             metrics=loop_result.metrics,
         )
+
+    def _tools(
+        self,
+        evidence: list[CodeEvidence],
+        limitations: list[str],
+    ) -> dict[str, Callable[[dict[str, Any]], Any]]:
+        if self._repo_root is None:
+            return {}
+        return {
+            "find_callers": _recording_tool(
+                PythonCallersTool(self._repo_root), evidence, limitations
+            ),
+            "check_control_nearby": _recording_tool(
+                NearbyControlTool(self._repo_root), evidence, limitations
+            ),
+        }
 
 
 def _build_evidence(hunks: list[ParsedHunk]) -> list[CodeEvidence]:
@@ -150,3 +185,24 @@ def _validate_mapping_contract(
             raise ValueError("mapping claim cites unknown evidence")
         if not set(claim.evidence_ids) & code_evidence_ids:
             raise ValueError("mapping claim requires Diff evidence")
+
+
+def _recording_tool(
+    tool: Callable[[dict[str, Any]], dict[str, Any]],
+    evidence: list[CodeEvidence],
+    limitations: list[str],
+) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    def invoke(arguments: dict[str, Any]) -> dict[str, Any]:
+        result = tool(arguments)
+        for raw_evidence in result.get("evidence", []):
+            item = CodeEvidence.model_validate(raw_evidence)
+            if item.evidence_id not in {existing.evidence_id for existing in evidence}:
+                evidence.append(item)
+        limitations.extend(str(item) for item in result.get("limitations", []))
+        return result
+
+    return invoke
+
+
+def _unique(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))

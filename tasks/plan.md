@@ -168,8 +168,8 @@ T1 真实 PR smoke 骨架
 
 **验证方式：** `pytest tests/test_code_tools.py tests/test_change_mapper_tools.py -v`；确认 fixture repo 无变化。  
 **依赖：** Task 3、Task 5  
-**涉及文件：** `src/pr_decision/tools/python_callers.py`、`src/pr_decision/tools/control_nearby.py`、`src/pr_decision/path_guard.py`、`src/pr_decision/agents/change_mapper.py`、`tests/test_code_tools.py`  
-**规模评级：** M（5 个文件）  
+**涉及文件：** `src/pr_decision/tools/python_callers.py`、`src/pr_decision/tools/control_nearby.py`、`src/pr_decision/path_guard.py`、`src/pr_decision/agents/change_mapper.py`、`src/pr_decision/prompts/change_mapper.md`、`tests/test_code_tools.py`、`tests/test_change_mapper_tools.py`、`tests/fixtures/code_repo/service.py`、`tests/fixtures/code_repo/controls.py`、`tests/fixtures/code_repo/notes.txt`  
+**规模评级：** M（10 个文件）  
 **预计：** 0.45 人日
 
 #### Task 7: 将 Risk Synthesizer 与 threat tool 注册到统一循环
