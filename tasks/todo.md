@@ -66,7 +66,7 @@
 
 ## Phase 3: 自主性、Showcase 与评估
 
-- [ ] **Task 8：验证 action 序列差异与 Schema 失败率**（M，预计：0.50 人日）
+- [x] **Task 8：验证 action 序列差异与 Schema 失败率**（M，预计：0.50 人日）
   - 描述：用同类充分/不足 Case 验证 action 序列差异；只验证，不重构已有工具。
   - 验收：①充分/不足 Case 调用不同；②按 Agent 报失败率/重试/预算；③错误分类明确。
   - 验证：`pytest tests/test_agent_autonomy.py -v`；`python -m pr_decision.evaluation trace-report --cases tests/fixtures/autonomy_cases.json`。

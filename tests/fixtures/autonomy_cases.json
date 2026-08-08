@@ -1,0 +1,193 @@
+{
+  "cases": [
+    {
+      "case_id": "sufficient",
+      "input_sufficiency": "sufficient",
+      "requirement_text": "Only administrators can issue refunds, and the request must be validated.",
+      "source_evidence_id": "REQ-SUFFICIENT",
+      "patch": "diff --git a/service.py b/service.py\n--- a/service.py\n+++ b/service.py\n@@ -1,2 +1,3 @@ def refund(order):\n def refund(order):\n+    validate(order)\n     return order\n",
+      "repo_root": "tests/fixtures/code_repo",
+      "scripts": {
+        "requirement_interpreter": [
+          {
+            "action": "final",
+            "result": {
+              "points": [
+                {
+                  "requirement_id": "REQ-001",
+                  "statement": {
+                    "value": "Only administrators can issue validated refunds.",
+                    "confidence": 0.95,
+                    "basis": "explicit",
+                    "evidence_ids": ["REQ-SUFFICIENT"]
+                  },
+                  "acceptance_criteria": [
+                    {
+                      "given": "A non-administrator",
+                      "when": "A refund is requested",
+                      "then": "The request is denied"
+                    }
+                  ]
+                }
+              ]
+            },
+            "reason": "The explicit requirement is sufficient."
+          }
+        ],
+        "change_mapper": [
+          {
+            "action": "final",
+            "result": {
+              "coverage_status": "covered",
+              "claims": [
+                {
+                  "value": "The selected Diff adds validation to the refund path.",
+                  "confidence": 0.9,
+                  "basis": "tool_observed",
+                  "evidence_ids": ["REQ-SUFFICIENT", "EV-HUNK-001"]
+                }
+              ]
+            },
+            "reason": "The selected hunk directly supports the mapping."
+          }
+        ],
+        "risk_synthesizer": [
+          {
+            "action": "final",
+            "result": {
+              "top_review_focus": [
+                {
+                  "focus_id": "FOCUS-001",
+                  "claim": {
+                    "value": "The reviewer should verify validation ordering.",
+                    "confidence": 0.8,
+                    "basis": "inferred",
+                    "evidence_ids": ["REQ-SUFFICIENT", "EV-HUNK-001"]
+                  },
+                  "reviewer_question": "Does validation run before the refund side effect?",
+                  "counter_evidence": ["An unchanged wrapper may already validate the request."],
+                  "review_status": "passed",
+                  "attention_priority": "P1",
+                  "security_severity": "not_applicable"
+                }
+              ]
+            },
+            "reason": "The evidence supports one bounded reviewer question."
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "insufficient",
+      "input_sufficiency": "insufficient",
+      "requirement_text": "Handle refunds safely.",
+      "source_evidence_id": "REQ-INSUFFICIENT",
+      "patch": "diff --git a/service.py b/service.py\n--- a/service.py\n+++ b/service.py\n@@ -1,2 +1,3 @@ def refund(order):\n def refund(order):\n+    validate(order)\n     return order\n",
+      "repo_root": "tests/fixtures/code_repo",
+      "scripts": {
+        "requirement_interpreter": [
+          "{invalid-json",
+          {
+            "action": "call_tool",
+            "tool_name": "lookup_risk_pattern",
+            "arguments": {"query": "refund authorization"},
+            "reason": "The brief requirement omits authorization behavior."
+          },
+          {
+            "action": "call_tool",
+            "tool_name": "lookup_risk_pattern",
+            "arguments": {"query": "refund state transition"},
+            "reason": "The brief requirement also omits failure and state behavior."
+          },
+          {
+            "action": "final",
+            "result": {
+              "points": [
+                {
+                  "requirement_id": "REQ-001",
+                  "statement": {
+                    "value": "Refund handling should preserve authorization and state constraints.",
+                    "confidence": 0.7,
+                    "basis": "explicit",
+                    "evidence_ids": ["REQ-INSUFFICIENT"]
+                  },
+                  "acceptance_criteria": [
+                    {
+                      "given": "A refund request",
+                      "when": "The request is handled",
+                      "then": "Authorization and state constraints are preserved"
+                    }
+                  ]
+                }
+              ]
+            },
+            "reason": "The bounded lookups expose the missing review constraints."
+          }
+        ],
+        "change_mapper": [
+          {
+            "action": "call_tool",
+            "tool_name": "check_control_nearby",
+            "arguments": {"file_path": "notes.txt", "line_start": 1, "line_end": 1},
+            "reason": "Check whether the requested path can provide control evidence."
+          },
+          {
+            "action": "call_tool",
+            "tool_name": "find_callers",
+            "arguments": {"symbol": "refund"},
+            "reason": "The first observation was insufficient, so inspect bounded callers."
+          },
+          {
+            "action": "final",
+            "result": {
+              "coverage_status": "covered",
+              "claims": [
+                {
+                  "value": "The selected Diff changes a refund path with possible callers.",
+                  "confidence": 0.75,
+                  "basis": "tool_observed",
+                  "evidence_ids": ["REQ-INSUFFICIENT", "EV-HUNK-001"]
+                }
+              ]
+            },
+            "reason": "The Diff and bounded caller lookup support a cautious mapping."
+          }
+        ],
+        "risk_synthesizer": [
+          {
+            "action": "call_tool",
+            "tool_name": "classify_threat_category",
+            "arguments": {
+              "finding": "The refund path may bypass an administrator permission check.",
+              "likelihood": "medium",
+              "impact": "high"
+            },
+            "reason": "The candidate concerns an authorization boundary."
+          },
+          {
+            "action": "final",
+            "result": {
+              "top_review_focus": [
+                {
+                  "focus_id": "FOCUS-001",
+                  "claim": {
+                    "value": "The changed refund path may not preserve authorization checks.",
+                    "confidence": 0.75,
+                    "basis": "inferred",
+                    "evidence_ids": ["REQ-INSUFFICIENT", "EV-HUNK-001"]
+                  },
+                  "reviewer_question": "Does every caller still pass through the administrator check?",
+                  "counter_evidence": ["A shared wrapper may enforce authorization before this function."],
+                  "review_status": "passed",
+                  "attention_priority": "P1",
+                  "security_severity": "high"
+                }
+              ]
+            },
+            "reason": "The conditional classification supports a reviewer question, not a vulnerability claim."
+          }
+        ]
+      }
+    }
+  ]
+}
