@@ -254,8 +254,19 @@ T1 真实 PR smoke 骨架
 ### Checkpoint: Phase 3 — 核心假设验证
 
 - [ ] 有真实 PR、trace 和指标证明系统不是仅将固定 Workflow 包装成 Agent。
-- [ ] 用数据比较 Requirement+Diff 与 Diff-only；未提升时如实写“假设未获支持”。
-- [ ] 只在剩余 0.3 人日明确存在时启动任何 Deferred 工作。
+- [x] 用数据比较 Requirement+Diff 与 Diff-only；未提升时如实写“假设未获支持”。
+- [x] 只在剩余 0.3 人日明确存在时启动任何 Deferred 工作。
+
+#### 执行记录（2026-08-09，Task 8–10 轻量审查）
+
+- **不通过**：真实 PR、trace 与指标尚未共同证明系统不是固定 Workflow。Task 8 的 `src/pr_decision/evaluation/trace_report.py:122-147` 确实让三个真实 Agent 通过共享 `ToolLoop` 运行，`docs/model-capability-report.md` 也展示充分 Case 零调用、不足 Case 多调用；但输入动作来自 `FakeProvider` 的预写脚本，报告已明确声明其“不建立本地模型能力”。更关键的是，Task 10 的 `src/pr_decision/evaluation/runner.py:143-193` 没有消费 Agent、Trace 或结构化阶段产物，而是直接将原始 requirement/Diff 拼成词法候选，并从全部 diff hunk 自行构造 mapping/evidence。因此当前指标不能与 Task 8 trace 组成产品假设证据。**必须在进入下一 Phase 前修复**：让两组消融走同一三 Agent/`StructuredAction` 评估入口，仅改变 requirement 是否提供，并评分其结构化输出；FakeProvider 结果只能标为协议/fixture 回归，不能冒充模型能力。
+- **通过（结论表达），但实现存在阻断缺口**：`docs/evaluation-report.md` 和 `storage/evaluation/evaluation-report.json` 已逐 Case/聚合比较 Diff-only 与 Requirement+Diff；Requirement+Diff 的 Focus Recall@3 代理值为 `0.204`，未达到 `0.60` gate，报告如实写为 `not_supported`，并披露两个小 Case、词法代理和未做真实 Reviewer 时间实验。然而 `src/pr_decision/evaluation/runner.py:128-140` 绕过 Task 9 的 manifest SHA、Pydantic Schema 与 Review Comment 泄漏校验，且 `runner.py:69-76,105` 任一 Case 异常会中断整批、`failed_cases` 永远硬编码为空，不满足“保留失败 Case”。**必须在进入下一 Phase 前修复**：复用冻结数据集的单一验证/加载接口，并将每个 Case 的执行异常结构化记录到 `failed_cases` 后继续聚合；补 tampered SHA、非法 Schema、路径逃逸和单 Case 失败不中断批次的测试。
+- **通过**：未启动 Deferred。`git diff --name-only 70a7134..227ba7c` 仅包含 Task 8–10 的 autonomy fixtures/report、两个 Showcase/manifest/validator、evaluation runner/metrics/tests 与对应文档；`web/`、`datasets/benchmark/`、`scripts/collect_github_cases.py` 和 API adapter 均不存在。
+- **Architecture Decisions 通过**：源码中没有厂商原生 `tool_calls` 调用；`src/pr_decision/model_provider.py` 只返回项目 payload，`src/pr_decision/structured_action.py` 定义并严格解析 `StructuredAction`，`tests/test_action_schema.py::test_rejects_vendor_native_tool_call_fields` 通过。Task 4/6/7 仍只向共享 `ToolLoop` 注册工具，未发现 Agent 外部确定性触发器。`src/pr_decision/agents/risk.py:160-176` 与 `src/pr_decision/quality_gate.py:71-89` 双层降级 `confidence < 0.60` 的候选；对应两条回归测试均通过，低置信度结论不会进入 Top 3。
+- **安全专项通过（限定范围）**：`src/pr_decision/path_guard.py:14-47` 拒绝 symlink root/组件、绝对路径、`..`、非 Python 文件及解析后越界路径；`scripts/validate_dataset.py:168-175` 和 `src/pr_decision/evaluation/runner.py:134-139` 均先 `resolve(strict=True)` 再执行 `relative_to(root)`，manifest symlink/路径逃逸会被拦截。`tests/test_code_tools.py` 的路径越界、绝对路径、symlink 与只读 hash 测试全部通过；源码未发现执行被审查仓库代码的路径。Phase 2 已记录的读取时 TOCTOU 理论窗口仍是 Open Question，不因 Phase 3 扩大。
+- **可以记录到 Open Questions**：Windows 当前环境直接运行 `pytest` 时，`tests/test_dataset_validator.py` 无法导入仓库根目录下的 `scripts` 包；同一解释器使用 `python -m pytest` 时定向 `36 passed`、全量 `69 passed`。这属于测试入口/打包可移植性，不影响运行逻辑，可在后续把 validator 移入可安装的 `pr_decision` 包后消除。
+- **验证摘要**：Task 8 trace 命令成功，充分 Case 三 Agent 均 `0` 次工具调用，不足 Case 分别为 `2/2/1` 次，Requirement Agent Schema failure/repair retry rate 均为 `0.200`；Task 9 validator 输出 `case_count=2`、`distinct_repositories=2`、`review_comments_in_inputs=0`；Task 10 输出 `sample_size=2`、四个 degraded run、`hypothesis_status=not_supported`；Phase 3 与硬约束定向测试 `36 passed`，全量 `69 passed`，Ruff `All checks passed!`。
+- **结论**：Phase 3 当前**不可以进入下一阶段**；必须先修复评估未走真实 Agent/StructuredAction 产物、未复用冻结数据校验以及失败 Case 无法保留这组 Task 10 问题，再重跑本 Checkpoint。
 
 ### Phase 2 / Deferred Tasks（不进入 5 天排期）
 
