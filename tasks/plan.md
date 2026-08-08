@@ -189,9 +189,20 @@ T1 真实 PR smoke 骨架
 
 ### Checkpoint: Phase 2 — 真实 Agent 而非伪装 Workflow
 
-- [ ] 三个 Agent 都通过同一 `StructuredAction` 协议决定工具调用；没有“高风险关键词即调用”的外部触发器。
-- [ ] 当前 PR 证据可支撑关注点，普通 Case 不被强行安全化。
-- [ ] 若 action 序列没有信息价值或 Schema 失败率不可接受，先修 Action/Prompt，不新增功能。
+- [x] 三个 Agent 都通过同一 `StructuredAction` 协议决定工具调用；没有“高风险关键词即调用”的外部触发器。
+- [x] 当前 PR 证据可支撑关注点，普通 Case 不被强行安全化。
+- [x] 若 action 序列没有信息价值或 Schema 失败率不可接受，先修 Action/Prompt，不新增功能。
+
+#### 执行记录（2026-08-09，Task 4–7 轻量审查）
+
+- **通过**：三个 Agent 均通过同一个 `ToolLoop` 消费项目自定义 `StructuredAction`。证据：`src/pr_decision/agents/requirement.py:35-38`、`src/pr_decision/agents/change_mapper.py:76-79`、`src/pr_decision/agents/risk.py:51-56` 只注册工具和调用共享循环；`src/pr_decision/tool_loop.py:56-113` 统一解析、白名单校验、预算控制、执行和回传。`tests/test_action_schema.py::test_rejects_vendor_native_tool_call_fields` 证明厂商原生 `tool_calls` 被拒绝；源码搜索未发现厂商原生 tool-call 调用。
+- **通过**：工具调用由模型 action 决定，没有 Agent 外部的“高风险关键词即调用”触发器。`tests/test_requirement_interpreter.py::test_model_can_choose_different_action_sequences_for_two_cases`、`tests/test_change_mapper_tools.py::test_change_mapper_can_finish_without_tools_even_when_they_are_registered`、`tests/test_risk_synthesizer.py::test_risk_synthesizer_emits_traceable_focus_without_security_tool` 分别证明工具已注册时模型仍可直接 final；Task 7 的关键词规则只在模型显式调用 `classify_threat_category` 后做分类，不负责触发调用。
+- **通过**：Reviewer Focus 必须同时引用需求和代码证据，普通 Case 不被强行安全化。证据：`src/pr_decision/agents/risk.py:118-136` 校验 evidence ID 归属；`src/pr_decision/agents/risk.py:138-158` 在没有 threat tool 结果时强制 `security_severity=not_applicable`；对应 `tests/test_risk_synthesizer.py::test_risk_synthesizer_emits_traceable_focus_without_security_tool` 和 `::test_model_can_request_threat_classification_through_structured_action` 均通过。
+- **通过**：低置信度和反证失败候选不会进入 Top 3。证据：`src/pr_decision/agents/risk.py:160-177` 将 `confidence < 0.60` 与 `review_status=failed` 分别降级为结构化 limitation；`src/pr_decision/quality_gate.py:71-89` 对进入共享门禁的低置信度候选再次降级；`tests/test_risk_synthesizer.py::test_low_confidence_and_failed_falsification_only_enter_limitations` 与 `tests/test_quality_gate.py::test_downgrades_low_confidence_top_review_focus_to_limitations` 均通过。
+- **通过（当前阶段证据范围）**：FakeProvider 用例已证明 action 序列可以随上下文变化，工具结果能增加可追溯 evidence，Schema 失败可观测且仅修复一次；本轮未观察到不可接受的失败率。Task 8 仍负责用正式 autonomy cases 独立验证 action 信息增益和按 Agent 汇总失败率，本记录不提前宣称真实 Provider 已达标。
+- **安全专项通过**：`src/pr_decision/path_guard.py:14-47` 拒绝 symlink 根、绝对路径、`..`、非 Python 文件及解析后不在 repo root 内的路径；`src/pr_decision/tools/python_callers.py:72-91` 使用 `followlinks=False`、过滤目录 symlink，并仅执行 `read_text` 与 `ast.parse`；nearby-control 同样只读。`tests/test_code_tools.py` 覆盖路径越界、绝对路径、symlink、非 Python 降级和扫描前后 fixture hash 不变。本轮 Phase 2 定向测试 `54 passed`，全量测试 `60 passed`，Ruff `All checks passed!`。
+- **可记录到 Open Questions、非 Phase 3 阻断项**：当前路径校验与实际 `read_text` 之间仍存在外部进程并发替换文件的理论 TOCTOU 窗口，现有测试覆盖静态 symlink，不覆盖句柄级 no-follow。Phase 3 使用冻结离线 fixture，可继续；在接入可并发变化或不受控仓库前，应重新评估稳定快照或平台级 no-follow 读取。
+- **结论**：未发现必须在进入下一 Phase 前修复的问题；Phase 2 可以进入 Phase 3。
 
 ### Phase 3: 自主性证据、Showcase 与核心评估（1.55 人日）
 
