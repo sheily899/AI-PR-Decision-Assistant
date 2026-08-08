@@ -72,7 +72,7 @@
   - 验证：`pytest tests/test_agent_autonomy.py -v`；`python -m pr_decision.evaluation trace-report --cases tests/fixtures/autonomy_cases.json`。
   - 依赖：Task 4、Task 6、Task 7；文件：cases、test、trace report、capability report。
 
-- [ ] **Task 9：冻结两个真实 Showcase 与 Ground Truth**（M，预计：0.45 人日）
+- [x] **Task 9：冻结两个真实 Showcase 与 Ground Truth**（M，预计：0.45 人日）
   - 描述：正式核验 smoke Case 和第二个 Case 的来源、SHA、License 与参考答案。
   - 验收：①两个 Case 可运行且来源完整；②Ground Truth 覆盖四类字段；③答案先于模型冻结。
   - 验证：`python scripts/validate_dataset.py datasets/showcase/manifest.jsonl`；人工复核 PR/SHA。

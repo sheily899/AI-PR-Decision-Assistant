@@ -1,0 +1,245 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, ValidationError
+
+from pr_decision.diff_parser import DiffParseError, parse_unified_diff
+from pr_decision.models import StrictModel
+
+SHA_PATTERN = r"^[0-9a-f]{40}$"
+HASH_PATTERN = r"^[0-9a-f]{64}$"
+
+
+class DatasetValidationError(ValueError):
+    """Raised when a frozen dataset violates its provenance or label contract."""
+
+
+class LicenseRecord(StrictModel):
+    spdx_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://github\.com/")
+
+
+class PublicSource(StrictModel):
+    repo_url: str = Field(pattern=r"^https://github\.com/")
+    pr_url: str = Field(pattern=r"^https://github\.com/.+/pull/[0-9]+$")
+    base_sha: str = Field(pattern=SHA_PATTERN)
+    head_sha: str = Field(pattern=SHA_PATTERN)
+    pr_state: Literal["open", "merged", "closed"]
+    license: LicenseRecord
+    verified_at: str = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+
+
+class RequirementInput(StrictModel):
+    title: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+
+
+class FrozenInput(StrictModel):
+    requirement: RequirementInput
+    patch: str = Field(min_length=1)
+    input_sources: list[Literal["pr_title", "pr_description", "initial_patch"]] = Field(
+        min_length=2
+    )
+    review_comments_included: Literal[False]
+    generated_outputs_included: Literal[False]
+
+
+class RequirementLabel(StrictModel):
+    evidence_id: str = Field(min_length=1)
+    statement: str = Field(min_length=1)
+
+
+class MappingLabel(StrictModel):
+    evidence_id: str = Field(min_length=1)
+    file_path: str = Field(min_length=1)
+    line_start: int = Field(ge=1)
+    line_end: int = Field(ge=1)
+    requirement_evidence_ids: list[str] = Field(min_length=1)
+    summary: str = Field(min_length=1)
+
+
+class FocusLabel(StrictModel):
+    question: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=2)
+
+
+class GroundTruth(StrictModel):
+    requirement_points: list[RequirementLabel] = Field(min_length=1)
+    mapping: list[MappingLabel] = Field(min_length=1)
+    review_focus: list[FocusLabel] = Field(min_length=1, max_length=3)
+    known_limitations: list[str] = Field(min_length=1)
+
+
+class FreezeRecord(StrictModel):
+    frozen_at: str = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    frozen_before_model_run: Literal[True]
+    review_comments_used: Literal[False]
+    generated_outputs_used: Literal[False]
+    basis: list[Literal["pr_title", "pr_description", "initial_patch"]] = Field(
+        min_length=2
+    )
+
+
+class ShowcaseCase(StrictModel):
+    schema_version: Literal[1]
+    case_id: str = Field(pattern=r"^case-[0-9]{3}$")
+    source: PublicSource
+    input_level: Literal["L1", "L2", "L3"]
+    size_bucket: Literal["small", "medium", "large"]
+    scenario_tags: list[str] = Field(min_length=1)
+    input: FrozenInput
+    ground_truth: GroundTruth
+    freeze: FreezeRecord
+
+
+class ManifestEntry(StrictModel):
+    case_id: str = Field(pattern=r"^case-[0-9]{3}$")
+    case_path: str = Field(pattern=r"^case-[0-9]{3}\.json$")
+    case_sha256: str = Field(pattern=HASH_PATTERN)
+    repo_url: str = Field(pattern=r"^https://github\.com/")
+    pr_url: str = Field(pattern=r"^https://github\.com/.+/pull/[0-9]+$")
+    base_sha: str = Field(pattern=SHA_PATTERN)
+    head_sha: str = Field(pattern=SHA_PATTERN)
+    license_spdx: str = Field(min_length=1)
+    input_level: Literal["L1", "L2", "L3"]
+    size_bucket: Literal["small", "medium", "large"]
+    scenario_tags: list[str] = Field(min_length=1)
+
+
+class DatasetValidationReport(StrictModel):
+    case_count: int
+    case_ids: list[str]
+    distinct_repositories: int
+    review_comments_in_inputs: Literal[0] = 0
+
+
+def validate_manifest(manifest_path: Path) -> DatasetValidationReport:
+    try:
+        raw_entries = [
+            json.loads(line)
+            for line in manifest_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        entries = [ManifestEntry.model_validate(item) for item in raw_entries]
+    except (OSError, json.JSONDecodeError, ValidationError) as error:
+        raise DatasetValidationError("manifest is invalid") from error
+    if not entries:
+        raise DatasetValidationError("manifest must contain at least one case")
+    if len({item.case_id for item in entries}) != len(entries):
+        raise DatasetValidationError("manifest case IDs must be unique")
+
+    cases: list[ShowcaseCase] = []
+    for entry in entries:
+        case_path = _resolve_case_path(manifest_path.parent, entry.case_path)
+        try:
+            raw_text = case_path.read_text(encoding="utf-8")
+            raw_case = json.loads(raw_text)
+        except (OSError, json.JSONDecodeError) as error:
+            raise DatasetValidationError(f"{entry.case_id}: case file is invalid") from error
+        if _contains_review_comment_data(raw_case):
+            raise DatasetValidationError(
+                f"{entry.case_id}: Review Comment data must not enter model input"
+            )
+        digest = hashlib.sha256(case_path.read_bytes()).hexdigest()
+        if digest != entry.case_sha256:
+            raise DatasetValidationError(f"{entry.case_id}: case SHA-256 mismatch")
+        try:
+            case = ShowcaseCase.model_validate(raw_case)
+        except ValidationError as error:
+            raise DatasetValidationError(
+                f"{entry.case_id}: ground truth or case schema is invalid"
+            ) from error
+        _validate_case(entry, case)
+        cases.append(case)
+
+    if len(cases) == 2 and cases[0].scenario_tags == cases[1].scenario_tags:
+        raise DatasetValidationError("showcase cases must cover different scenarios")
+    return DatasetValidationReport(
+        case_count=len(cases),
+        case_ids=[case.case_id for case in cases],
+        distinct_repositories=len({case.source.repo_url for case in cases}),
+    )
+
+
+def _resolve_case_path(root: Path, relative_path: str) -> Path:
+    candidate = (root / relative_path).resolve(strict=True)
+    try:
+        candidate.relative_to(root.resolve(strict=True))
+    except ValueError as error:
+        raise DatasetValidationError("case path escapes the manifest directory") from error
+    return candidate
+
+
+def _contains_review_comment_data(value: object) -> bool:
+    if isinstance(value, dict):
+        allowed_declarations = {"review_comments_included", "review_comments_used"}
+        if any(
+            "review_comment" in str(key).casefold()
+            and str(key).casefold() not in allowed_declarations
+            for key in value
+        ):
+            return True
+        return any(_contains_review_comment_data(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_contains_review_comment_data(item) for item in value)
+    return False
+
+
+def _validate_case(entry: ManifestEntry, case: ShowcaseCase) -> None:
+    comparisons = {
+        "case_id": (entry.case_id, case.case_id),
+        "repo_url": (entry.repo_url, case.source.repo_url),
+        "pr_url": (entry.pr_url, case.source.pr_url),
+        "base_sha": (entry.base_sha, case.source.base_sha),
+        "head_sha": (entry.head_sha, case.source.head_sha),
+        "license_spdx": (entry.license_spdx, case.source.license.spdx_id),
+        "input_level": (entry.input_level, case.input_level),
+        "size_bucket": (entry.size_bucket, case.size_bucket),
+        "scenario_tags": (entry.scenario_tags, case.scenario_tags),
+    }
+    for field, (manifest_value, case_value) in comparisons.items():
+        if manifest_value != case_value:
+            raise DatasetValidationError(f"{case.case_id}: manifest {field} mismatch")
+
+    try:
+        hunks = parse_unified_diff(case.input.patch)
+    except DiffParseError as error:
+        raise DatasetValidationError(f"{case.case_id}: initial patch is invalid") from error
+    patch_paths = {hunk.file_path for hunk in hunks}
+    requirement_ids = {
+        item.evidence_id for item in case.ground_truth.requirement_points
+    }
+    mapping_ids = {item.evidence_id for item in case.ground_truth.mapping}
+    for mapping in case.ground_truth.mapping:
+        if mapping.line_end < mapping.line_start or mapping.file_path not in patch_paths:
+            raise DatasetValidationError(f"{case.case_id}: mapping evidence is invalid")
+        if not set(mapping.requirement_evidence_ids) <= requirement_ids:
+            raise DatasetValidationError(f"{case.case_id}: mapping requirement evidence is invalid")
+    allowed_focus_ids = requirement_ids | mapping_ids
+    for focus in case.ground_truth.review_focus:
+        cited = set(focus.evidence_ids)
+        if not cited <= allowed_focus_ids:
+            raise DatasetValidationError(f"{case.case_id}: focus cites unknown evidence")
+        if not cited & requirement_ids or not cited & mapping_ids:
+            raise DatasetValidationError(
+                f"{case.case_id}: focus requires requirement and code evidence"
+            )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("manifest", type=Path)
+    args = parser.parse_args()
+    report = validate_manifest(args.manifest)
+    print(report.model_dump_json(indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
