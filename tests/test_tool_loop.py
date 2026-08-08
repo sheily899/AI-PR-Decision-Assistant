@@ -1,0 +1,191 @@
+import json
+from pathlib import Path
+
+from pr_decision.model_provider import FakeProvider, probe_provider
+from pr_decision.models import (
+    Claim,
+    CodeEvidence,
+    MappingResult,
+    RequirementSet,
+    RiskAssessment,
+)
+from pr_decision.session_store import SessionStore
+from pr_decision.tool_loop import ToolLoop
+
+
+def test_fake_provider_calls_a_tool_then_returns_final_result() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "call_tool",
+                "tool_name": "lookup",
+                "arguments": {"query": "payments"},
+                "reason": "Need evidence.",
+            },
+            {
+                "action": "final",
+                "result": {"answer": "review payment handling"},
+                "reason": "Evidence is sufficient.",
+            },
+        ]
+    )
+    loop = ToolLoop(
+        provider=provider,
+        tools={"lookup": lambda arguments: {"match": arguments["query"]}},
+        max_tool_calls=2,
+    )
+
+    result = loop.run({"task": "review"})
+
+    assert result.status == "completed"
+    assert result.final_result == {"answer": "review payment handling"}
+    assert result.metrics.model_dump() == {
+        "structured_action_attempts": 2,
+        "schema_validation_failures": 0,
+        "schema_validation_failure_rate": 0.0,
+        "repair_retries": 0,
+        "repair_retry_rate": 0.0,
+        "tool_calls": 1,
+    }
+    assert [event.action for event in result.trace] == ["call_tool", "final"]
+    assert result.trace[0].tool_result_summary == '{"match": "payments"}'
+    assert all(event.elapsed_ms >= 0 for event in result.trace)
+
+
+def test_retries_one_schema_failure_then_completes() -> None:
+    provider = FakeProvider(
+        [
+            {"action": "call_tool", "tool_name": "lookup"},
+            {
+                "action": "final",
+                "result": {"answer": "repaired"},
+                "reason": "Schema repaired.",
+            },
+        ]
+    )
+
+    result = ToolLoop(provider=provider, tools={}).run({})
+
+    assert result.status == "completed"
+    assert result.metrics.schema_validation_failures == 1
+    assert result.metrics.repair_retries == 1
+    assert result.metrics.schema_validation_failure_rate == 0.5
+    assert result.metrics.repair_retry_rate == 0.5
+    assert result.trace[0].schema_valid is False
+    assert result.trace[1].repair_retry is True
+
+
+def test_degrades_after_schema_repair_also_fails() -> None:
+    provider = FakeProvider([{"bad": 1}, {"still_bad": 2}])
+
+    result = ToolLoop(provider=provider, tools={}).run({})
+
+    assert result.status == "degraded"
+    assert result.final_result is None
+    assert "Schema" in result.limitation
+    assert result.metrics.schema_validation_failures == 2
+    assert result.metrics.repair_retries == 1
+
+
+def test_degrades_when_model_requests_an_unknown_tool() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "call_tool",
+                "tool_name": "unknown",
+                "arguments": {},
+                "reason": "Try an unavailable tool.",
+            }
+        ]
+    )
+
+    result = ToolLoop(provider=provider, tools={}).run({})
+
+    assert result.status == "degraded"
+    assert "unknown tool" in result.limitation
+    assert result.trace[0].policy_result == "rejected"
+
+
+def test_degrades_when_tool_budget_is_exhausted() -> None:
+    tool_action = {
+        "action": "call_tool",
+        "tool_name": "lookup",
+        "arguments": {},
+        "reason": "Need another observation.",
+    }
+    provider = FakeProvider([tool_action, tool_action])
+
+    result = ToolLoop(
+        provider=provider,
+        tools={"lookup": lambda arguments: arguments},
+        max_tool_calls=1,
+    ).run({})
+
+    assert result.status == "degraded"
+    assert "budget" in result.limitation
+    assert result.metrics.tool_calls == 1
+
+
+def test_probe_reports_structured_action_capability() -> None:
+    capability = probe_provider(
+        FakeProvider(
+            [
+                {
+                    "action": "final",
+                    "result": {"probe": "ok"},
+                    "reason": "Probe complete.",
+                }
+            ]
+        )
+    )
+
+    assert capability.structured_action_supported is True
+    assert capability.provider == "fake"
+
+
+def test_session_store_persists_real_trace_and_metrics(tmp_path: Path) -> None:
+    loop_result = ToolLoop(
+        provider=FakeProvider(
+            [{"action": "final", "result": {"ok": True}, "reason": "Done."}]
+        ),
+        tools={},
+    ).run({})
+    claim = Claim(
+        value="A claim",
+        confidence=1.0,
+        basis="explicit",
+        evidence_ids=["EV-001"],
+    )
+    evidence = CodeEvidence(
+        evidence_id="EV-001",
+        file_path="src/example.py",
+        line_start=1,
+        line_end=1,
+        source="diff",
+        excerpt_hash="sha256:" + "a" * 64,
+    )
+    output_dir = tmp_path / "session"
+
+    SessionStore(output_dir).persist(
+        session_id="with-observability",
+        input_level="L1",
+        requirement_text="Requirement",
+        patch="diff",
+        requirement=RequirementSet(claims=[claim]),
+        mapping=MappingResult(claims=[claim], evidence=[evidence]),
+        risk=RiskAssessment(
+            claims=[claim],
+            reviewer_questions=[claim],
+            attention_priority="P2",
+            security_severity="not_applicable",
+        ),
+        brief="Brief",
+        tool_trace=loop_result.trace,
+        metrics=loop_result.metrics,
+    )
+
+    trace_line = json.loads((output_dir / "tool-trace.jsonl").read_text(encoding="utf-8"))
+    metrics = json.loads((output_dir / "metrics.json").read_text(encoding="utf-8"))
+    assert trace_line["action"] == "final"
+    assert "tool_calls" not in trace_line
+    assert metrics["structured_action_attempts"] == 1

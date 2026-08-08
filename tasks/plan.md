@@ -1,0 +1,349 @@
+# Implementation Plan: ReviewLens 5-Day MVP
+
+## Overview
+
+单人 5 人日交付并验证最小假设：需求锚点、需求—变更映射和带证据的关注点，是否比只看 Diff 更有助于 Reviewer 建立上下文。Must-have 合计 **5.05 人日**，原有 **0.3 人日**风险缓冲需在排期时重新评估。仅承诺 1–2 个真实 Showcase、CLI/Markdown 和核心消融；前端、部署、Stress 和数据集扩容均为 Deferred。
+
+## Architecture Decisions
+
+- Task 1 是使用一个真实公开 PR smoke fixture 的完整纵向骨架，不先完成任一 Agent。
+- Agent 不依赖任何厂商的原生 `tool_calls` 字段。每轮模型输出项目自定义 `StructuredAction`：`{action, tool_name?, arguments?, reason}`；Orchestrator 只校验、限额、执行和回传。
+- `tool-trace.jsonl` 保存项目动作序列、Schema 校验结果、重试与工具结果摘要，保证换模型后格式不变。
+- 先建有界动作循环（Task 3），再由 Task 4/6/7 注册工具；禁止先写确定性触发逻辑、后续再重构成 Agent。
+- 默认接入可替换的本地 Provider；FakeProvider 保障测试。远程 Provider 必须由用户显式授权。
+- 被审查仓库只读；Brief 由校验后的结构化中间产物确定性渲染。
+
+### Dependency Graph
+
+```text
+T1 真实 PR smoke 骨架
+ └─ T2 SessionStore + QualityGate
+     └─ T3 StructuredAction 循环 + trace + provider probe
+         ├─ T4 Requirement Agent + risk-pattern tool
+         ├─ T5 Diff selection + base mapping
+         │   └─ T6 Python callers/control tools 注册到循环
+         └─ T7 Risk Agent + threat tool 注册到循环
+             └─ T8 自主 action 序列与 Schema 失败率验证
+                 └─ T9 两个 Showcase 正式冻结
+                     └─ T10 指标与 Diff-only 消融
+```
+
+### Must-have Boundary（5 天）
+
+- 三 Agent 到 `brief.md` 的可运行 CLI、会话落盘、质量门禁和只读边界；
+- `StructuredAction` 驱动的四个有界工具，及自主性/Schema 失败率证据；
+- 一个真实 PR smoke fixture、两个精标 Showcase；
+- 基础可计算指标与 Diff-only vs Requirement+Diff 消融；
+- Markdown 展示与 README 级运行说明。
+
+### Deferred Boundary（Phase 2，不占 5 天）
+
+- Showcase 扩至 4 个；Benchmark 10–15 个、20–30 个；Stress 50–100 个；
+- no-tools、no-falsification 两组完整消融，置信度校准与真实 Reviewer 实验；
+- FastAPI、React/Vite/Tailwind、Playwright、GitHub Pages/Cloudflare Pages；
+- tree-sitter、多语言、连接器/Bot、RAG、数据库和 LangGraph。
+
+## Task List
+
+### Phase 1: 垂直骨架与 Agent 基础设施（1.35 人日）
+
+#### Task 1: 用真实公开 PR smoke fixture 跑通纵向骨架
+
+**描述：** 选取一个小型公开 Python PR 的初始 patch 作为 smoke fixture；用 stub Agent 顺序产出 `requirement.json`、`mapping.json`、`risk.json` 和 `brief.md`，尽早暴露真实 Diff 格式问题。
+
+**验收标准：**
+- [ ] 单命令生成四份产物，Brief 同时包含需求、代码位置和 Reviewer 问题。
+- [ ] Fixture 保存 PR URL、base/head SHA；正式 License/provenance 审计留给 Task 9。
+- [ ] 有效 Diff 时生成四份产物；缺少有效 Diff 或输入无法解析时，Pipeline 输出 `input_level=L0` 的降级结果，列出缺失信息与安全建议，不生成覆盖、风险或 Reviewer Focus 结论，且不视为程序错误。
+- [ ] 内部上游结构化状态缺失，或上游 JSON 无法通过 Pydantic Schema 校验时，Pipeline 显式失败；该系统错误不得与用户未提供有效 Diff 的正常 L0 状态混同。
+
+**验证方式：** `python -m pr_decision.cli analyze --case tests/fixtures/real_pr_smoke.json --output storage/sessions/smoke`；人工核对 Brief 与原始 patch。  
+**依赖：** 无  
+**涉及文件：** `pyproject.toml`、`src/pr_decision/models.py`、`src/pr_decision/pipeline.py`、`src/pr_decision/cli.py`、`tests/fixtures/real_pr_smoke.json`  
+**规模评级：** S（2 个核心实现文件；其余为入口/配置/Fixture）  
+**预计：** 0.25 人日
+
+#### Task 2: 建立 SessionStore 与最小质量门禁
+
+**描述：** 在骨架外加入状态落盘及确定性门禁，校验证据、L3 降级、置信度和 Top 3，避免后续 Agent 以自由文本绕过契约。Task 2 只为 Trace 与 Metrics 建立明确占位产物，真实 StructuredAction 记录及失败率/重试率由 Task 3 填充；门禁先校验候选字典中已出现的字段，正式 Agent Schema 在 Task 5/5a/7 接入同一门禁。
+
+**验收标准：**
+- [ ] Session 包含 manifest、输入副本、三阶段 JSON、Brief、空 `tool-trace.jsonl` 和标记 `available_from=Task 3` 的占位 metrics。
+- [ ] 非法证据、L3 覆盖结论、低置信度 Top 3 被拒绝或降级。
+- [ ] Fake E2E 离线可重复运行。
+
+**验证方式：** `pytest tests/test_pipeline_e2e.py tests/test_quality_gate.py -v`。  
+**依赖：** Task 1  
+**涉及文件：** `src/pr_decision/session_store.py`、`src/pr_decision/quality_gate.py`、`tests/test_pipeline_e2e.py`、`tests/test_quality_gate.py`  
+**规模评级：** M（4 个文件）  
+**预计：** 0.35 人日
+
+#### Task 3: 建立 StructuredAction 有界循环、可移植 Trace 与能力探测
+
+**描述：** 定义 `final | call_tool` 的 Pydantic `StructuredAction`，实现验证—执行—回传循环、一次 Schema 修复重试、统一 trace 与 Provider capability probe。未知工具、预算耗尽、工具失败或连续 Schema 无效均安全终止为带限制说明的 `degraded` 结果；内部编程错误不伪装为模型结论。Task 3 同时为 SessionStore 增加可选 Trace/Metrics 参数，未提供时继续保持 Task 2 占位行为。此任务是后续所有工具调用的唯一基础设施。
+
+**验收标准：**
+- [ ] FakeProvider 可输出 action、执行工具、回传结果或终止；未知工具/超预算被拒绝。
+- [ ] trace 记录 `{action, tool_name, arguments, reason}`、Schema 校验结果、重试和时序，不保存厂商原始 `tool_calls`。
+- [ ] 每次运行报告 Schema 校验失败率与修复重试率；超过一次重试后降级。
+
+**验证方式：** `pytest tests/test_tool_loop.py tests/test_action_schema.py -v`；运行 `python -m pr_decision.cli probe-provider`。  
+**依赖：** Task 2  
+**涉及文件：** `src/pr_decision/structured_action.py`、`src/pr_decision/tool_loop.py`、`src/pr_decision/tool_trace.py`、`src/pr_decision/model_provider.py`、`src/pr_decision/session_store.py`、`src/pr_decision/cli.py`、`tests/test_tool_loop.py`、`tests/test_action_schema.py`  
+**规模评级：** M（8 个文件）  
+**预计：** 0.75 人日
+
+### Checkpoint: Phase 1 — 真实输入与可移植 Agent 骨架
+
+- [x] 真实公开 patch 已在 Day 1 进入主链路，非合成 Diff 假设已被尽早检验。
+- [x] `StructuredAction` 已把模型选择工具与厂商协议解耦；Schema 失败率可观察。
+- [x] 当前仅证明“需求→映射→关注点”的表达路径成立，尚未证明优于 Diff-only。
+
+#### 执行记录（2026-08-08，Phase 1 轻量审查）
+
+- **通过**：真实公开 PR patch 已进入 CLI 主链路。证据：`tests/fixtures/real_pr_smoke.json` 保存 PR URL、base/head SHA 和 unified diff；`tests/test_task1_pipeline.py::test_cli_generates_four_schema_valid_artifacts_and_review_brief` 验证真实 patch 生成四份核心产物及可回查代码位置。审查时重跑 Task 1 验证，结果 `5 passed`；CLI 生成 `requirement.json`、`mapping.json`、`risk.json` 和 `brief.md`。
+- **通过**：`StructuredAction` 已与厂商原生 tool-call 协议解耦，Schema 失败率可观察。证据：`src/pr_decision/structured_action.py` 定义项目自有 `final | call_tool` 判别联合；`src/pr_decision/tool_loop.py` 统一执行校验、一次修复重试、工具限额和 trace/metrics；`tests/test_action_schema.py::test_rejects_vendor_native_tool_call_fields` 证明厂商 `tool_calls` 字段被拒绝。Task 3 验证结果 `10 passed`，`probe-provider` 报告 `structured_action_supported=true`。
+- **通过**：Phase 1 仅证明“需求→映射→关注点”表达路径，未宣称优于 Diff-only。证据：`src/pr_decision/pipeline.py` 仍使用三个 Stub Agent 连接结构化产物；Phase 1 没有消融评估实现或测试。
+- **Architecture Decisions 核对**：`src/` 中不存在绕过 `StructuredAction` 的厂商原生 `tool_calls` 调用；Task 4/6/7 尚未实现，因此不存在其自建确定性工具触发逻辑。Phase 1 也未实现 Task 6 的 callers/control 工具或 `path_guard`，路径越界、符号链接与 repo 只读边界专项审查在本 Phase **不适用**，应在 Task 6 Checkpoint 执行。
+- **已修复的阻断项**：`src/pr_decision/quality_gate.py` 现将 `confidence < 0.60` 的条目从 `top_review_focus` 移入结构化 `risk.limitations`，并标记 `limitation_reason=confidence_below_0.60`；不修改调用方原始候选对象。`tests/test_quality_gate.py::test_downgrades_low_confidence_top_review_focus_to_limitations` 作为回归测试，已确认修复前失败、修复后通过。
+- **验证摘要**：Task 1 `5 passed`；Task 2 `7 passed`；Task 3 `10 passed`；全量 `22 passed`；`probe-provider` 报告 `structured_action_supported=true`；`ruff check src tests` 输出 `All checks passed!`。
+- **结论**：Checkpoint 三项逐条通过，低置信度降级阻断已解除，Phase 1 可进入 Phase 2。
+
+### Phase 2: 三 Agent 的真实最小能力（2.15 人日）
+
+#### Task 4: 将 Requirement Interpreter 接入统一动作循环
+
+**描述：** 生成可追溯 RequirementPoint/Gherkin，并将 `lookup_risk_pattern` 注册到 Task 3 循环；模型而非确定性关键词规则决定是否查询。
+
+**验收标准：**
+- [ ] L1/L2 输出包含 basis、confidence 和需求来源证据。
+- [ ] 高风险且约束不足与信息充分的普通输入允许产生不同 action 序列。
+- [ ] 工具预算最多 3 次，耗尽后输出限制说明。
+
+**验证方式：** `pytest tests/test_requirement_interpreter.py -v`；检查两个 Case 的 trace。  
+**依赖：** Task 3  
+**涉及文件：** `src/pr_decision/agents/requirement.py`、`src/pr_decision/prompts/requirement.md`、`src/pr_decision/tools/risk_patterns.py`、`knowledge/security-risk-patterns.yaml`、`tests/test_requirement_interpreter.py`  
+**规模评级：** M（5 个文件）  
+**预计：** 0.40 人日
+
+#### Task 5: 实现 Requirement-aware Diff Selection 与基础映射
+
+**描述：** 解析 unified diff、选择受预算约束的 hunk，并由 Change Mapper 输出覆盖状态与可回查 CodeEvidence；此阶段不写临时工具触发器。
+
+**验收标准：**
+- [ ] evidence 可回查原 patch，超预算内容进入 `omitted_files`。
+- [ ] L1/L2 需求获得 mapping；L3 使用 `not_assessable`。
+- [ ] 相同输入的 hunk 选择确定性一致。
+
+**验证方式：** `pytest tests/test_diff_mapping.py -v`；人工抽查 evidence 行号。  
+**依赖：** Task 2、Task 4  
+**涉及文件：** `src/pr_decision/diff_parser.py`、`src/pr_decision/diff_selector.py`、`src/pr_decision/agents/change_mapper.py`、`src/pr_decision/prompts/change_mapper.md`、`tests/test_diff_mapping.py`  
+**规模评级：** M（5 个文件）  
+**预计：** 0.50 人日
+
+#### Task 5a: 收敛 Context Resolver 的完整 L0–L3 输入分级
+
+**描述：** 基于 Task 4 对需求来源的处理和 Task 5 对 Diff 可用性的处理，完整实现 `Context Resolver` 的 L0–L3 分级、来源冲突保留与能力决策。Task 1 只实现“无有效 Diff 时返回基础 L0 降级结果”的最小行为；本任务才负责正式需求文档识别、L1/L2/L3 的细粒度区分及全链路一致性。
+
+**验收标准：**
+- [ ] 正式需求文档配合 PR Description/Diff 分类为 L1；详细 PR Description 或 Commit message 配合 Diff 分类为 L2；PR 标题、简短 Commit 信息或仅 Diff 分类为 L3。
+- [ ] 缺少有效 Diff、输入无法解析、或冲突无法判定时分类为 L0；L0 仅输出缺失信息与安全建议，并跳过业务判断。
+- [ ] 输入不足导致的 L0 不抛出系统错误；内部 Schema 校验失败或阶段状态缺失仍显式失败，二者具有可区分的错误/结果类型。
+- [ ] PRD 与 PR Description 冲突时保留来源与冲突说明，不擅自选择一方作为事实。
+
+**验证方式：** `pytest tests/test_context_resolver.py -v`。  
+**依赖：** Task 4、Task 5  
+**涉及文件：** `src/pr_decision/context_resolver.py`、`src/pr_decision/models.py`、`src/pr_decision/pipeline.py`、`tests/test_context_resolver.py`  
+**规模评级：** M（4 个文件）  
+**预计：** 0.35 人日
+
+#### Task 6: 将 Python callers 与 nearby-control 工具注册到 Change Mapper
+
+**描述：** 用 `ast` 实现一层可能调用方和附近控制观察，并作为 Task 3 中的受限工具提供给 Change Mapper，而非按外部条件固定调用。
+
+**验收标准：**
+- [ ] callers 返回位置、表达式和“可能调用方”限制。
+- [ ] control 只返回 present/absent_in_window/unknown，不确认漏洞。
+- [ ] 路径越界、符号链接和非 Python 输入安全降级。
+
+**验证方式：** `pytest tests/test_code_tools.py tests/test_change_mapper_tools.py -v`；确认 fixture repo 无变化。  
+**依赖：** Task 3、Task 5  
+**涉及文件：** `src/pr_decision/tools/python_callers.py`、`src/pr_decision/tools/control_nearby.py`、`src/pr_decision/path_guard.py`、`src/pr_decision/agents/change_mapper.py`、`tests/test_code_tools.py`  
+**规模评级：** M（5 个文件）  
+**预计：** 0.45 人日
+
+#### Task 7: 将 Risk Synthesizer 与 threat tool 注册到统一循环
+
+**描述：** 综合上游产物生成最多三个 Reviewer 问题；安全候选由模型决定是否请求 threat 分类，随后用反证复核降级不充分候选。
+
+**验收标准：**
+- [ ] Top 3 含 evidence、reviewer_question、counter_evidence 与复核状态。
+- [ ] attention priority 与 security severity 分离，普通业务默认 `not_applicable`。
+- [ ] confidence `<0.60` 或反证失败候选只进入 limitations。
+
+**验证方式：** `pytest tests/test_risk_synthesizer.py tests/test_risk_tools.py -v`。  
+**依赖：** Task 3、Task 4、Task 5  
+**涉及文件：** `src/pr_decision/agents/risk.py`、`src/pr_decision/prompts/risk.md`、`src/pr_decision/tools/threat_classifier.py`、`src/pr_decision/brief_renderer.py`、`tests/test_risk_synthesizer.py`  
+**规模评级：** M（5 个文件）  
+**预计：** 0.45 人日
+
+### Checkpoint: Phase 2 — 真实 Agent 而非伪装 Workflow
+
+- [ ] 三个 Agent 都通过同一 `StructuredAction` 协议决定工具调用；没有“高风险关键词即调用”的外部触发器。
+- [ ] 当前 PR 证据可支撑关注点，普通 Case 不被强行安全化。
+- [ ] 若 action 序列没有信息价值或 Schema 失败率不可接受，先修 Action/Prompt，不新增功能。
+
+### Phase 3: 自主性证据、Showcase 与核心评估（1.55 人日）
+
+#### Task 8: 独立验证 action 序列差异与 Schema 失败率
+
+**描述：** 用同类型、信息充分度不同的两个 Case 验证模型在统一动作协议中能产生不同 action 序列；该任务只验证既有循环，不重构 Task 4/6/7。
+
+**验收标准：**
+- [ ] trace 能显示至少一个充分 Case 零调用或少调用、一个不足 Case 多调用，且 reason 可读。
+- [ ] 报告每个 Agent 的 Schema 失败率、修复重试率、工具调用次数和预算耗尽次数。
+- [ ] 失败时区分模型 JSON 不合法、工具参数不合法和工具结果不足，不用固定规则伪造差异。
+
+**验证方式：** `pytest tests/test_agent_autonomy.py -v`；`python -m pr_decision.evaluation trace-report --cases tests/fixtures/autonomy_cases.json`。  
+**依赖：** Task 4、Task 6、Task 7  
+**涉及文件：** `tests/fixtures/autonomy_cases.json`、`tests/test_agent_autonomy.py`、`src/pr_decision/evaluation/trace_report.py`、`docs/model-capability-report.md`  
+**规模评级：** M（4 个文件）  
+**预计：** 0.50 人日
+
+#### Task 9: 正式冻结两个 Showcase 与 Ground Truth
+
+**描述：** 将 smoke Case 和一个不同场景 Case 固定为公开 Showcase，核验来源、SHA、License、初始 patch 与轻量参考答案，防止在最后一天才接触真实数据。
+
+**验收标准：**
+- [ ] 两个 Case 都有来源、SHA、License、场景标签和可运行输入。
+- [ ] Ground Truth 覆盖 requirement points、mapping、review focus、known limitations。
+- [ ] 参考答案在模型结果前冻结，Review Comment 不进入输入。
+
+**验证方式：** `python scripts/validate_dataset.py datasets/showcase/manifest.jsonl`；人工复核 PR 页面及 SHA。  
+**依赖：** Task 1、Task 8  
+**涉及文件：** `datasets/showcase/case-001.json`、`datasets/showcase/case-002.json`、`datasets/showcase/manifest.jsonl`、`scripts/validate_dataset.py`  
+**规模评级：** M（4 个文件）  
+**预计：** 0.45 人日
+
+#### Task 10: 实现基础评分与核心消融
+
+**描述：** 为两个 Showcase 计算 Requirement Recall、Mapping Precision、Evidence Validity、Focus Recall@3、Search Space Reduction、成本和 Schema 失败率；必须完成 Diff-only vs Requirement+Diff，其余两组只在有缓冲时做。
+
+**验收标准：**
+- [ ] 单命令生成逐 Case 与聚合 JSON/Markdown，Evidence Validity 可确定性复核。
+- [ ] 报告核心消融、失败/退化 Case 与样本量限制。
+- [ ] 不将离线代理指标表述为 Reviewer 已节省 30% 时间。
+
+**验证方式：** `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement`；`pytest tests/test_evaluation.py -v`。  
+**依赖：** Task 8、Task 9  
+**涉及文件：** `src/pr_decision/evaluation/metrics.py`、`src/pr_decision/evaluation/runner.py`、`tests/test_evaluation.py`、`docs/evaluation-report.md`、`storage/evaluation/.gitkeep`  
+**规模评级：** M（5 个文件）  
+**预计：** 0.60 人日
+
+### Checkpoint: Phase 3 — 核心假设验证
+
+- [ ] 有真实 PR、trace 和指标证明系统不是仅将固定 Workflow 包装成 Agent。
+- [ ] 用数据比较 Requirement+Diff 与 Diff-only；未提升时如实写“假设未获支持”。
+- [ ] 只在剩余 0.3 人日明确存在时启动任何 Deferred 工作。
+
+### Phase 2 / Deferred Tasks（不进入 5 天排期）
+
+#### Deferred D1: Showcase 扩至 4 个
+
+**描述：** 新增两个不同复杂度公开 PR。  
+**验收标准：** 4 个 Case 均有 provenance/Ground Truth；覆盖普通、跨模块和安全条件场景；无泄漏。  
+**验证方式：** `python scripts/validate_dataset.py datasets/showcase/manifest.jsonl`。  
+**依赖：** Task 9  
+**涉及文件：** 两个新增 Case、`datasets/showcase/manifest.jsonl`  
+**规模评级：** M  
+**预计：** 0.5 人日
+
+#### Deferred D2: Benchmark 扩至 10–15 个
+
+**描述：** 建立公开 PR 采集/冻结流程和轻量标注。  
+**验收标准：** SHA/License 完整；批量评估可运行；按输入等级分桶。  
+**验证方式：** dataset validator 与 evaluation runner。  
+**依赖：** Task 10、D1  
+**涉及文件：** `scripts/collect_github_cases.py`、`datasets/benchmark/manifest.jsonl`、Case artifact 组  
+**规模评级：** M  
+**预计：** 1.0 人日
+
+#### Deferred D3: Benchmark 扩至 20–30 个
+
+**描述：** 增补规模/等级/失败分布。  
+**验收标准：** 总数与分桶达标；聚合报告更新；失败 Case 被保留。  
+**验证方式：** validator 与聚合报告。  
+**依赖：** D2  
+**涉及文件：** benchmark manifest、Case artifact 组、evaluation report  
+**规模评级：** M  
+**预计：** 1.0 人日
+
+#### Deferred D4: 补齐两组消融
+
+**描述：** 运行 no-tools 与 no-falsification。  
+**验收标准：** 三组配置可重复；质量和成本同报；不删失败。  
+**验证方式：** `--ablation all`。  
+**依赖：** Task 10、D2  
+**涉及文件：** runner、metrics、tests、report  
+**规模评级：** M  
+**预计：** 0.5 人日
+
+#### Deferred D5: Stress Corpus 50–100 个
+
+**描述：** 验证 token budget、降级、吞吐和成本。  
+**验收标准：** 50–100 可追溯 Case；批量不中断；失败分类可见。  
+**验证方式：** stress runner。  
+**依赖：** D2  
+**涉及文件：** stress manifest、collector、runner  
+**规模评级：** M  
+**预计：** 1.0 人日
+
+#### Deferred D6: FastAPI 本地适配
+
+**描述：** 为既有 Pipeline 增加薄 API。  
+**验收标准：** 与 CLI 产物一致；路径安全；接口测试通过。  
+**验证方式：** `pytest tests/test_api.py -v`。  
+**依赖：** Task 10  
+**涉及文件：** api、api models、tests  
+**规模评级：** M  
+**预计：** 0.5 人日
+
+#### Deferred D7: React Replay Demo
+
+**描述：** 使用预计算 JSON 展示需求、映射、证据和 Brief。  
+**验收标准：** Case 可切换；证据可定位；无在线模型。  
+**验证方式：** `npm run build --prefix web` 与浏览器手测。  
+**依赖：** D1  
+**涉及文件：** `web/package.json`、`web/src/App.tsx`、`web/src/components/CaseView.tsx`、`web/src/styles.css`、`web/public/demo-data.json`  
+**规模评级：** M  
+**预计：** 1.0 人日
+
+#### Deferred D8: Playwright 与静态部署
+
+**描述：** 为 Replay 加浏览器回归并部署 GitHub Pages。  
+**验收标准：** 核心 E2E 通过；静态构建成功；Pages 可访问。  
+**验证方式：** Playwright 与 Pages workflow。  
+**依赖：** D7  
+**涉及文件：** Playwright config、E2E spec、Pages workflow  
+**规模评级：** M  
+**预计：** 0.5 人日
+
+## Risks and Mitigations
+
+| 风险 | 影响 | 缓解方式 |
+|---|---|---|
+| 本地模型 StructuredAction 不稳定 | High | Task 3 早期 probe；记录失败率；FakeProvider 保证测试，必要时换 Provider 而不重写循环 |
+| 真实 PR 与 Fixture 格式差异 | High | Task 1 Day 1 就使用公开 PR smoke fixture，Task 9 再做正式审计 |
+| Tool loop 返工 | High | Task 3 先行；Task 4/6/7 只能注册工具，不得自建触发逻辑 |
+| 5 天预算被复杂任务吞没 | High | Task 3=0.75、Task 5a=0.35、Task 8=0.5、Task 10=0.6 的独立估时；总计 5.05，需重新评估缓冲，Deferred 隔离 |
+| AST 同名误报 | Medium | 只称可能调用方，保留解析限制，低置信度不进 Top 3 |
+| 两个 Case 统计力不足 | High | 只判断方向性/可行性；不宣称通用效果，后续以 Benchmark 扩容 |
+| Ground Truth 被模型污染 | High | Task 9 先冻结参考答案；Review Comment 不进输入 |
+
+## Open Questions
+
+- `confidence < 0.60`、attention 权重、工具预算和超时均是初始假设，需按前两个真实 Case 校准。
+- 合理的 Schema 失败率/重试率阈值尚未知；Task 8 先报告，不在计划阶段虚构 gate。
+- 不同本地模型的 JSON 与 action reason 质量需要 provider probe 选择，不能预先假定 Ollama 或任一模型必然稳定。
+- STRIDE/3×3 风险矩阵的颗粒度是否足够，只能由安全相关 Case 检查。
+- Requirement Recall 与 unsupported claim 哪些可确定性评分、哪些需人工 rubric，在 Task 10 固化。

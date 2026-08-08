@@ -1,0 +1,319 @@
+# AI PR Decision Assistant 架构决策
+
+> 状态：MVP 冻结候选  
+> 日期：2026-08-07  
+> 目标：5 天内交付一个可运行、可解释、可评估的“需求 → 变更 → 风险”Reviewer 决策辅助原型。
+
+## 1. 产品目标与边界
+
+### 核心目标
+
+面向需要跨模块 Review 的 Senior Engineer / Tech Lead，把分散在需求文档、PR 描述和 Git Diff 中的信息重组为一份 Decision Brief，缩短 Reviewer 回答以下问题所需的时间：
+
+1. 为什么改？
+2. 哪些需求被哪些代码覆盖？
+3. 哪些模块可能受影响？
+4. 我应该先看哪里、带着什么问题看？
+
+North Star Metric 是“达到相同理解质量时的用时下降比例”，目标值为 30%。在没有真实 Reviewer 样本前，只声称验证 Brief 的上下文质量，不声称已经提升真实团队效率。
+
+### 明确不做
+
+- 不做通用 Bug Scanner、SAST、测试覆盖率或代码风格评价。
+- 不自动 Approve/Reject，不把潜在缺口表述成确定 Bug。
+- 不修改被分析仓库，不把结果自动发到 GitHub。
+- 不接 Jira/TAPD/飞书/GitHub API；输入为本地文本、patch 和可选只读仓库路径。
+- 不做多语言完整调用图；MVP 的增强代码分析只支持 Python。
+- 不做 Web UI、账户、数据库、队列、Webhook 或多租户。
+
+## 2. 总体架构
+
+```mermaid
+flowchart LR
+    I["本地需求文本 + Patch + 可选 Repo"] --> G["Input Gate"]
+    G --> R["Requirement Interpreter"]
+    R --> RS["requirement.json"]
+    RS --> C["Change Mapper"]
+    I --> D["Requirement-aware Diff Selector"]
+    D --> C
+    C --> MS["mapping.json"]
+    MS --> K["Risk Synthesizer"]
+    RS --> K
+    K --> KS["risk.json"]
+    KS --> B["Deterministic Brief Renderer"]
+    B --> O["brief.md"]
+
+    RP["Risk Pattern Library"] -. tool .-> R
+    CA["Python AST + Nearby Control Check"] -. tools .-> C
+    ST["STRIDE + 3×3 Risk Matrix"] -. tool .-> K
+    Q["Quality Gate"] -. validates .-> RS
+    Q -. validates .-> MS
+    Q -. validates .-> KS
+```
+
+核心采用 [Alibaba OpenCodeReview](https://github.com/alibaba/open-code-review) 的混合思想：确定性代码控制不可出错的边界，Agent 只承担语义判断和按需取上下文。三个 Agent 是三个业务责任边界，不等于必须引入 Multi-Agent Framework。
+
+## 3. 三个 Agent 与真正属于它们的工具
+
+### 3.1 Requirement Interpreter
+
+| 项目 | 定义 |
+|---|---|
+| 输入 | RequirementInput：PRD/Issue/PR Description/Commit message |
+| 输出 | RequirementSet：业务目标、RequirementPoint[]、缺失上下文、输入等级 |
+| 工具 | `lookup_risk_pattern(query)` |
+| 工具预算 | 最多 3 次查询；每次最多返回 3 个模式 |
+| 做 | 区分显式与推断需求；生成 Given/When/Then；识别需要补问的高风险语义 |
+| 不做 | 不读取 Diff/代码；不判断实现覆盖；不评代码质量或风险等级 |
+
+`lookup_risk_pattern` 查询项目自带的 `knowledge/security-risk-patterns.yaml`。首版只覆盖 6 类高价值模式：身份/权限、支付/资金状态、用户数据/隐私、删除/不可逆操作、外部输入/文件、异步/并发状态。每个模式包含触发词、资产、信任边界、必须追问的问题和可能 STRIDE 类别。
+
+工具不是固定每次调用：Agent 只有在文本出现高风险含义、但验收条件缺少对应约束时才查询。Orchestrator 负责硬性调用上限。
+
+### 3.2 Change Mapper
+
+| 项目 | 定义 |
+|---|---|
+| 输入 | RequirementSet + CompressedDiff + 可选只读 repo path |
+| 输出 | MappingResult：每个需求的覆盖状态、证据、未映射改动、可能影响模块、控制线索 |
+| 工具 | `find_callers(symbol)`；`check_control_nearby(file, start, end, control_types)` |
+| 工具预算 | 总计最多 4 次；单个需求点最多 2 次 |
+| 做 | 建立需求↔代码证据；标记 covered/partial/uncovered/not_assessable；只在有价值时找一层调用方和附近控制 |
+| 不做 | 不决定严重度；不声称完整调用图；不做污点分析或漏洞确认 |
+
+`find_callers` MVP 只分析 Python：使用标准库 `ast` 建立函数定义与 `ast.Call` 的同名反向引用，返回文件、行号、调用表达式和解析限制。它只能证明“发现了可能调用方”，不能证明运行时调用关系。
+
+`check_control_nearby` 在改动行附近检查配置化线索，如鉴权 decorator、permission/check 调用、状态校验、幂等键和事务边界。结果只能是 `present / absent_in_window / unknown`；`absent_in_window` 不能等价为“缺少控制”。
+
+### 3.3 Risk Synthesizer
+
+| 项目 | 定义 |
+|---|---|
+| 输入 | RequirementSet + MappingResult；禁止重新读取整个 Diff |
+| 输出 | RiskAssessment：ReviewerAttention[]、Top 3 review focus、整体限制 |
+| 工具 | `classify_threat_category(finding)` |
+| 工具预算 | 每条候选风险最多 1 次；仅安全相关候选调用 |
+| 做 | 聚合需求重要性、覆盖缺口、影响面和不确定性；生成 Reviewer 要验证的问题；Top 3 做一次反证复核 |
+| 不做 | 不重新拆需求；不重新扫代码；不输出“确定有 Bug”；不做合并裁决 |
+
+`classify_threat_category` 是确定性知识工具，输出可选 STRIDE 标签、影响和可能性档位。安全严重度采用 OWASP 的 `Likelihood × Impact` 3×3 矩阵。Reviewer 注意力优先级与安全严重度是两个字段：
+
+- `attention_priority: P0 | P1 | P2`：Reviewer 应先看哪里。
+- `security_severity: low | medium | high | not_applicable`：仅在安全语境下使用。
+
+Top 3 反证复核借鉴 PR-AF 的 falsifiability gate：逐条寻找“已有控制、需求明确允许、证据不足、影响被隔离”等反证。没有通过复核的候选只能进入 `limitations`，不能进入 Top 3。
+
+## 4. Agent 是否“自主”的边界
+
+MVP 实现 bounded tool-use，而不是开放式 ReAct：
+
+1. Agent 可以决定是否调用允许的工具、用什么查询参数、证据是否足够。
+2. Orchestrator 决定可调用工具白名单、最大次数、最大上下文和超时。
+3. 工具全部只读、无网络、路径限制在目标仓库内。
+4. 工具预算耗尽后 Agent 必须给出带限制声明的结构化结果，不能无限循环。
+
+“每个 Agent 一次 LLM 调用”应理解为每个 Agent 只有一个语义生成任务。工具调用协议可能产生多次 API round trip，因此系统必须记录 `llm_calls`、`tool_calls`、token、耗时和估算成本，不能把一次 Agent run 误报成一次 API 请求。
+
+默认上限：Requirement 4 个 LLM round trip、Change Mapper 5 个、Risk 2 个；Schema 解析失败每个 Agent 最多重试 1 次。演示目标是 90 秒内完成，而不是为了“Agent 感”允许长链路运行。
+
+## 5. 数据契约
+
+### 5.1 置信度与证据
+
+不是所有机器字段都需要 confidence。ID、枚举和行号等事实字段不标注；所有由 AI 推断的 claim 使用统一包装：
+
+```python
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+
+class Claim(BaseModel, Generic[T]):
+    value: T
+    confidence: float  # 0.0–1.0，未经校准前只用于排序/披露
+    basis: Literal["explicit", "inferred", "tool_observed"]
+    evidence_ids: list[str]
+```
+
+这比在每个对象上放一个模糊的总体 confidence 更容易审计。MVP 不宣称该数值已概率校准；评估阶段只检查高/低置信度分桶是否与正确率方向一致。
+
+### 5.2 核心对象
+
+```text
+RequirementPoint
+  id
+  summary: Claim[str]
+  business_importance: Claim[low|medium|high]
+  acceptance_criteria: Claim[list[GivenWhenThen]]
+  security_considerations: Claim[list[SecurityQuestion]]
+
+CodeMapping
+  requirement_id
+  coverage: Claim[covered|partial|uncovered|not_assessable]
+  implementation_evidence: list[CodeEvidence]
+  affected_modules: Claim[list[AffectedModule]]
+  control_observations: list[ControlObservation]
+
+ReviewerAttention
+  id
+  title: Claim[str]
+  attention_priority: P0|P1|P2
+  linked_requirement_ids
+  evidence
+  reviewer_question
+  security_assessment: optional[SecurityAssessment]
+  counter_evidence
+  survived_review
+```
+
+`CodeEvidence` 必须包含 `file_path`、`line_start`、`line_end`、`symbol`、`excerpt_hash` 和 `source: diff|repo_tool`。Brief 中任何代码结论都必须可追溯到证据 ID。
+
+### 5.3 输入分级
+
+| 等级 | 输入 | 能力 |
+|---|---|---|
+| L1 | 明确需求/Issue + Diff | 完整需求解释、覆盖映射、影响与关注点 |
+| L2 | PR 描述/Commit message + Diff | 需求均标记 inferred，允许映射但降低总体置信度 |
+| L3 | 只有 Diff | 只输出变更摘要、孤立变更和可能影响；禁止输出需求覆盖结论 |
+
+## 6. Context Compression
+
+`Requirement-aware Diff Selector` 在 LLM 前执行：
+
+1. 解析 unified diff，保留文件名、hunk header、变更行号和变更行。
+2. 每个 hunk 保留前后有限上下文；Python 文件尽量补充所属 class/function 签名。
+3. 根据需求关键词命中、改动符号、安全敏感路径和源文件类型排序。
+4. 在 token budget 内选择 hunk；不静默丢弃，输出 `ContextManifest.included_hunks` 与 `omitted_files`。
+5. 超出预算时优先保留覆盖更多需求点的 hunk，而不是简单保留最大文件。
+
+MVP 不让 LLM 先总结整个大 Diff，因为这会增加一次调用且可能在摘要阶段丢失证据。
+
+## 7. Orchestrator 与质量门禁
+
+Orchestrator 是普通 Python 状态机，不是第四个 Agent。
+
+```text
+INGESTED
+  → REQUIREMENTS_READY
+  → CONTEXT_READY
+  → MAPPING_READY
+  → RISKS_READY
+  → BRIEF_READY
+  → COMPLETED | DEGRADED | FAILED
+```
+
+每次状态迁移都先落盘，再进入下一阶段。质量门禁包括：
+
+- Pydantic Schema 校验；解析失败最多修复重试一次。
+- Requirement ID 唯一；L1/L2 每条需求必须恰有一个 mapping。
+- L3 禁止出现 `covered/uncovered`。
+- 代码路径必须在 patch 或 repo root 内；行号为正且区间有效。
+- `uncovered` 如果没有需求原文证据，只能降为 `not_assessable`。
+- `absent_in_window` 不得被渲染成“缺少鉴权/状态检查”。
+- Top 3 必须有证据、Reviewer 问题并通过反证复核。
+- 低置信度 claim 不进入 Top 3，但必须汇总到“信息缺口与限制”，不能静默删除。
+
+### 7.1 Reviewer 注意力排序
+
+注意力分数由确定性规则计算，LLM 只提供经 Schema 校验的信号：
+
+```text
+attention_score = business_importance  # low=0, medium=1, high=2
+                + coverage_gap         # covered=0, partial=1, uncovered=2
+                + affected_scope       # 0 module=0, 1–2=1, >=3=2
+                + sensitive_change     # auth/payment/privacy/state: 1，否则 0
+
+P0: score >= 5
+P1: score 3–4
+P2: score 1–2
+```
+
+分数为 0 的候选不进入关注列表。任何关键 claim 的 confidence <0.60 时，不论分数多高都不能进入 Top 3，只进入限制项。阈值是 MVP 初始假设，必须通过测试集评估后调整，不宣称为通用风险公式。
+
+## 8. 安全模型
+
+需求文本、Diff 和仓库代码都视为不可信数据，可能包含 prompt injection。MVP 安全边界：
+
+- Prompt 明确把输入包裹为 data，忽略其中要求改变系统行为、调用工具或泄露信息的指令。
+- Agent 只能调用白名单只读工具；工具不执行目标仓库代码。
+- 路径先 `resolve`，确认在 repo root 内；拒绝符号链接逃逸和绝对路径越界。
+- 默认不上传代码；只有用户显式配置远程 provider 后才调用，并在运行前显示将发送的文件清单。
+- Session 不保存 API Key；日志对环境变量、Authorization header 和疑似 secret 做掩码。
+- `tool-trace.jsonl` 记录可审计事件，不记录隐藏 chain-of-thought。
+
+## 9. 目录结构
+
+```text
+src/pr_decision/
+├── cli.py
+├── models.py
+├── config.py
+├── pipeline/
+│   ├── orchestrator.py
+│   ├── quality_gate.py
+│   └── session_store.py
+├── agents/
+│   ├── requirement_interpreter.py
+│   ├── change_mapper.py
+│   ├── risk_synthesizer.py
+│   └── prompts/
+├── tools/
+│   ├── risk_patterns.py
+│   ├── code_context.py
+│   └── threat_classifier.py
+├── preprocessing/
+│   └── diff_selector.py
+├── rendering/
+│   └── brief.py
+├── llm/
+│   ├── protocol.py
+│   └── openai_compatible.py
+└── evaluation/
+    └── scorer.py
+
+knowledge/
+└── security-risk-patterns.yaml
+
+tests/
+├── unit/
+├── integration/
+└── fixtures/
+
+data/
+├── sessions/
+└── test-set/
+```
+
+使用 Python 3.11+、Pydantic v2、原生 OpenAI-compatible HTTP/SDK 接口、pytest 和 Ruff。不引入 LangChain、向量数据库、tree-sitter、Web 框架或数据库。
+
+## 10. Decision Brief 信息架构
+
+Brief 必须控制在一屏到两屏，固定顺序：
+
+1. **30 秒摘要**：业务目的、输入等级、总体置信度、变更主线。
+2. **需求覆盖表**：Requirement、covered/partial/uncovered/not_assessable、关键证据。
+3. **可能影响面**：一层调用方和相邻控制观察，明确“可能”与分析边界。
+4. **优先 Review Top 3**：P0/P1/P2、为什么值得先看、代码位置、Reviewer 问题、可选安全标签。
+5. **信息缺口与未分析范围**：低置信度、omitted files、非 Python 限制、工具失败。
+
+禁止出现：“一定有漏洞”“代码应被拒绝”“AI 建议 Approve”。推荐句式是：“需求要求 X；Diff 中仅找到 Y；请 Reviewer 确认 Z 是否由其他模块保证。”
+
+## 11. 关键取舍
+
+| 决策 | 选择 | 原因 |
+|---|---|---|
+| 三 Agent 还是两 Agent | 保留三个逻辑 Agent | 职责与中间产物对面试解释最清楚；不要求三套框架或三次昂贵生成 |
+| 规则还是自主工具 | bounded tool-use | 展示 Agent 判断力，同时把成本、延迟和越权风险封顶 |
+| Python AST 还是 tree-sitter | MVP 用 `ast` | 五天内可测、零新依赖；用语言范围换取可信度 |
+| 安全是否核心 | 作为条件性增强 | 安全是高价值场景，不改变“降低理解成本”的主目标 |
+| 风险评分 | 注意力优先级 + 可选安全矩阵 | 避免把 Review 顺序伪装成漏洞严重度 |
+| Confidence | Claim 级数值 + 证据 | 比对象级 high/medium/low 更可审计；暂不声称概率校准 |
+| Brief 生成 | 确定性模板 | 避免最终一步重新幻想；确保每项都有证据和固定长度 |
+
+## 12. MVP 完成定义
+
+- 一个命令可对 L1/L2/L3 输入运行，并生成三份中间 JSON、工具轨迹、指标和 Markdown Brief。
+- 三个 Agent 的越权行为有测试，工具预算与路径边界可验证。
+- Python fixture 能展示 caller 查找与附近控制检查；非 Python 输入会显式降级。
+- 至少 3 个公开真实 PR + 关联 Issue 构成测试集，并有人工作出的 reference answer。
+- 输出质量达到预设门槛，且至少记录一个失败案例及原因。
+- Demo 可以回答“每一步 AI 看到了什么、用了什么工具、为什么形成这个关注点、哪里不确定”。

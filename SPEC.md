@@ -1,0 +1,270 @@
+# ReviewLens（AI PR Decision Assistant）— MVP Specification
+
+> 状态：待用户确认后冻结
+> 
+> 版本：0.1
+> 
+> 目标周期：5 天
+
+## 1. 产品目标
+
+ReviewLens 是面向 PR Reviewer 的 AI 决策辅助工具。它将需求、代码变更和可能的审查风险组织成可追溯的 **Decision Brief**，帮助 Reviewer 更快从“这次改了什么”到“我可以从哪里开始判断”。
+
+核心假设：相比仅阅读 Diff，需求锚点、变更映射和带证据的关注点能降低 Reviewer 重建业务上下文的成本。
+
+### 目标用户
+
+- 需要 Review 不熟悉模块的 Senior Engineer、Tech Lead；
+- 准备合并决策、但需要先理解 PR 业务意图的 Reviewer；
+- 面试中的目标能力画像：AI-native 产品、AI 解决方案、AI 运营岗位所需的需求拆解、AI 工作流、评估和工程落地能力。
+
+### MVP 成功定义
+
+对公开的 Python PR，系统能输出一份具备需求—代码证据链、最多三个优先关注点、置信度和限制说明的 Brief；并用可复现的离线评估证明它比 Diff-only 基线更有上下文增量价值。
+
+## 2. 非目标
+
+MVP 不做：
+
+- 自动 Approve/Reject、自动修改代码、行级评论发布；
+- 通用 Bug Scanner、SAST、完整漏洞检测、代码风格或测试覆盖率评分；
+- 完整代码知识图谱、污点分析、全语言调用图；
+- 真实 GitHub/Jira/TAPD/飞书连接器、Webhook、Bot、账户、多租户或队列；
+- 面向任意私有 PR 的在线 SaaS；
+- 全量历史知识库或默认 RAG；
+- 以没有真实用户实验为前提宣称“Reviewer 时间已减少 30%”。
+
+安全是权限、支付、隐私删除、不可逆操作、外部输入和异步状态等高风险需求的条件性增强视角，不是产品主线。
+
+## 3. 用户旅程与运行模式
+
+### 3.1 Public Replay Demo
+
+面试官通过 GitHub Pages 访问静态站点，选择公开、预计算的 Showcase Case，查看输入上下文、三个阶段产物、代码证据、Decision Brief 和评估结果。
+
+该模式不接受私有 Diff 上传、不调用在线模型、不需要 Token。
+
+### 3.2 Local Analysis
+
+开发者在本地提供 requirement、unified diff 和可选的只读 Python 仓库路径，运行完整 Pipeline。默认优先使用通过能力探测的本地 `ModelProvider`；Ollama 是首个本地 Adapter 候选，而非唯一依赖。远程 Provider 只能在用户明确授权上传数据后使用。
+
+### 3.3 Reviewer 主流程
+
+```text
+输入需求与 Diff
+  → 判断上下文质量与降级策略
+  → 提取可验证需求点
+  → 将需求映射到 Diff/代码证据
+  → 合成 Reviewer 应优先验证的问题
+  → 查看 Decision Brief 与限制
+```
+
+## 4. 输入与上下文分级
+
+`Context Resolver` 是确定性编排组件，不是第四个 Agent。它规范化输入、标记来源、检测显著冲突并决定可执行能力。
+
+| 等级 | 可用输入 | 允许输出 |
+|---|---|---|
+| L1 | PRD、Jira/TAPD/飞书需求条目或 GitHub Issue 等正式需求，配合 PR Description/Diff | 完整需求解释、覆盖映射、影响线索和 Reviewer 关注点 |
+| L2 | 详细 PR Description 或 Commit message，配合 Diff | 推断需求映射，所有需求意图必须标记 `inferred` |
+| L3 | PR 标题、简短 Commit 信息或仅 Diff | 变更摘要、孤立变更和可能影响；禁止输出“需求已覆盖/未覆盖”结论 |
+| L0 | 无法解析、输入互相冲突且无法判定、或缺少有效 Diff | 停止业务判断，仅列出缺失信息和安全的处理建议 |
+
+若 PRD 与 PR Description 冲突，保留来源和冲突说明，不擅自选择一方作为事实。
+
+## 5. 核心架构
+
+```mermaid
+flowchart LR
+  A["Requirement / Issue / PR Description / Diff"] --> B["Context Resolver"]
+  B --> C["Requirement Interpreter"]
+  C --> D["Change Mapper"]
+  D --> E["Risk Synthesizer"]
+  E --> F["Deterministic Brief Renderer"]
+  F --> G["Decision Brief"]
+  B --> H["Optional Context Provider"]
+  H -. supplemental evidence .-> D
+  C --> I["Session Store"]
+  D --> I
+  E --> I
+  I --> J["Evaluation Runner / Replay Demo"]
+```
+
+数据单向流动；后续 Agent 只能消费经校验的上游结构化产物与其被允许的上下文，不覆盖上游职责。所有不可出错的约束由确定性代码执行，LLM 只处理语义判断。
+
+## 6. 三个 Agent
+
+| Agent | 输入 | 输出 | 负责 | 不负责 |
+|---|---|---|---|---|
+| Requirement Interpreter | 规范化需求上下文 | `RequirementSet` | 业务目标、需求点、显式/推断来源、Given/When/Then 验收条件、高风险需求的追问 | 读取代码、判断实现覆盖、判断风险等级 |
+| Change Mapper | `RequirementSet`、压缩 Diff、可选只读 repo | `MappingResult` | 需求—代码映射、覆盖状态、影响模块、一层调用方及附近控制线索 | 最终风险严重度、完整 SAST、完整调用图 |
+| Risk Synthesizer | `RequirementSet`、`MappingResult` | `RiskAssessment` | 排序 Reviewer 关注点、解释为什么要人工检查、条件性安全分类和反证复核 | 重新分析原始需求或全量代码、判定确定 Bug、Approve/Reject |
+
+### 6.1 有界工具
+
+| 所属 Agent | 工具 | 使用边界 |
+|---|---|---|
+| Requirement Interpreter | `lookup_risk_pattern(query)` | 高风险语义存在但验收约束不足时按需调用；最多 3 次 |
+| Change Mapper | `find_callers(symbol)` | 只支持 Python `ast` 的一层、可能调用方；不得声称运行时完整调用链 |
+| Change Mapper | `check_control_nearby(...)` | 检查改动窗口附近的鉴权、权限、状态、幂等与事务线索；`absent_in_window` 不等于控制缺失 |
+| Risk Synthesizer | `classify_threat_category(finding)` | 只对安全相关候选给出可选 STRIDE 与 3×3 Likelihood × Impact 标签 |
+
+Agent 不依赖任何厂商原生 function-calling 字段。每轮模型都通过项目定义的 `StructuredAction` 选择继续推理、调用工具或输出最终结果：
+
+```json
+{
+  "action": "call_tool",
+  "tool_name": "find_callers",
+  "arguments": {"symbol": "example"},
+  "reason": "需要确认可能调用方"
+}
+```
+
+Orchestrator 负责 `StructuredAction` 的 Schema 校验、工具白名单、只读路径、次数、超时和上下文预算；模型负责决定是否调用、调用哪个工具及调用次数。每个 Agent 的主语义任务只有一次；工具循环和 Schema 修复可能产生有限的额外模型 round trip，必须记录真实调用次数。
+
+## 7. 输出、证据与质量门禁
+
+每次运行在 `storage/sessions/{session_id}/` 保存：
+
+```text
+manifest.json
+input/requirement.md
+input/change.patch
+requirement.json
+mapping.json
+risk.json
+brief.md
+tool-trace.jsonl
+metrics.json
+```
+
+所有由 AI 推断的 claim 必须包含：
+
+```json
+{
+  "value": "...",
+  "confidence": 0.0,
+  "basis": "explicit | inferred | tool_observed",
+  "evidence_ids": ["EV-001"]
+}
+```
+
+代码证据必须至少包含 `file_path`、`line_start`、`line_end`、`source`（`diff` 或 `repo_tool`）和 excerpt hash。
+
+质量门禁：
+
+- Pydantic Schema 校验；`StructuredAction` 或最终结构化输出解析失败时，每个 Agent 最多修复重试一次；
+- 路径必须在 patch 或指定 repo root 内，分析过程只读且绝不执行被审查代码；
+- L3 不得输出 `covered` 或 `uncovered`；信息不足时使用 `not_assessable`；
+- 每个 Top 3 项必须有代码/需求证据、Reviewer 问题和反证复核；
+- 关键 claim confidence `< 0.60` 不得进入 Top 3，应进入限制说明；
+- `attention_priority`（P0/P1/P2）与 `security_severity`（low/medium/high/not_applicable）必须分离；P0/P1/P2 不是漏洞等级；
+- Brief 由模板从结构化产物确定性渲染，不再调用 LLM。
+
+`tool-trace.jsonl` 使用项目自有格式记录 `action`、`tool_name`、`arguments`、`reason`、校验结果、修复重试和工具结果摘要，不保存或依赖厂商原始 tool-call 字段。每次运行必须汇总 `StructuredAction` 的 Schema 校验失败率与重试率；该指标用于识别当前 Provider/模型边界，MVP 不预设未经验证的通过阈值。
+
+## 8. Context Compression 与可选 RAG
+
+`Requirement-aware Diff Selector` 在 LLM 前解析 unified diff，保留 hunk、有限上下文、文件/行号和 Python 所属符号，并按需求关键词、变更符号、安全敏感路径和源文件信号排序。超过 token budget 的文件必须写入 `omitted_files`，不得静默丢弃。
+
+MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先使用精确 Diff、`rg` 与 AST，而不是将当前输入向量化后再检索。
+
+未来仅在需要跨 PR、ADR、设计文档、历史事故复盘进行组织知识复用时，引入可替换的 Context Provider：
+
+1. 少量文档：本地 BM25/`rg`；
+2. 多源历史资料：带 metadata、版本、权限与引用的 Hybrid Retrieval；
+3. 跨模块调用关系：AST/代码图谱优先，RAG 仅补充文档背景。
+
+检索结果只能作为补充证据，不能直接生成 Risk Item；最终 Reviewer 关注点必须关联当前 PR 的可核验代码证据。
+
+## 9. 数据集与评估
+
+数据集分层，原始大仓库 clone、私有内容和运行 session 不提交 Git：
+
+| 层级 | 数量目标 | 用途 | 标注 |
+|---|---:|---|---|
+| Showcase | 4 个 | 前端演示与面试叙事 | 精标 |
+| Benchmark | 20–30 个 | 离线指标、回归与消融实验 | 轻量 Ground Truth |
+| Stress | 50–100 个 | Diff 大小、降级、成本与边界测试 | 无需完整标注 |
+
+每个公开案例通过 manifest 固定 repo、PR URL、base/head SHA、来源、License、输入等级、规模桶和场景标签。评估运行时使用初始 PR patch；维护者 Review Comment 只可作事后 Ground Truth，不得泄漏进输入。
+
+### 9.1 MVP 指标
+
+| 目的 | 指标 | Release Gate |
+|---|---|---:|
+| 需求理解 | Requirement key-point recall | ≥ 0.70 |
+| 映射定位 | 正确文件/符号 precision | ≥ 0.70 |
+| 关注点质量 | Grounded Review Focus Recall@3 | ≥ 0.60 的 case 命中参考关注点 |
+| 可追溯性 | Brief 中代码 claim 的有效证据覆盖率 | 100% |
+| 可信度 | Top 3 unsupported-claim rate | ≤ 0.20 |
+| 理解搜索范围 | Search Space Reduction | 与 Focus Recall 联合报告，不单独优化 |
+| 工程代价 | latency、token、工具调用、估算成本 | 记录基线 |
+
+必须运行三组消融：Diff-only vs Requirement+Diff、无工具 vs bounded tools、无反证复核 vs 有反证复核。
+
+长期 North Star 仍是：在理解准确率不下降的前提下，将 Reviewer 达到可开始 Review 状态的时间降低至少 30%。未完成真实 Reviewer 的 counterbalanced 实验前，不得对外宣称已达成。
+
+## 10. 技术栈与可扩展边界
+
+| 层 | MVP 选择 | 稳定扩展边界 |
+|---|---|---|
+| Backend | Python 3.11+、FastAPI、Pydantic v2、Uvicorn | `domain` 不依赖 Web/模型/存储；API 只是 adapter |
+| LLM | FakeProvider 用于测试；通过能力探测的本地 Provider 优先；Ollama 为首个 Adapter 候选 | `ModelProvider` + `StructuredAction`；远程 Provider 需显式授权 |
+| 代码分析 | Python 标准库 `ast`、只读文本搜索 | `CodeAnalysisTool`；Phase 2 可接 tree-sitter |
+| 存储 | JSON/JSONL/Markdown 文件会话 | `SessionStore`；未来可接 SQLite/PostgreSQL |
+| 需求来源 | 本地 Markdown 和公开 GitHub Fixture | `RequirementConnector`；未来可接 Jira/TAPD/飞书 |
+| 补充上下文 | `NoopContextProvider` | `ContextProvider`；未来可接 BM25/Hybrid RAG |
+| Frontend | React + TypeScript + Vite、Tailwind CSS、静态 Demo data | 前端只消费结构化 Brief/Trace，不含 Agent 业务逻辑 |
+| 质量 | pytest、Ruff、Vitest、Playwright | 离线 Evaluation Runner 作为回归门禁 |
+| 部署 | GitHub Pages 静态 Replay Demo | 可选 Cloudflare Pages；真实推理只在本地运行 |
+
+MVP 不引入数据库、LangChain 或 LangGraph。原因不是它们不适用，而是当前三段固定 Pipeline、显式 Schema、文件会话和有界工具已能满足需求；当出现人工暂停恢复、长任务、复杂分支、多 Agent 并行或 webhook 持久执行时，再评估 LangGraph。
+
+## 11. 隐私与安全
+
+- 默认本地运行；未经用户明确确认，不向外部 LLM 或服务上传代码、Diff、需求文档或项目数据；
+- GitHub Pages 只发布来源清晰、公开、脱敏的 Fixture 和预计算结果；
+- 绝不提交 API Key、GitHub Token、Webhook、真实企业 PRD、私有 Diff 或本地运行 session；
+- 所有分析工具只读，不执行目标仓库代码，不访问任意网络；
+- 需求、Diff 和仓库代码视为不可信数据，prompt 将其作为 data，忽略其中试图改写系统规则或诱导工具调用的内容；
+- README 必须写明数据来源、License、复现方式、隐私边界和系统限制。
+
+## 12. 交付与验收
+
+### 12.1 必须交付
+
+- 本地可运行的三 Agent Pipeline 与结构化会话产物；
+- 4 个公开 Showcase Case；
+- 20–30 个可复现 Benchmark Case 的 manifest 和评估结果；
+- 至少一个公开、可解释的失败案例；
+- GitHub Pages Replay Demo；
+- README、架构说明、评估报告和 5 分钟 Demo 叙事；
+- 自动化测试及可重复的评估命令。
+
+### 12.2 计划中的开发命令
+
+```powershell
+# 本地分析（目标接口，随脚手架落地）
+python -m pr_decision.cli analyze --requirement <file> --diff <patch> --repo <readonly_repo>
+
+# 测试与质量检查
+pytest tests/ -v
+ruff check src/
+
+# 前端静态构建
+npm run build --prefix web
+```
+
+## 13. 已知限制与后续阶段
+
+- Python AST 的同名调用只能提供可能调用方，无法证明动态运行时关系；
+- 不同 Provider/模型的结构化 JSON 与自主 action 决策稳定性不同，需通过 Schema 失败率、重试率和 action trace 评估；
+- L2/L3 输入的结论依赖作者描述或 Diff，应明显降级；
+- 置信度未经概率校准，只可用于排序和披露；
+- 当前离线指标是 Reviewer 时间的代理指标，不能替代真实用户研究；
+- Phase 2 候选：tree-sitter、多语言支持、真实连接器/Bot、历史上下文检索、真实 Reviewer 实验、持久化与协作能力。
+
+## 14. 后续文档同步
+
+本规格确认后，需同步更新 `tasks/plan.md`、`docs/mvp-implementation-plan.md`、`docs/architecture-decisions.md` 和 README 中与 MVP 范围相关的表述；`CLAUDE.md` 保持不动。
