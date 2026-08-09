@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from pr_decision.model_provider import FakeProvider, probe_provider
+from pr_decision.model_provider import DeepSeekProvider, FakeProvider, probe_provider
 from pr_decision.models import (
     Claim,
     CodeEvidence,
@@ -11,6 +11,34 @@ from pr_decision.models import (
 )
 from pr_decision.session_store import SessionStore
 from pr_decision.tool_loop import ToolLoop
+
+
+def test_deepseek_provider_returns_project_json_without_vendor_tool_calls(monkeypatch) -> None:
+    class Response:
+        def read(self) -> bytes:
+            return b'{"choices":[{"message":{"content":"{\\"action\\":\\"final\\",\\"result\\":{\\"ok\\":true},\\"reason\\":\\"Done.\\"}"}}]}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    observed_urls: list[str] = []
+
+    def open_request(request, **_kwargs):
+        observed_urls.append(request.full_url)
+        return Response()
+
+    monkeypatch.setattr("pr_decision.model_provider.urlopen", open_request)
+    provider = DeepSeekProvider(api_key="test-key")
+
+    assert provider.generate([{"type": "input", "content": {}}]) == {
+        "action": "final",
+        "result": {"ok": True},
+        "reason": "Done.",
+    }
+    assert observed_urls == ["https://api.deepseek.com/v1/chat/completions"]
 
 
 def test_fake_provider_calls_a_tool_then_returns_final_result() -> None:
