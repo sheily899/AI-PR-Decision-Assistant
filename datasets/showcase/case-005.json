@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "case_id": "case-005",
+  "source": {
+    "repo_url": "https://github.com/pallets/click",
+    "pr_url": "https://github.com/pallets/click/pull/2991",
+    "base_sha": "565f36d5bc4a15d304337b749e113fb4477b1843",
+    "head_sha": "4679b1cbc35d05e1c250affaf8a3b7156bad6319",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/pallets/click/blob/4679b1cbc35d05e1c250affaf8a3b7156bad6319/LICENSE.txt"
+    },
+    "verified_at": "2026-08-09"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "concurrency_bugfix",
+    "resource_cleanup"
+  ],
+  "input": {
+    "requirement": {
+      "title": "fix a race in `click.testing.StreamMixer`'s finalization, seen in a multi-threaded context",
+      "description": "xref https://github.com/python/cpython/issues/136248\nxref https://github.com/neutrinoceros/inifix/issues/421\n\nThe reproducer I used to work on this involves `typer` and multi-threading, and isn't *consistently* failing: I originally only hit the race about once in 10k tries, so this seems difficult to test systematically.\nI also am not sure this rare bug warrents an entry in `CHANGES.rst`, but I'm glad to add it if needed.\n\n\nupdate: scratch that, this is a similar looking but different error. My patch doesn't fix the reproducer from https://github.com/pallets/click/issues/824#issuecomment-3027263262\n\nupdate 2: close #2993\n\n<!--\nEnsure each step in CONTRIBUTING.rst is complete, especially the following:\n\n- Add tests that demonstrate the correct behavior of the change. Tests\n  should fail without the change.\n- Add or update relevant docs, in the docs folder and in code.\n- Add an entry in CHANGES.rst summarizing the change and linking to the issue.\n- Add `.. versionchanged::` entries in any relevant code docs.\n-->"
+    },
+    "patch": "diff --git a/src/click/testing.py b/src/click/testing.py\nindex 7c0e8741e2..04d263eeac 100644\n--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -99,6 +99,18 @@ def __init__(self) -> None:\n         self.stdout: io.BytesIO = BytesIOCopy(copy_to=self.output)\n         self.stderr: io.BytesIO = BytesIOCopy(copy_to=self.output)\n \n+    def __del__(self) -> None:\n+        \"\"\"\n+        Guarantee that embedded file-like objects are closed in a\n+        predictable order, protecting against races between\n+        self.output being closed and other streams being flushed on close\n+\n+        .. versionadded:: 8.2.2\n+        \"\"\"\n+        self.stderr.close()\n+        self.stdout.close()\n+        self.output.close()\n+\n \n class _NamedTextIOWrapper(io.TextIOWrapper):\n     def __init__(\ndiff --git a/tests/test_testing.py b/tests/test_testing.py\nindex 0fd6973ae8..11fe29dc5d 100644\n--- a/tests/test_testing.py\n+++ b/tests/test_testing.py\n@@ -448,8 +448,7 @@ def test_isolation_stderr_errors():\n \n     with runner.isolation() as (_, err, _):\n         click.echo(\"\\udce2\", err=True, nl=False)\n-\n-    assert err.getvalue() == b\"\\\\udce2\"\n+        assert err.getvalue() == b\"\\\\udce2\"\n \n \n def test_isolation_flushes_unflushed_stderr():\n@@ -460,8 +459,7 @@ def test_isolation_flushes_unflushed_stderr():\n \n     with runner.isolation() as (_, err, _):\n         click.echo(\"\\udce2\", err=True, nl=False)\n-\n-    assert err.getvalue() == b\"\\\\udce2\"\n+        assert err.getvalue() == b\"\\\\udce2\"\n \n     @click.command()\n     def cli():\n",
+    "input_sources": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "StreamMixer finalization must close embedded streams in a predictable order so concurrent cleanup cannot flush into an already closed output."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "src/click/testing.py",
+        "line_start": 99,
+        "line_end": 117,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "A destructor closes stderr and stdout before the shared output buffer, and tests read isolated streams before leaving their context."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Is StreamMixer finalization safe when construction is partial or streams have already been closed, and does the close order eliminate the observed race?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
+      "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-09",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ]
+  }
+}

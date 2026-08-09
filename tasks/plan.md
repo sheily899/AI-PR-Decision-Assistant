@@ -296,7 +296,8 @@ T1 真实 PR smoke 骨架
 **验收标准：** SHA/License 完整；批量评估可运行；按输入等级分桶。  
 **验证方式：** dataset validator 与 evaluation runner。  
 **依赖：** Task 10、D1  
-**涉及文件：** `scripts/collect_github_cases.py`、`datasets/benchmark/manifest.jsonl`、Case artifact 组  
+**完成状态：** 已完成。沿用 Task 9 统一 manifest 与 validator，将数据集扩至 11 个公开 Python PR Case；22 组 DeepSeek V4 Pro Session 全部完成，聚合结论保持 `not_supported`。
+**涉及文件：** `datasets/showcase/manifest.jsonl`、`datasets/showcase/case-003.json` 至 `case-011.json`、evaluation report
 **规模评级：** M  
 **预计：** 1.0 人日
 

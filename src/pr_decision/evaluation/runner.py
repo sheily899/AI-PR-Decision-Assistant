@@ -150,7 +150,10 @@ def run_requirement_ablation(
             ),
         ),
         limitations=[
-            "Only two small public Showcase cases are included.",
+            (
+                f"Only {len(results)} public cases; results are directional, "
+                "not statistically significant."
+            ),
             "Scores are deterministic lexical proxies over real Agent Session outputs.",
             "Provider token counts, monetary cost, and end-to-end latency are not captured yet.",
             "No real Reviewer timing experiment was performed.",

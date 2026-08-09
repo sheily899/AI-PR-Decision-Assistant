@@ -9,12 +9,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = PROJECT_ROOT / "datasets" / "showcase" / "manifest.jsonl"
 
 
-def test_showcase_manifest_freezes_two_complete_public_cases() -> None:
+def test_showcase_manifest_freezes_eleven_complete_public_cases() -> None:
     report = validate_manifest(MANIFEST)
 
-    assert report.case_count == 2
-    assert report.case_ids == ["case-001", "case-002"]
-    assert report.distinct_repositories == 2
+    assert report.case_count == 11
+    assert report.case_ids == [f"case-{number:03d}" for number in range(1, 12)]
+    assert report.distinct_repositories >= 3
     assert report.review_comments_in_inputs == 0
 
 

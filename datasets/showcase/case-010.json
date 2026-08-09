@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "case_id": "case-010",
+  "source": {
+    "repo_url": "https://github.com/pallets/click",
+    "pr_url": "https://github.com/pallets/click/pull/3499",
+    "base_sha": "1050d955ea5a219c72467ad832934ea80682b5fb",
+    "head_sha": "7eb57cff7cd292fbd526eaf861c8f945ddeb07a3",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/pallets/click/blob/7eb57cff7cd292fbd526eaf861c8f945ddeb07a3/LICENSE.txt"
+    },
+    "verified_at": "2026-08-09"
+  },
+  "input_level": "L2",
+  "size_bucket": "medium",
+  "scenario_tags": [
+    "test_reliability",
+    "pager_concurrency",
+    "stress_testing"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Fix pager test flackiness and add stress tests for `echo_via_pager`",
+      "description": "This fix the root cause which was worked around in #3470, and builds on top of #3139.\n\nThe thing is: `_test_gen_func_fails` yields `test` then raises. Click cannot guarantee that the bytes pushed in the pipe to the pager is delivered before the subprocess dies, as this is under the system authority. So that's why the issue was only uncovered in Python `3.14t`, where the scheduling management is not deterministic.\n\nWe loose the \"yield-then-raise\" case, but that case was untestable by file content anyway.\n\nTo prevent this issue to re-occur, and to catch it early next time, I made the stress tests a bit more generic to collect all `stress` Pytest markers. And added a new stress test to detect `echo_via_pager` leaks.\n\nTogether with the b1bc8c9c / #3238 that was already pushed, this PR fully resolves #2899."
+    },
+    "patch": "diff --git a/pyproject.toml b/pyproject.toml\nindex e39ef2105..ed91e5d74 100644\n--- a/pyproject.toml\n+++ b/pyproject.toml\n@@ -185,12 +185,11 @@ commands = [[\n ]]\n \n [tool.tox.env.stress]\n-description = \"stress tests for stream lifecycle race conditions\"\n+description = \"high-iteration stress tests for race conditions\"\n commands = [[\n     \"pytest\", \"-v\", \"--tb=short\", \"-x\", \"-m\", \"stress\",\n     \"--basetemp={env_tmp_dir}\",\n     \"--override-ini=addopts=\",\n-    \"tests/test_stream_lifecycle.py\",\n     {replace = \"posargs\", default = [], extend = true},\n ]]\n \ndiff --git a/src/click/_compat.py b/src/click/_compat.py\nindex 36c0e5397..134c4f389 100644\n--- a/src/click/_compat.py\n+++ b/src/click/_compat.py\n@@ -12,7 +12,6 @@\n \n CYGWIN = sys.platform.startswith(\"cygwin\")\n WIN = sys.platform.startswith(\"win\")\n-MAC = sys.platform == \"darwin\"\n auto_wrap_for_ansi: t.Callable[[t.TextIO], t.TextIO] | None = None\n _ansi_re = re.compile(r\"\\033\\[[;?0-9]*[a-zA-Z]\")\n \ndiff --git a/tests/test_stream_lifecycle.py b/tests/test_stream_lifecycle.py\nindex 42e26acc3..9f4aa2086 100644\n--- a/tests/test_stream_lifecycle.py\n+++ b/tests/test_stream_lifecycle.py\n@@ -484,7 +484,9 @@ def cli():\n # Category 6: Stress tests - high-iteration reproducers for race conditions\n #\n # These are marked with ``pytest.mark.stress`` so they can be included or\n-# excluded independently. The CI workflow runs them in a separate job.\n+# excluded independently. The ``tox -e stress`` env collects every\n+# ``pytest.mark.stress`` test across the suite (not just this file), so\n+# stress regressions for other components live alongside their unit tests.\n # ---------------------------------------------------------------------------\n \n \ndiff --git a/tests/test_utils.py b/tests/test_utils.py\nindex 139cd7324..1aebf3cc5 100644\n--- a/tests/test_utils.py\n+++ b/tests/test_utils.py\n@@ -16,7 +16,6 @@\n \n import click._termui_impl\n import click.utils\n-from click._compat import MAC\n from click._compat import WIN\n from click._utils import UNSET\n \n@@ -286,6 +285,11 @@ def _test_gen_func():\n \n \n def _test_gen_func_fails():\n+    raise RuntimeError(\"This is a test.\")\n+    yield  # unreachable, keeps this a generator function\n+\n+\n+def _test_gen_func_yields_then_fails():\n     yield \"test\"\n     raise RuntimeError(\"This is a test.\")\n \n@@ -315,10 +319,6 @@ def _test_simulate_keyboard_interrupt(file=None):\n \n \n @pytest.mark.skipif(WIN, reason=\"Different behavior on windows.\")\n-@pytest.mark.skipif(\n-    MAC and sys.version_info >= (3, 13) and not sys._is_gil_enabled(),\n-    reason=\"Generator exception tests are flaky in Python 3.14t on macOS.\",\n-)\n @pytest.mark.parametrize(\n     \"pager_cmd\", [\"cat\", \"cat \", \" cat \", \"less\", \" less\", \" less \"]\n )\n@@ -456,6 +456,75 @@ def test_echo_via_pager(monkeypatch, capfd, pager_cmd, test, tmp_path):\n     )\n \n \n+@pytest.mark.skipif(WIN, reason=\"Different behavior on windows.\")\n+def test_echo_via_pager_yields_before_exception(monkeypatch, tmp_path):\n+    \"\"\"A generator that yields then raises: click writes the partial output to\n+    the pager stream before propagating the exception.\n+\n+    The pager file content is intentionally NOT asserted: pipe-drain timing\n+    between click and the pager subprocess is outside click's control\n+    (#2899, #3470). Spying on ``MaybeStripAnsi.write`` records what click sent\n+    to the pager, which is deterministic regardless of scheduling.\n+    \"\"\"\n+    monkeypatch.setitem(os.environ, \"PAGER\", \"cat\")\n+    monkeypatch.setattr(click._termui_impl, \"isatty\", lambda x: True)\n+\n+    writes: list[str] = []\n+    real_write = click._termui_impl.MaybeStripAnsi.write\n+\n+    def spy(self, text):\n+        writes.append(text)\n+        return real_write(self, text)\n+\n+    monkeypatch.setattr(click._termui_impl.MaybeStripAnsi, \"write\", spy)\n+\n+    pager_out_tmp = tmp_path / \"pager_out.txt\"\n+    with (\n+        pager_out_tmp.open(\"w\") as f,\n+        patch.object(subprocess, \"Popen\", partial(subprocess.Popen, stdout=f)),\n+        pytest.raises(RuntimeError, match=\"This is a test.\"),\n+    ):\n+        click.echo_via_pager(_test_gen_func_yields_then_fails())\n+\n+    assert \"\".join(writes) == \"test\", (\n+        f\"click should have written the yielded chunk before exception, got {writes!r}\"\n+    )\n+\n+\n+@pytest.mark.stress\n+@pytest.mark.skipif(WIN, reason=\"Different behavior on windows.\")\n+@pytest.mark.parametrize(\"_\", range(1000))\n+def test_stress_echo_via_pager_exception_cleanup(_, monkeypatch, tmp_path):\n+    \"\"\"Repeated exceptions during ``echo_via_pager`` must not leak subprocesses.\n+\n+    Regression coverage for the cleanup path in ``_pipepager``'s exception\n+    handler (issue #2899, PR #3470). Each iteration spawns a real pager\n+    subprocess, raises before any data is written and check there is no leak.\n+    \"\"\"\n+    monkeypatch.setitem(os.environ, \"PAGER\", \"cat\")\n+    monkeypatch.setattr(click._termui_impl, \"isatty\", lambda x: True)\n+\n+    spawned: list[subprocess.Popen] = []\n+    real_popen = subprocess.Popen\n+\n+    def tracking_popen(*args, **kwargs):\n+        p = real_popen(*args, **kwargs)\n+        spawned.append(p)\n+        return p\n+\n+    pager_out_tmp = tmp_path / \"pager_out.txt\"\n+    with (\n+        pager_out_tmp.open(\"w\") as f,\n+        patch.object(subprocess, \"Popen\", partial(tracking_popen, stdout=f)),\n+        pytest.raises(RuntimeError),\n+    ):\n+        click.echo_via_pager(_test_gen_func_fails())\n+\n+    assert spawned, \"pager subprocess was never started\"\n+    for p in spawned:\n+        assert p.returncode is not None, \"pager subprocess not reaped\"\n+\n+\n def test_echo_color_flag(monkeypatch, capfd):\n     isatty = True\n     monkeypatch.setattr(click._compat, \"isatty\", lambda x: isatty)\n",
+    "input_sources": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Pager tests must avoid timing-dependent cleanup failures and exercise echo_via_pager repeatedly under stress conditions."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "tests/test_utils.py",
+        "line_start": 285,
+        "line_end": 530,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Pager tests observe deterministic writes before exceptions and repeatedly verify that pager subprocesses are reaped; the stress environment now collects all stress-marked tests."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Do the revised pager tests remove the actual race without masking subprocess failures, leaked resources, or output-order defects?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
+      "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-09",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ]
+  }
+}

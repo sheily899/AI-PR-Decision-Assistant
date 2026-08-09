@@ -126,7 +126,7 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     persisted = json.loads(json_output.read_text(encoding="utf-8"))
     assert persisted == report.model_dump(mode="json")
     assert report.ablation == "requirement"
-    assert report.sample_size == 2
+    assert report.sample_size == len(report.cases)
     assert {run.mode for case in report.cases for run in case.runs} == {
         "diff_only",
         "requirement_diff",
@@ -151,8 +151,12 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
         "case-001:diff_only",
         "case-002:requirement_diff",
     ]
-    assert len(report.aggregate.below_release_gate_cases) == 4
+    assert len(report.aggregate.below_release_gate_cases) == report.sample_size * 2
     assert report.aggregate.hypothesis_status in {"supported", "not_supported"}
+    assert (
+        f"Only {report.sample_size} public cases; results are directional, not statistically significant."
+        in report.limitations
+    )
 
     markdown = markdown_output.read_text(encoding="utf-8")
     assert "deterministic offline proxy" in markdown
@@ -165,7 +169,8 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     assert "真实 Reviewer 时间实验" in markdown
     assert "不能证明节省 30%" in markdown
     assert "已节省 30%" not in markdown
-    assert "成功运行：4/4" in markdown
+    expected_runs = report.sample_size * 2
+    assert f"成功运行：{expected_runs}/{expected_runs}" in markdown
     assert "Pipeline 保守降级：case-001:diff_only, case-002:requirement_diff" in markdown
     assert "评估未过 Release Gate" in markdown
     assert "失败运行：无" in markdown
@@ -218,8 +223,8 @@ def test_one_failed_session_is_recorded_without_aborting_other_runs(tmp_path: Pa
         markdown_output=tmp_path / "report.md",
     )
 
-    assert len(report.cases) == 2
-    assert sum(len(case.runs) for case in report.cases) == 3
+    assert len(report.cases) == report.sample_size
+    assert sum(len(case.runs) for case in report.cases) == report.sample_size * 2 - 1
     failure = report.aggregate.failed_cases[0]
     assert failure.case_id == "case-002"
     assert failure.mode == "diff_only"
@@ -239,7 +244,7 @@ def test_invalid_session_schema_is_recorded_without_aborting_batch(tmp_path: Pat
         markdown_output=tmp_path / "report.md",
     )
 
-    assert sum(len(case.runs) for case in report.cases) == 3
+    assert sum(len(case.runs) for case in report.cases) == report.sample_size * 2 - 1
     failure = report.aggregate.failed_cases[0]
     assert failure.case_id == "case-001"
     assert failure.mode == "diff_only"

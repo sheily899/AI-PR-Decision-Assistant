@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "case_id": "case-007",
+  "source": {
+    "repo_url": "https://github.com/pallets/click",
+    "pr_url": "https://github.com/pallets/click/pull/3504",
+    "base_sha": "bc36cd1a2b3bc18f401a98476154dbc5a2d212c9",
+    "head_sha": "31eb1639bf5dd58166626ed77b13b7256e78fb0c",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/pallets/click/blob/31eb1639bf5dd58166626ed77b13b7256e78fb0c/LICENSE.txt"
+    },
+    "verified_at": "2026-08-09"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "shell_completion_bugfix",
+    "multiline_help",
+    "protocol_format"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Properly support multiline help string and fix broken fish completion from #3126",
+      "description": "See #3502 for details.\n\nThis PR reverts the changes introduced in #3126 and properly handles multi-line help strings by quoting `\\n` and replacing `\\t` with a space.\n\nAccording to the [Fish documentation](https://fishshell.com/docs/current/cmds/complete.html):\n\n> Command substitutions found in ARGUMENTS should return a newline-\n> separated list of arguments, and each argument may optionally have a tab\n> character followed by the argument description.\n\nfix #3043 and #3502"
+    },
+    "patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex b01e290a9..d6f0a6c25 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -181,18 +181,14 @@ def __getattr__(self, name: str) -> t.Any:\n COMP_CWORD=(commandline -t) %(prog_name)s);\n \n     for completion in $response;\n-        set -l metadata (string split \\n $completion);\n+        set -l metadata (string split \",\" $completion);\n \n         if test $metadata[1] = \"dir\";\n             __fish_complete_directories $metadata[2];\n         else if test $metadata[1] = \"file\";\n             __fish_complete_path $metadata[2];\n         else if test $metadata[1] = \"plain\";\n-            if test $metadata[3] != \"_\";\n-                echo $metadata[2]\\t$metadata[3];\n-            else;\n-                echo $metadata[2];\n-            end;\n+            echo $metadata[2];\n         end;\n     end;\n end;\n@@ -427,15 +423,15 @@ def format_completion(self, item: CompletionItem) -> str:\n             Escape newlines in value and help to fix completion errors with\n             multi-line help strings.\n         \"\"\"\n-        # The fish completion script splits each response line on literal\n-        # newlines, so any newline in the value or help would corrupt the\n-        # frame. Replace them with the two-character escape \"\\n\" so the text\n-        # round-trips through fish without breaking the format. The \"_\"\n-        # sentinel for missing help mirrors :class:`ZshComplete`.\n-        help_ = item.help or \"_\"\n-        value = item.value.replace(\"\\n\", r\"\\n\")\n-        help_escaped = help_.replace(\"\\n\", r\"\\n\")\n-        return f\"{item.type}\\n{value}\\n{help_escaped}\"\n+        # According to https://fishshell.com/docs/current/cmds/complete.html\n+        # Command substitutions found in ARGUMENTS should return a newline-\n+        # separated list of arguments, and each argument may optionally have a tab\n+        # character followed by the argument description.\n+        if item.help:\n+            help_ = item.help.replace(\"\\n\", \"\\\\n\").replace(\"\\t\", \" \")\n+            return f\"{item.type},{item.value}\\t{help_}\"\n+\n+        return f\"{item.type},{item.value}\"\n \n \n ShellCompleteType = t.TypeVar(\"ShellCompleteType\", bound=\"type[ShellComplete]\")\ndiff --git a/tests/test_shell_completion.py b/tests/test_shell_completion.py\nindex 6d9a58305..6e7cf563b 100644\n--- a/tests/test_shell_completion.py\n+++ b/tests/test_shell_completion.py\n@@ -359,9 +359,9 @@ def test_full_source(runner, shell):\n         (\"bash\", {\"COMP_WORDS\": \"a b\", \"COMP_CWORD\": \"1\"}, \"plain,b\\n\"),\n         (\"zsh\", {\"COMP_WORDS\": \"\", \"COMP_CWORD\": \"0\"}, \"plain\\na\\n_\\nplain\\nb\\nbee\\n\"),\n         (\"zsh\", {\"COMP_WORDS\": \"a b\", \"COMP_CWORD\": \"1\"}, \"plain\\nb\\nbee\\n\"),\n-        (\"fish\", {\"COMP_WORDS\": \"\", \"COMP_CWORD\": \"\"}, \"plain\\na\\n_\\nplain\\nb\\nbee\\n\"),\n-        (\"fish\", {\"COMP_WORDS\": \"a b\", \"COMP_CWORD\": \"b\"}, \"plain\\nb\\nbee\\n\"),\n-        (\"fish\", {\"COMP_WORDS\": 'a \"b', \"COMP_CWORD\": '\"b'}, \"plain\\nb\\nbee\\n\"),\n+        (\"fish\", {\"COMP_WORDS\": \"\", \"COMP_CWORD\": \"\"}, \"plain,a\\nplain,b\\tbee\\n\"),\n+        (\"fish\", {\"COMP_WORDS\": \"a b\", \"COMP_CWORD\": \"b\"}, \"plain,b\\tbee\\n\"),\n+        (\"fish\", {\"COMP_WORDS\": 'a \"b', \"COMP_CWORD\": '\"b'}, \"plain,b\\tbee\\n\"),\n     ],\n )\n @pytest.mark.usefixtures(\"_patch_for_completion\")\n@@ -576,50 +576,3 @@ def cli(ctx, config_file):\n             assert not current_warnings, \"There should be no warnings to start\"\n             _get_completions(cli, args=[], incomplete=\"\")\n             assert not current_warnings, \"There should be no warnings after either\"\n-\n-\n-@pytest.mark.usefixtures(\"_patch_for_completion\")\n-def test_fish_multiline_help_complete(runner):\n-    \"\"\"Test Fish completion with multi-line help text doesn't cause errors.\"\"\"\n-    cli = Command(\n-        \"cli\",\n-        params=[\n-            Option(\n-                [\"--at\", \"--attachment-type\"],\n-                type=(str, str),\n-                multiple=True,\n-                help=(\n-                    \"\\b\\nAttachment with explicit mimetype,\\n--at image.jpg image/jpeg\"\n-                ),\n-            ),\n-            Option([\"--other\"], help=\"Normal help\"),\n-        ],\n-    )\n-\n-    result = runner.invoke(\n-        cli,\n-        env={\n-            \"COMP_WORDS\": \"cli --\",\n-            \"COMP_CWORD\": \"--\",\n-            \"_CLI_COMPLETE\": \"fish_complete\",\n-        },\n-    )\n-\n-    # Should not fail\n-    assert result.exit_code == 0\n-\n-    # Output should contain escaped newlines, not literal newlines\n-    # Fish expects: plain\\n--at\\n{help_with_\\\\n}\n-    lines = result.output.split(\"\\n\")\n-\n-    # Find the --at completion block (3 lines: type, value, help)\n-    for i in range(0, len(lines) - 2, 3):\n-        if lines[i] == \"plain\" and lines[i + 1] in (\"--at\", \"--attachment-type\"):\n-            help_line = lines[i + 2]\n-            # Help should have escaped newlines (\\\\n), not actual newlines\n-            assert \"\\\\n\" in help_line\n-            # Should contain the example text\n-            assert \"image.jpg\" in help_line.replace(\"\\\\n\", \" \")\n-            break\n-    else:\n-        pytest.fail(\"--at completion not found in output\")\n",
+    "input_sources": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Fish completion must preserve its newline-delimited record protocol while supporting help text containing newlines or tabs."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "src/click/shell_completion.py",
+        "line_start": 181,
+        "line_end": 438,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Fish responses return one record per line, use a comma between type and value, and escape help newlines and tabs."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Can completion values or help text containing protocol delimiters, newlines, or tabs still round-trip through Fish without corrupting record boundaries?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
+      "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-09",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "case_id": "case-011",
+  "source": {
+    "repo_url": "https://github.com/aio-libs/aiohttp",
+    "pr_url": "https://github.com/aio-libs/aiohttp/pull/8079",
+    "base_sha": "33ccdfb0a12690af5bb49bda2319ec0907fa7827",
+    "head_sha": "64208f77cb9bd8e9cfde1538741eae992e96bb0a",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "NOASSERTION",
+      "name": "Repository license (GitHub SPDX undetected)",
+      "url": "https://github.com/aio-libs/aiohttp/blob/64208f77cb9bd8e9cfde1538741eae992e96bb0a/LICENSE.txt"
+    },
+    "verified_at": "2026-08-09"
+  },
+  "input_level": "L2",
+  "size_bucket": "medium",
+  "scenario_tags": [
+    "security_directory_traversal",
+    "static_file_serving",
+    "path_normalization"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Validate static paths",
+      "description": "Normalize unresolved static resource paths and reject traversal outside the registered static directory, including when follow_symlinks is enabled."
+    },
+    "patch": "diff --git a/CHANGES/8079.bugfix.rst b/CHANGES/8079.bugfix.rst\nnew file mode 100644\nindex 00000000000..57bc8bfebcc\n--- /dev/null\n+++ b/CHANGES/8079.bugfix.rst\n@@ -0,0 +1 @@\n+Improved validation of paths for static resources -- by :user:`bdraco`.\ndiff --git a/aiohttp/web_urldispatcher.py b/aiohttp/web_urldispatcher.py\nindex fee4f61a1aa..a05ac6cc3de 100644\n--- a/aiohttp/web_urldispatcher.py\n+++ b/aiohttp/web_urldispatcher.py\n@@ -573,9 +573,14 @@ def url_for(  # type: ignore[override]\n             url = url / filename\n \n         if append_version:\n+            unresolved_path = self._directory.joinpath(filename)\n             try:\n-                filepath = self._directory.joinpath(filename).resolve()\n-                if not self._follow_symlinks:\n+                if self._follow_symlinks:\n+                    normalized_path = Path(os.path.normpath(unresolved_path))\n+                    normalized_path.relative_to(self._directory)\n+                    filepath = normalized_path.resolve()\n+                else:\n+                    filepath = unresolved_path.resolve()\n                     filepath.relative_to(self._directory)\n             except (ValueError, FileNotFoundError):\n                 # ValueError for case when path point to symlink\n@@ -640,8 +645,13 @@ async def _handle(self, request: Request) -> StreamResponse:\n                 # /static/\\\\machine_name\\c$ or /static/D:\\path\n                 # where the static dir is totally different\n                 raise HTTPForbidden()\n-            filepath = self._directory.joinpath(filename).resolve()\n-            if not self._follow_symlinks:\n+            unresolved_path = self._directory.joinpath(filename)\n+            if self._follow_symlinks:\n+                normalized_path = Path(os.path.normpath(unresolved_path))\n+                normalized_path.relative_to(self._directory)\n+                filepath = normalized_path.resolve()\n+            else:\n+                filepath = unresolved_path.resolve()\n                 filepath.relative_to(self._directory)\n         except (ValueError, FileNotFoundError) as error:\n             # relatively safe\ndiff --git a/docs/web_advanced.rst b/docs/web_advanced.rst\nindex 6b1ad199758..5ba3cd33442 100644\n--- a/docs/web_advanced.rst\n+++ b/docs/web_advanced.rst\n@@ -262,12 +262,22 @@ instead could be enabled with ``show_index`` parameter set to ``True``::\n \n    web.static('/prefix', path_to_static_folder, show_index=True)\n \n-When a symlink from the static directory is accessed, the server responses to\n-client with ``HTTP/404 Not Found`` by default. To allow the server to follow\n-symlinks, parameter ``follow_symlinks`` should be set to ``True``::\n+When a symlink that leads outside the static directory is accessed, the server\n+responds to the client with ``HTTP/404 Not Found`` by default. To allow the server to\n+follow symlinks that lead outside the static root, the parameter ``follow_symlinks``\n+should be set to ``True``::\n \n    web.static('/prefix', path_to_static_folder, follow_symlinks=True)\n \n+.. caution::\n+\n+   Enabling ``follow_symlinks`` can be a security risk, and may lead to\n+   a directory transversal attack. You do NOT need this option to follow symlinks\n+   which point to somewhere else within the static directory, this option is only\n+   used to break out of the security sandbox. Enabling this option is highly\n+   discouraged, and only expected to be used for edge cases in a local\n+   development setting where remote users do not have access to the server.\n+\n When you want to enable cache busting,\n parameter ``append_version`` can be set to ``True``\n \ndiff --git a/docs/web_reference.rst b/docs/web_reference.rst\nindex 60dc723c405..127d075cad7 100644\n--- a/docs/web_reference.rst\n+++ b/docs/web_reference.rst\n@@ -1784,9 +1784,15 @@ Application and Router\n                               by default it's not allowed and HTTP/403 will\n                               be returned on directory access.\n \n-      :param bool follow_symlinks: flag for allowing to follow symlinks from\n-                              a directory, by default it's not allowed and\n-                              HTTP/404 will be returned on access.\n+      :param bool follow_symlinks: flag for allowing to follow symlinks that lead\n+                              outside the static root directory, by default it's not allowed and\n+                              HTTP/404 will be returned on access.  Enabling ``follow_symlinks``\n+                              can be a security risk, and may lead to a directory transversal attack.\n+                              You do NOT need this option to follow symlinks which point to somewhere\n+                              else within the static directory, this option is only used to break out\n+                              of the security sandbox. Enabling this option is highly discouraged,\n+                              and only expected to be used for edge cases in a local development\n+                              setting where remote users do not have access to the server.\n \n       :param bool append_version: flag for adding file version (hash)\n                               to the url query string, this value will\ndiff --git a/tests/test_web_urldispatcher.py b/tests/test_web_urldispatcher.py\nindex 716fa78fd4a..c3caa4ffcff 100644\n--- a/tests/test_web_urldispatcher.py\n+++ b/tests/test_web_urldispatcher.py\n@@ -108,6 +108,97 @@ async def test_follow_symlink(\n     assert (await r.text()) == data\n \n \n+async def test_follow_symlink_directory_traversal(\n+    tmp_path: pathlib.Path, aiohttp_client: AiohttpClient\n+) -> None:\n+    # Tests that follow_symlinks does not allow directory transversal\n+    data = \"private\"\n+\n+    private_file = tmp_path / \"private_file\"\n+    private_file.write_text(data)\n+\n+    safe_path = tmp_path / \"safe_dir\"\n+    safe_path.mkdir()\n+\n+    app = web.Application()\n+\n+    # Register global static route:\n+    app.router.add_static(\"/\", str(safe_path), follow_symlinks=True)\n+    client = await aiohttp_client(app)\n+\n+    await client.start_server()\n+    # We need to use a raw socket to test this, as the client will normalize\n+    # the path before sending it to the server.\n+    reader, writer = await asyncio.open_connection(client.host, client.port)\n+    writer.write(b\"GET /../private_file HTTP/1.1\\r\\n\\r\\n\")\n+    response = await reader.readuntil(b\"\\r\\n\\r\\n\")\n+    assert b\"404 Not Found\" in response\n+    writer.close()\n+    await writer.wait_closed()\n+    await client.close()\n+\n+\n+async def test_follow_symlink_directory_traversal_after_normalization(\n+    tmp_path: pathlib.Path, aiohttp_client: AiohttpClient\n+) -> None:\n+    # Tests that follow_symlinks does not allow directory transversal\n+    # after normalization\n+    #\n+    # Directory structure\n+    # |-- secret_dir\n+    # |   |-- private_file (should never be accessible)\n+    # |   |-- symlink_target_dir\n+    # |       |-- symlink_target_file (should be accessible via the my_symlink symlink)\n+    # |       |-- sandbox_dir\n+    # |           |-- my_symlink -> symlink_target_dir\n+    #\n+    secret_path = tmp_path / \"secret_dir\"\n+    secret_path.mkdir()\n+\n+    # This file is below the symlink target and should not be reachable\n+    private_file = secret_path / \"private_file\"\n+    private_file.write_text(\"private\")\n+\n+    symlink_target_path = secret_path / \"symlink_target_dir\"\n+    symlink_target_path.mkdir()\n+\n+    sandbox_path = symlink_target_path / \"sandbox_dir\"\n+    sandbox_path.mkdir()\n+\n+    # This file should be reachable via the symlink\n+    symlink_target_file = symlink_target_path / \"symlink_target_file\"\n+    symlink_target_file.write_text(\"readable\")\n+\n+    my_symlink_path = sandbox_path / \"my_symlink\"\n+    pathlib.Path(str(my_symlink_path)).symlink_to(str(symlink_target_path), True)\n+\n+    app = web.Application()\n+\n+    # Register global static route:\n+    app.router.add_static(\"/\", str(sandbox_path), follow_symlinks=True)\n+    client = await aiohttp_client(app)\n+\n+    await client.start_server()\n+    # We need to use a raw socket to test this, as the client will normalize\n+    # the path before sending it to the server.\n+    reader, writer = await asyncio.open_connection(client.host, client.port)\n+    writer.write(b\"GET /my_symlink/../private_file HTTP/1.1\\r\\n\\r\\n\")\n+    response = await reader.readuntil(b\"\\r\\n\\r\\n\")\n+    assert b\"404 Not Found\" in response\n+    writer.close()\n+    await writer.wait_closed()\n+\n+    reader, writer = await asyncio.open_connection(client.host, client.port)\n+    writer.write(b\"GET /my_symlink/symlink_target_file HTTP/1.1\\r\\n\\r\\n\")\n+    response = await reader.readuntil(b\"\\r\\n\\r\\n\")\n+    assert b\"200 OK\" in response\n+    response = await reader.readuntil(b\"readable\")\n+    assert response == b\"readable\"\n+    writer.close()\n+    await writer.wait_closed()\n+    await client.close()\n+\n+\n @pytest.mark.parametrize(\n     \"dir_name,filename,data\",\n     [\n",
+    "input_sources": [
+      "pr_title",
+      "initial_patch"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Static file lookup and version URL generation must reject normalized paths that escape the configured static directory, even when symlink following is enabled."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "aiohttp/web_urldispatcher.py",
+        "line_start": 573,
+        "line_end": 659,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Both URL versioning and request handling normalize unresolved paths, require them to remain relative to the static directory, and only then resolve symlinks."
+      },
+      {
+        "evidence_id": "GT-CODE-002",
+        "file_path": "tests/test_web_urldispatcher.py",
+        "line_start": 108,
+        "line_end": 205,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Raw-socket regression tests cover direct parent traversal and traversal after symlink-path normalization while preserving allowed symlink access."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Do normalization and relative-to checks reject encoded or platform-specific traversal forms without blocking legitimate symlinks that remain within the intended sandbox?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001",
+          "GT-CODE-002"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "The public PR body is empty; requirement detail is frozen from the title and initial patch before model execution.",
+      "Review comments, the security advisory text, and generated model outputs were excluded from model input and Ground Truth.",
+      "Repository code and exploit paths were not executed; security impact remains a conditional reviewer verification point."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-09",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch"
+    ]
+  }
+}

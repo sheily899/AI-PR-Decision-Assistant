@@ -92,7 +92,7 @@
 ## Phase 2 / Deferred（不进入 5 天排期）
 
 - [ ] **D1：Showcase 扩至 4 个**（M，0.5 人日）— 验收：4 个 provenance/Ground Truth 完整；验证：dataset validator；依赖：Task 9；文件：2 个 Case、manifest。
-- [ ] **D2：Benchmark 扩至 10–15 个**（M，1.0 人日）— 验收：SHA/License/分桶/批量评估完整；验证：validator + runner；依赖：Task 10、D1；文件：collector、manifest、Case artifacts。
+- [x] **D2：Benchmark 扩至 10–15 个**（M，1.0 人日）— 已冻结 11 个公开 Python PR Case；SHA/License/Ground Truth/泄漏校验与 22 组 DeepSeek V4 Pro Session 完整；validator + runner 通过，结论保持 `not_supported`。
 - [ ] **D3：Benchmark 扩至 20–30 个**（M，1.0 人日）— 验收：数量/分桶/失败 Case 完整；验证：validator + report；依赖：D2；文件：manifest、artifacts、report。
 - [ ] **D4：补齐 no-tools 与 no-falsification 消融**（M，0.5 人日）— 验收：质量成本同报；验证：`--ablation all`；依赖：Task 10、D2；文件：runner、metrics、tests、report。
 - [ ] **D5：Stress Corpus 50–100 个**（M，1.0 人日）— 验收：可追溯/失败分类；验证：stress runner；依赖：D2；文件：stress manifest、collector、runner。

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "case_id": "case-008",
+  "source": {
+    "repo_url": "https://github.com/pallets/click",
+    "pr_url": "https://github.com/pallets/click/pull/3505",
+    "base_sha": "3a40e43e8f61761cb7bd4f3e27ae3060690a84eb",
+    "head_sha": "745464765a3fc9ddd5f9e445e5a2ca37efd63237",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/pallets/click/blob/745464765a3fc9ddd5f9e445e5a2ca37efd63237/LICENSE.txt"
+    },
+    "verified_at": "2026-08-09"
+  },
+  "input_level": "L2",
+  "size_bucket": "medium",
+  "scenario_tags": [
+    "dependency_removal",
+    "windows_terminal",
+    "compatibility_policy"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Remove colorama",
+      "description": "Tested `echo`, `prompt`, and other output utilities in a script, and styles seem to work fine. Tested in both Terminal and cmd.exe. I'm not clear _when_ Windows 11 enabled ANSI by default, but realistically we can only support the latest version since that's the only version we and most people can get. An application that wants to support older Windows can still require colorama and call `colorama.init()` before `main()`.\n\ncloses #2986"
+    },
+    "patch": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 80ae396bca..9792d4651f 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -5,6 +5,9 @@ Version 8.5.0\n \n Unreleased\n \n+-   Supported versions of Windows enable ANSI terminal styles by default.\n+    Colorama is no longer a dependency and is not used. :issue:`2986` :pr:`3505`\n+\n \n Version 8.4.2\n -------------\ndiff --git a/docs/quickstart.md b/docs/quickstart.md\nindex e7b4b54f9a..c48260cfa5 100644\n--- a/docs/quickstart.md\n+++ b/docs/quickstart.md\n@@ -24,8 +24,7 @@ Some standalone examples of Click applications are packaged with Click. They are\n   performs custom validation of parameters in different ways.\n - [naval](https://github.com/pallets/click/tree/main/examples/naval) : Port of the [docopt](http://docopt.org/) naval\n   example.\n-- [colors](https://github.com/pallets/click/tree/main/examples/colors) : A simple example that colorizes text. Uses\n-  colorama on Windows.\n+- [colors](https://github.com/pallets/click/tree/main/examples/colors) : A simple example that colorizes text.\n - [aliases](https://github.com/pallets/click/tree/main/examples/aliases) : An advanced example that implements\n   {ref}`aliases`.\n - [imagepipe](https://github.com/pallets/click/tree/main/examples/imagepipe) : A complex example that implements some\n@@ -81,7 +80,7 @@ What this means is that the {func}`echo` function applies some error correction\n instead of dying with a {exc}`UnicodeError`.\n \n The echo function also supports color and other styles in output. It will automatically remove styles if the output\n-stream is a file. On Windows, colorama is automatically installed and used. See {ref}`ansi-colors`.\n+stream is a file. See {ref}`ansi-colors`.\n \n If you don't need this, you can also use the `print()` construct / function.\n \ndiff --git a/docs/utils.md b/docs/utils.md\nindex 8afe390792..18a8a4a1c3 100644\n--- a/docs/utils.md\n+++ b/docs/utils.md\n@@ -52,7 +52,7 @@ click.echo('Hello World!', err=True)\n ```{versionadded} 2.0\n ```\n \n-The {func}`echo` function supports ANSI colors and styles. On Windows this uses [colorama](https://pypi.org/project/colorama/).\n+The {func}`echo` function supports ANSI colors and styles.\n \n Primarily this means that:\n \n@@ -60,8 +60,13 @@ Primarily this means that:\n - the {func}`echo` function will transparently connect to the terminal on Windows and translate ANSI codes to terminal\n   API calls. This means that colors will work on Windows the same way they do on other operating systems.\n \n-On Windows, Click uses colorama without calling `colorama.init()`. You can still call that in your code, but it's not\n-required for Click.\n+:::{admonition} Older Windows Support\n+:class: note\n+\n+Recent Windows 11 supports ANSI styling by default, in both Terminal and cmd.exe.\n+If you need to support color output on older versions of Windows, install\n+[colorama](https://pypi.org/project/colorama/) and call `colorama.init()`.\n+:::\n \n For styling a string, the {func}`style` function can be used:\n \ndiff --git a/examples/colors/README b/examples/colors/README\nindex 7aec8efb5b..c6b2e15569 100644\n--- a/examples/colors/README\n+++ b/examples/colors/README\n@@ -3,8 +3,6 @@ $ colors_\n   colors is a simple example that shows how you can\n   colorize text.\n \n-  Uses colorama on Windows.\n-\n Usage:\n \n   $ pip install --editable .\ndiff --git a/pyproject.toml b/pyproject.toml\nindex ef9bd712b3..aaddd1a411 100644\n--- a/pyproject.toml\n+++ b/pyproject.toml\n@@ -14,9 +14,6 @@ classifiers = [\n     \"Typing :: Typed\",\n ]\n requires-python = \">=3.10\"\n-dependencies = [\n-    \"colorama; platform_system == 'Windows'\",\n-]\n \n [project.urls]\n Donate = \"https://palletsprojects.com/donate\"\n@@ -114,12 +111,6 @@ show_error_codes = true\n pretty = true\n strict = true\n \n-[[tool.mypy.overrides]]\n-module = [\n-    \"colorama.*\",\n-]\n-ignore_missing_imports = true\n-\n [tool.pyright]\n pythonVersion = \"3.10\"\n include = [\"src\", \"tests/typing\"]\ndiff --git a/src/click/_compat.py b/src/click/_compat.py\nindex 36c0e53975..5bf6bfa148 100644\n--- a/src/click/_compat.py\n+++ b/src/click/_compat.py\n@@ -13,7 +13,6 @@\n CYGWIN = sys.platform.startswith(\"cygwin\")\n WIN = sys.platform.startswith(\"win\")\n MAC = sys.platform == \"darwin\"\n-auto_wrap_for_ansi: t.Callable[[t.TextIO], t.TextIO] | None = None\n _ansi_re = re.compile(r\"\\033\\[[;?0-9]*[a-zA-Z]\")\n \n \n@@ -511,9 +510,7 @@ def should_strip_ansi(\n     return not color\n \n \n-# On Windows, wrap the output streams with colorama to support ANSI\n-# color codes.\n-# NOTE: double check is needed so mypy does not analyze this on Linux\n+# double check is needed so mypy does not analyze this on Linux\n if sys.platform.startswith(\"win\") and WIN:\n     from ._winconsole import _get_windows_console_stream\n \n@@ -522,43 +519,6 @@ def _get_argv_encoding() -> str:\n \n         return locale.getpreferredencoding()\n \n-    _ansi_stream_wrappers: cabc.MutableMapping[t.TextIO, t.TextIO] = WeakKeyDictionary()\n-\n-    def auto_wrap_for_ansi(stream: t.TextIO, color: bool | None = None) -> t.TextIO:\n-        \"\"\"Support ANSI color and style codes on Windows by wrapping a\n-        stream with colorama.\n-        \"\"\"\n-        try:\n-            cached = _ansi_stream_wrappers.get(stream)\n-        except Exception:\n-            cached = None\n-\n-        if cached is not None:\n-            return cached\n-\n-        import colorama\n-\n-        strip = should_strip_ansi(stream, color)\n-        ansi_wrapper = colorama.AnsiToWin32(stream, strip=strip)\n-        rv = t.cast(t.TextIO, ansi_wrapper.stream)\n-        _write = rv.write\n-\n-        def _safe_write(s: str) -> int:\n-            try:\n-                return _write(s)\n-            except BaseException:\n-                ansi_wrapper.reset_all()\n-                raise\n-\n-        rv.write = _safe_write  # type: ignore[method-assign]\n-\n-        try:\n-            _ansi_stream_wrappers[stream] = rv\n-        except Exception:\n-            pass\n-\n-        return rv\n-\n else:\n \n     def _get_argv_encoding() -> str:\ndiff --git a/src/click/termui.py b/src/click/termui.py\nindex 91ef6e19b5..de8985866c 100644\n--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -13,7 +13,6 @@\n \n from ._compat import isatty\n from ._compat import strip_ansi\n-from ._compat import WIN\n from .exceptions import Abort\n from .exceptions import UsageError\n from .globals import resolve_color_default\n@@ -84,17 +83,7 @@ def hidden_prompt_func(prompt: str) -> str:\n def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:\n     \"\"\"Call a prompt function, passing the full prompt on non-Windows so\n     readline can handle line editing and cursor positioning correctly.\n-\n-    On Windows the prompt is written separately via :func:`echo` for\n-    colorama support, with only the last character passed to *func*.\n     \"\"\"\n-    if WIN:\n-        # Write the prompt separately so that we get nice coloring\n-        # through colorama on Windows.\n-        echo(text[:-1], nl=False, err=err)\n-        # Echo the last character to stdout to work around an issue\n-        # where readline causes backspace to clear the whole line.\n-        return func(text[-1:])\n     if err:\n         with redirect_stdout(sys.stderr):\n             return func(text)\ndiff --git a/src/click/utils.py b/src/click/utils.py\nindex 67922b8940..2ff09866d6 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -13,7 +13,6 @@\n from ._compat import _default_text_stderr\n from ._compat import _default_text_stdout\n from ._compat import _find_binary_writer\n-from ._compat import auto_wrap_for_ansi\n from ._compat import binary_streams\n from ._compat import open_stream\n from ._compat import should_strip_ansi\n@@ -262,6 +261,9 @@ def echo(\n         default Click will remove color if the output does not look like\n         an interactive terminal.\n \n+    .. versionchanged:: 8.5\n+        Colorama is no longer used for color on Windows.\n+\n     .. versionchanged:: 6.0\n         Support Unicode output on the Windows console. Click does not\n         modify ``sys.stdout``, so ``sys.stdout.write()`` and ``print()``\n@@ -319,16 +321,8 @@ def echo(\n \n     # ANSI style code support. For no message or bytes, nothing happens.\n     # When outputting to a file instead of a terminal, strip codes.\n-    else:\n-        color = resolve_color_default(color)\n-\n-        if should_strip_ansi(file, color):\n-            out = strip_ansi(out)\n-        elif WIN:\n-            if auto_wrap_for_ansi is not None:\n-                file = auto_wrap_for_ansi(file, color)  # type: ignore\n-            elif not color:\n-                out = strip_ansi(out)\n+    elif should_strip_ansi(file, resolve_color_default(color)):\n+        out = strip_ansi(out)\n \n     file.write(out)  # type: ignore\n     file.flush()\ndiff --git a/tests/test_utils.py b/tests/test_utils.py\nindex 139cd7324f..4e683ca5b5 100644\n--- a/tests/test_utils.py\n+++ b/tests/test_utils.py\n@@ -472,22 +472,18 @@ def test_echo_color_flag(monkeypatch, capfd):\n     out, err = capfd.readouterr()\n     assert out == f\"{styled_text}\\n\"\n \n-    isatty = True\n     click.echo(styled_text)\n     out, err = capfd.readouterr()\n     assert out == f\"{styled_text}\\n\"\n \n     isatty = False\n-    # Faking isatty() is not enough on Windows;\n-    # the implementation caches the colorama wrapped stream\n-    # so we have to use a new stream for each test\n-    stream = StringIO()\n-    click.echo(styled_text, file=stream)\n-    assert stream.getvalue() == f\"{text}\\n\"\n-\n-    stream = StringIO()\n-    click.echo(styled_text, file=stream, color=True)\n-    assert stream.getvalue() == f\"{styled_text}\\n\"\n+    click.echo(styled_text)\n+    out, err = capfd.readouterr()\n+    assert out == f\"{text}\\n\"\n+\n+    click.echo(styled_text, color=True)\n+    out, err = capfd.readouterr()\n+    assert out == f\"{styled_text}\\n\"\n \n \n def test_prompt_cast_default(capfd, monkeypatch):\ndiff --git a/uv.lock b/uv.lock\nindex 80a545d83b..46ae78248a 100644\n--- a/uv.lock\n+++ b/uv.lock\n@@ -175,9 +175,6 @@ wheels = [\n name = \"click\"\n version = \"8.5.0.dev0\"\n source = { editable = \".\" }\n-dependencies = [\n-    { name = \"colorama\", marker = \"sys_platform == 'win32'\" },\n-]\n \n [package.dev-dependencies]\n dev = [\n@@ -221,7 +218,6 @@ typing = [\n ]\n \n [package.metadata]\n-requires-dist = [{ name = \"colorama\", marker = \"sys_platform == 'win32'\" }]\n \n [package.metadata.requires-dev]\n dev = [\n",
+    "input_sources": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Click should stop depending on and initializing Colorama while continuing ANSI-styled terminal output on supported Windows versions."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "src/click/_compat.py",
+        "line_start": 500,
+        "line_end": 620,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Windows stream compatibility removes Colorama wrapping and relies on native ANSI-capable output behavior."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Do supported Windows terminals retain styled output and stream behavior after Colorama initialization and dependency hooks are removed?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
+      "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-09",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ]
+  }
+}

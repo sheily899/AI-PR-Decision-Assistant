@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "case_id": "case-009",
+  "source": {
+    "repo_url": "https://github.com/pallets/click",
+    "pr_url": "https://github.com/pallets/click/pull/3493",
+    "base_sha": "d42f15b71757de791a5781fb179fd972da9169f5",
+    "head_sha": "4d3db84b251518e97299a38a5ca4bab3d01873a2",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/pallets/click/blob/4d3db84b251518e97299a38a5ca4bab3d01873a2/LICENSE.txt"
+    },
+    "verified_at": "2026-08-09"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "binary_output_bugfix",
+    "empty_value",
+    "regression_test"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Handle empty bytes in echo",
+      "description": "Previously, an empty byte string could cause an exception if `nl=True`.\n\nThis PR narrows the type scope of `out`, to `bytes() | bytearray() | str` and handles all cases exhaustively.\n\nWe also change from `typing.Any`, which effectively disables typing for a variable, to `object`, which is more restrictive. See  https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object for more.\n\nfixes #3487\n\n<!--\nEnsure each step in CONTRIBUTING.rst is complete, especially the following:\n\n- Add tests that demonstrate the correct behavior of the change. Tests\n  should fail without the change.\n- Add or update relevant docs, in the docs folder and in code.\n- Add an entry in CHANGES.rst summarizing the change and linking to the issue.\n- Add `.. versionchanged::` entries in any relevant code docs.\n-->"
+    },
+    "patch": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex eb32cd87d..c64074013 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -10,6 +10,8 @@ Unreleased\n -   Zsh completion scripts parse correctly on Windows. :issue:`3277`\n -   Shell completion of `Choice` `Enum` values produces a valid completion\n     result. :issue:`3015`\n+-   Fix empty byte-string handling in echo. :issue:`3487`\n+\n \n Version 8.4.0\n -------------\ndiff --git a/src/click/utils.py b/src/click/utils.py\nindex 223d6b8d7..67922b894 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -232,7 +232,7 @@ def __iter__(self) -> cabc.Iterator[t.AnyStr]:\n \n \n def echo(\n-    message: t.Any | None = None,\n+    message: object = None,\n     file: t.IO[t.Any] | None = None,\n     nl: bool = True,\n     err: bool = False,\n@@ -287,14 +287,15 @@ def echo(\n         if file is None:\n             return\n \n-    # Convert non bytes/text into the native string type.\n-    if message is not None and not isinstance(message, (str, bytes, bytearray)):\n-        out: str | bytes | bytearray | None = str(message)\n-    else:\n-        out = message\n+    match message:\n+        case str() | bytes() | bytearray():\n+            out = message\n+        case None:\n+            out = \"\"\n+        case _:\n+            out = str(message)\n \n     if nl:\n-        out = out or \"\"\n         if isinstance(out, str):\n             out += \"\\n\"\n         else:\n@@ -310,7 +311,6 @@ def echo(\n     # would expect. Eg: you can write to StringIO for other cases.\n     if isinstance(out, (bytes, bytearray)):\n         binary_file = _find_binary_writer(file)\n-\n         if binary_file is not None:\n             file.flush()\n             binary_file.write(out)\ndiff --git a/tests/test_utils.py b/tests/test_utils.py\nindex a16493b2d..6dd0ede11 100644\n--- a/tests/test_utils.py\n+++ b/tests/test_utils.py\n@@ -8,6 +8,7 @@\n from decimal import Decimal\n from fractions import Fraction\n from functools import partial\n+from io import BytesIO\n from io import StringIO\n from unittest.mock import patch\n \n@@ -97,6 +98,10 @@ def test_echo_custom_file():\n     click.echo(\"hello\", file=f)\n     assert f.getvalue() == \"hello\\n\"\n \n+    b = BytesIO()\n+    click.echo(b\"\", b)\n+    assert b.getvalue() == b\"\\n\"\n+\n \n def test_echo_no_streams(monkeypatch, runner):\n     \"\"\"echo should not fail when stdout and stderr are None with pythonw on Windows.\"\"\"\n",
+    "input_sources": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Echoing an empty bytes value must emit an empty binary message without converting it to a text representation or skipping required behavior."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "src/click/utils.py",
+        "line_start": 250,
+        "line_end": 330,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Echo distinguishes bytes values from text even when the bytes object is empty, with regression coverage for binary streams."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Does empty bytes handling remain distinct from empty text and preserve newline, file, and binary-stream semantics?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
+      "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-09",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "pr_description",
+      "initial_patch"
+    ]
+  }
+}
