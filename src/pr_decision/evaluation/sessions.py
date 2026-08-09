@@ -7,6 +7,7 @@ from pr_decision.agents.requirement import RequirementInterpreter
 from pr_decision.agents.risk import RiskSynthesizer
 from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.evaluation.dataset import load_validated_cases
+from pr_decision.evaluation.repository_snapshot import repository_snapshot
 from pr_decision.model_provider import DeepSeekProvider, ModelProvider
 from pr_decision.session_store import SessionStore
 from pr_decision.tool_loop import ToolLoopMetrics
@@ -20,14 +21,30 @@ def generate_requirement_sessions(
     cases = [case.model_dump(mode="json") for case in load_validated_cases(manifest_path)]
     outputs: list[Path] = []
     for case in cases:
-        for mode in ("diff_only", "requirement_diff"):
-            output = sessions_root / case["case_id"] / mode
-            _run_case(case, mode=mode, output_dir=output, provider=DeepSeekProvider(model=model))
-            outputs.append(output)
+        with repository_snapshot(
+            case["source"]["repo_url"], case["source"]["base_sha"]
+        ) as repo_root:
+            for mode in ("diff_only", "requirement_diff"):
+                output = sessions_root / case["case_id"] / mode
+                _run_case(
+                    case,
+                    mode=mode,
+                    output_dir=output,
+                    provider=DeepSeekProvider(model=model),
+                    repo_root=repo_root,
+                )
+                outputs.append(output)
     return outputs
 
 
-def _run_case(case: dict, *, mode: str, output_dir: Path, provider: ModelProvider) -> None:
+def _run_case(
+    case: dict,
+    *,
+    mode: str,
+    output_dir: Path,
+    provider: ModelProvider,
+    repo_root: Path,
+) -> None:
     supplied_requirement = case["input"]["requirement"]
     requirement_text = (
         f"{supplied_requirement['title']}\n{supplied_requirement['description']}"
@@ -40,7 +57,7 @@ def _run_case(case: dict, *, mode: str, output_dir: Path, provider: ModelProvide
     )
     if requirement.requirement_set is None:
         raise RuntimeError(f"{case['case_id']}:{mode}: requirement agent degraded")
-    mapping = ChangeMapper(provider=provider).run(
+    mapping = ChangeMapper(provider=provider, repo_root=repo_root).run(
         requirements=requirement.requirement_set,
         patch=case["input"]["patch"],
         input_level=case["input_level"],

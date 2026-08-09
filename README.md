@@ -89,6 +89,7 @@ Task 10 现使用 11 个公开 Python PR Case、22 份真实 DeepSeek V4 Pro Age
 - 系统不主动检测 PRD 与 PR Description 之间的语义冲突，仅处理输入时已被结构化标注的冲突；自动冲突检测留待 Phase 2 之后评估；
 - 置信度未经概率校准，只可用于排序和披露；
 - 当前离线指标是 Reviewer 时间的代理指标，不能替代真实用户研究；
+- Evaluation session 生成器按 manifest 的公开仓库与 base SHA 创建临时只读 snapshot，供 Change Mapper 的 callers/control 工具读取；不执行目标代码，单个 case 的两种模式完成后即清理 snapshot；
 - Phase 2 候选：tree-sitter、多语言支持、真实连接器/Bot、历史上下文检索、真实 Reviewer 实验、持久化与协作能力。
 
 以下内容直接引用 `tasks/plan.md` 的 Open Questions：

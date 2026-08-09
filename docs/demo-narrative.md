@@ -39,7 +39,7 @@
 ### 如何讲“自主性”而不过度声称
 
 - Requirement Interpreter 已注册 `lookup_risk_pattern`，Risk Synthesizer 已注册 `classify_threat_category`，但模型判断本 Case 不需要调用并直接 `final`；“不调用工具”也是有界动作选择。
-- 本次评估没有提供只读 repo root，因此 Change Mapper 的 callers/control 工具没有注册；不要把它的零调用解释成模型主动拒绝工具。
+- 这份已落盘 Session 生成于 evaluation repo-root 修复之前，当时 Change Mapper 的 callers/control 工具没有注册；不要把它的零调用解释成模型主动拒绝工具。修复后的 session generator 会按 manifest base SHA 准备临时只读 snapshot，但现有 22 组 Session 在明确批准重生成前仍保留原始观测。
 - 三步均通过 StructuredAction Schema，0 次 Schema failure、0 次 repair retry；trace 保存 action、reason、校验与耗时，不保存隐藏 chain-of-thought。
 - 可现场打开：`manifest.json` → `tool-trace.jsonl` → `requirement.json` → `mapping.json` → `risk.json` → `brief.md`，展示每个 Reviewer Focus 如何回查 evidence。
 - Task 8 的不足输入 Fixture 展示了 `schema_invalid → call_tool → call_tool → final` 等多动作序列，但使用的是 FakeProvider；它证明协议和循环能承载自主动作差异，不单独证明真实模型能力。
