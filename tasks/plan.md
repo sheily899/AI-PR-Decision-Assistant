@@ -241,19 +241,19 @@ T1 真实 PR smoke 骨架
 **描述：** 为两个 Showcase 计算 Requirement Recall、Mapping Precision、Evidence Validity、Focus Recall@3、Search Space Reduction、成本和 Schema 失败率；必须完成 Diff-only vs Requirement+Diff，其余两组只在有缓冲时做。
 
 **验收标准：**
-- [ ] 单命令生成逐 Case 与聚合 JSON/Markdown，Evidence Validity 可确定性复核。
-- [ ] 报告核心消融、失败/退化 Case 与样本量限制。
-- [ ] 不将离线代理指标表述为 Reviewer 已节省 30% 时间。
+- [x] 单命令生成逐 Case 与聚合 JSON/Markdown，Evidence Validity 可确定性复核。
+- [x] 报告核心消融、失败/退化 Case 与样本量限制。
+- [x] 不将离线代理指标表述为 Reviewer 已节省 30% 时间。
 
 **验证方式：** `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement`；`pytest tests/test_evaluation.py -v`。  
 **依赖：** Task 8、Task 9  
-**涉及文件：** `src/pr_decision/evaluation/metrics.py`、`src/pr_decision/evaluation/runner.py`、`tests/test_evaluation.py`、`docs/evaluation-report.md`、`storage/evaluation/.gitkeep`  
-**规模评级：** M（5 个文件）  
+**涉及文件：** `src/pr_decision/evaluation/dataset.py`、`src/pr_decision/evaluation/metrics.py`、`src/pr_decision/evaluation/runner.py`、`src/pr_decision/evaluation/sessions.py`、`tests/test_dataset_validator.py`、`tests/test_evaluation.py`、`docs/evaluation-report.md`、`storage/evaluation/evaluation-report.json`
+**规模评级：** M（核心实现、校验接口、测试与报告）
 **预计：** 0.60 人日
 
 ### Checkpoint: Phase 3 — 核心假设验证
 
-- [ ] 有真实 PR、trace 和指标证明系统不是仅将固定 Workflow 包装成 Agent。
+- [x] 有真实 PR、trace 和指标证明系统不是仅将固定 Workflow 包装成 Agent。
 - [x] 用数据比较 Requirement+Diff 与 Diff-only；未提升时如实写“假设未获支持”。
 - [x] 只在剩余 0.3 人日明确存在时启动任何 Deferred 工作。
 
@@ -267,6 +267,16 @@ T1 真实 PR smoke 骨架
 - **可以记录到 Open Questions**：Windows 当前环境直接运行 `pytest` 时，`tests/test_dataset_validator.py` 无法导入仓库根目录下的 `scripts` 包；同一解释器使用 `python -m pytest` 时定向 `36 passed`、全量 `69 passed`。这属于测试入口/打包可移植性，不影响运行逻辑，可在后续把 validator 移入可安装的 `pr_decision` 包后消除。
 - **验证摘要**：Task 8 trace 命令成功，充分 Case 三 Agent 均 `0` 次工具调用，不足 Case 分别为 `2/2/1` 次，Requirement Agent Schema failure/repair retry rate 均为 `0.200`；Task 9 validator 输出 `case_count=2`、`distinct_repositories=2`、`review_comments_in_inputs=0`；Task 10 输出 `sample_size=2`、四个 degraded run、`hypothesis_status=not_supported`；Phase 3 与硬约束定向测试 `36 passed`，全量 `69 passed`，Ruff `All checks passed!`。
 - **结论**：Phase 3 当前**不可以进入下一阶段**；必须先修复评估未走真实 Agent/StructuredAction 产物、未复用冻结数据校验以及失败 Case 无法保留这组 Task 10 问题，再重跑本 Checkpoint。
+
+#### 执行记录（2026-08-09，Phase 3 阻断修复后复审）
+
+- **通过**：四份消融 Session 均由 DeepSeek V4 Pro 通过同一三 Agent/`StructuredAction` 链路生成，分别包含真实 `requirement.json`、`mapping.json`、`risk.json`、trace 与 metrics；`src/pr_decision/evaluation/runner.py` 只从这些结构化产物取得候选内容，原始 patch 仅用于 evidence 路径/行号审计。四份 Session 共 12 次 StructuredAction 推理，最终运行均为 0 次 Schema 失败、0 次修复重试；这组数字保留为真实观测，不用重试成功掩盖首次失败。
+- **通过**：核心消融已基于真实 Agent 产物重算。Diff-only / Requirement+Diff 的聚合 Requirement Recall 为 `0.045 / 0.206`，Focus Recall@3 为 `0.000 / 0.089`，Mapping Precision 与 Evidence Validity 均为 `1.000`。Requirement+Diff 虽有局部提升，但仍未达到 release gates，报告如实给出 `hypothesis_status=not_supported`；四次运行均列为 degraded，`failed_cases=[]`。
+- **通过**：Task 9 校验逻辑已迁入可安装的 `src/pr_decision/evaluation/dataset.py`，validator 脚本、Session 生成器和 runner 共用 `load_validated_cases`，不再各自实现校验。回归测试覆盖 manifest SHA 篡改、非法 Session Schema、缺失 Session 后继续批次，并将失败结构化记录为 case/mode/error type/message。
+- **Architecture Decisions 通过**：真实 Provider 仍只返回项目 `StructuredAction`，不存在厂商原生 `tool_calls` 旁路；Task 4/6/7 的工具仍注册在共享 `ToolLoop`；`confidence < 0.60` 仍由 Risk Agent 与 QualityGate 降级，不进入 Top 3。最终结果修复也注册在同一循环，`failure_category` 区分 `final_output_schema`（字段/枚举错误）与 `final_output_contract`（例如未知 evidence），首次错误详情和重试次数会持久化到 trace/metrics。
+- **通过**：没有启动 no-tools、no-falsification 或任何其他 Deferred 工作。运行 session 继续保持本地且由 `.gitignore` 排除。
+- **验证摘要**：DeepSeek V4 Pro probe 返回 `structured_action_supported=true`；四份 Session 生成成功；Task 10 原验证命令输出 `sample_size=2`、`failed_cases=[]`、`hypothesis_status=not_supported`；Task 10 验证测试 `6 passed`，全量测试 `78 passed`，Ruff `All checks passed!`。
+- **结论**：Checkpoint 三项全部通过，原 Phase 3 阻断项已解除，**可以进入下一阶段**。
 
 ### Phase 2 / Deferred Tasks（不进入 5 天排期）
 

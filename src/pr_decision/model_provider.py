@@ -35,21 +35,36 @@ class FakeProvider:
 class DeepSeekProvider:
     """OpenAI-compatible DeepSeek adapter returning only project action payloads."""
 
-    name = "deepseek-v4-flash"
-
-    def __init__(self, *, api_key: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str = "deepseek-v4-flash",
+    ) -> None:
         self._api_key = api_key or os.environ.get("DEEPSEEK_API_KEY")
         if not self._api_key:
             raise ValueError("DEEPSEEK_API_KEY is required")
+        if model not in {"deepseek-v4-flash", "deepseek-v4-pro"}:
+            raise ValueError("DeepSeek model is not supported")
+        self.name = model
+        self._model = model
 
     def generate(self, context: Sequence[dict[str, Any]]) -> dict[str, Any] | str:
         body = json.dumps(
             {
-                "model": "deepseek-v4-flash",
+                "model": self._model,
                 "messages": [
                     {
                         "role": "system",
-                        "content": "Return exactly one valid JSON object and no Markdown.",
+                        "content": (
+                            "Return exactly one JSON object and no Markdown. It MUST be one "
+                            "project StructuredAction: either {\"action\":\"final\","
+                            "\"result\":{...},\"reason\":\"...\"} or "
+                            "{\"action\":\"call_tool\",\"tool_name\":\"...\","
+                            "\"arguments\":{...},\"reason\":\"...\"}. Do not emit "
+                            "project_id, actions, action_type, structured_action, vendor tool calls, "
+                            "or any wrapper fields."
+                        ),
                     },
                     {
                         "role": "user",

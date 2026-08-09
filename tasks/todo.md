@@ -86,7 +86,7 @@
 
 ### Checkpoint: Phase 3
 
-- [ ] 真实 PR、动作 trace 和核心消融共同证明/证伪产品假设。
+- [x] 真实 PR、动作 trace 和核心消融共同证明/证伪产品假设。
 - [ ] 仅当 0.3 人日缓冲尚在时，才启动 Deferred。
 
 ## Phase 2 / Deferred（不进入 5 天排期）

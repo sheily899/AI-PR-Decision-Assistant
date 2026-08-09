@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from pr_decision.evaluation.runner import run_requirement_ablation
+from pr_decision.evaluation.sessions import generate_requirement_sessions
 from pr_decision.evaluation.trace_report import build_trace_report, render_markdown
 
 
@@ -19,9 +20,20 @@ def main() -> int:
     run.add_argument("--manifest", type=Path, required=True)
     run.add_argument("--ablation", choices=["requirement"], required=True)
     run.add_argument(
+        "--sessions-root", type=Path, default=Path("storage/evaluation/sessions")
+    )
+    run.add_argument(
         "--json-output",
         type=Path,
         default=Path("storage/evaluation/evaluation-report.json"),
+    )
+    generate = subparsers.add_parser("generate-sessions")
+    generate.add_argument("--manifest", type=Path, required=True)
+    generate.add_argument(
+        "--sessions-root", type=Path, default=Path("storage/evaluation/sessions")
+    )
+    generate.add_argument(
+        "--model", choices=["deepseek-v4-flash", "deepseek-v4-pro"], default="deepseek-v4-flash"
     )
     run.add_argument(
         "--markdown-output",
@@ -33,10 +45,18 @@ def main() -> int:
     if args.command == "run":
         report = run_requirement_ablation(
             args.manifest,
+            sessions_root=args.sessions_root,
             json_output=args.json_output,
             markdown_output=args.markdown_output,
         )
         print(report.model_dump_json(indent=2))
+        return 0
+
+    if args.command == "generate-sessions":
+        for output in generate_requirement_sessions(
+            args.manifest, args.sessions_root, model=args.model
+        ):
+            print(output)
         return 0
 
     project_root = _find_project_root(args.cases.resolve())

@@ -189,6 +189,12 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 
 每个公开案例通过 manifest 固定 repo、PR URL、base/head SHA、来源、License、输入等级、规模桶和场景标签。评估运行时使用初始 PR patch；维护者 Review Comment 只可作事后 Ground Truth，不得泄漏进输入。
 
+核心消融的候选结果必须来自三 Agent 实际落盘的结构化 Session（`requirement.json`、
+`mapping.json`、`risk.json`），不得从原始需求或 Diff 直接推导模型候选。原始 patch 仅用于
+确定性复核代码证据的路径和行号，冻结 Ground Truth 仅用于评分。评估前复用数据集 manifest
+的 SHA、Pydantic Schema、路径边界与 Review Comment 泄漏校验；单个 Session 缺失或非法时，
+将其错误类型和消息记录进 `failed_cases` 并继续其他运行，不得中断整批评估。
+
 ### 9.1 MVP 指标
 
 | 目的 | 指标 | Release Gate |

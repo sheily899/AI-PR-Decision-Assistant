@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.validate_dataset import DatasetValidationError, validate_manifest
+from pr_decision.evaluation.dataset import DatasetValidationError, validate_manifest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = PROJECT_ROOT / "datasets" / "showcase" / "manifest.jsonl"

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
 
 from pr_decision.diff_parser import parse_unified_diff
+from pr_decision.evaluation.dataset import load_validated_cases
 from pr_decision.evaluation.metrics import (
     EvidenceAudit,
     EvidenceCandidate,
@@ -15,19 +15,28 @@ from pr_decision.evaluation.metrics import (
     lexical_recall,
     mean,
 )
-from pr_decision.models import StrictModel
+from pr_decision.models import (
+    MappingResult,
+    RequirementSet,
+    RiskAssessment,
+    StrictModel,
+)
+from pr_decision.quality_gate import validate_candidate
+from pr_decision.tool_loop import ToolLoopMetrics
 
 Mode = Literal["diff_only", "requirement_diff"]
+MODES: tuple[Mode, ...] = ("diff_only", "requirement_diff")
 
 
 class CostRecord(StrictModel):
-    inference_calls: Literal[0] = 0
-    tool_calls: Literal[0] = 0
-    latency_ms: Literal[0.0] = 0.0
+    inference_calls: int = Field(ge=0)
+    tool_calls: int = Field(ge=0)
+    latency_ms: float = Field(ge=0.0)
     estimated_input_tokens: int = Field(ge=0)
-    estimated_cost_usd: Literal[0.0] = 0.0
-    schema_failures: Literal[0] = 0
-    schema_failure_rate: Literal[0.0] = 0.0
+    estimated_cost_usd: float = Field(ge=0.0)
+    schema_failures: int = Field(ge=0)
+    schema_failure_rate: float = Field(ge=0.0, le=1.0)
+    repair_retries: int = Field(ge=0)
 
 
 class CaseRun(StrictModel):
@@ -42,10 +51,17 @@ class CaseResult(StrictModel):
     runs: list[CaseRun]
 
 
+class FailedCase(StrictModel):
+    case_id: str
+    mode: Mode
+    error_type: str
+    message: str
+
+
 class Aggregate(StrictModel):
     by_mode: dict[str, MetricValues]
     cost_by_mode: dict[str, CostRecord]
-    failed_cases: list[str]
+    failed_cases: list[FailedCase]
     degraded_cases: list[str]
     hypothesis_status: Literal["supported", "not_supported"]
 
@@ -60,53 +76,65 @@ class EvaluationReport(StrictModel):
     limitations: list[str]
 
 
+class SessionOutputs(StrictModel):
+    requirement: RequirementSet
+    mapping: MappingResult
+    risk: RiskAssessment
+    metrics: ToolLoopMetrics
+
+
 def run_requirement_ablation(
     manifest_path: Path,
     *,
+    sessions_root: Path = Path("storage/evaluation/sessions"),
     json_output: Path,
     markdown_output: Path,
 ) -> EvaluationReport:
-    cases = _load_cases(manifest_path)
-    results = [
-        CaseResult(
-            case_id=case["case_id"],
-            runs=[_evaluate(case, mode) for mode in ("diff_only", "requirement_diff")],
-        )
-        for case in cases
-    ]
-    by_mode = {mode: _aggregate(results, mode) for mode in ("diff_only", "requirement_diff")}
-    cost_by_mode = {
-        mode: CostRecord(
-            estimated_input_tokens=round(
-                mean(
-                    [
-                        next(
-                            run.cost.estimated_input_tokens for run in case.runs if run.mode == mode
-                        )
-                        for case in results
-                    ]
+    cases = [case.model_dump(mode="json") for case in load_validated_cases(manifest_path)]
+    results: list[CaseResult] = []
+    failures: list[FailedCase] = []
+    for case in cases:
+        runs: list[CaseRun] = []
+        for mode in MODES:
+            try:
+                outputs = _load_session(
+                    sessions_root / case["case_id"] / mode,
+                    input_level=case["input_level"],
                 )
-            )
-        )
-        for mode in ("diff_only", "requirement_diff")
-    }
+                runs.append(_evaluate(case, mode, outputs))
+            except Exception as error:  # noqa: BLE001 - one bad Session must not abort a batch
+                failures.append(
+                    FailedCase(
+                        case_id=case["case_id"],
+                        mode=mode,
+                        error_type=type(error).__name__,
+                        message=str(error),
+                    )
+                )
+        results.append(CaseResult(case_id=case["case_id"], runs=runs))
+
+    by_mode = {mode: _aggregate(results, mode) for mode in MODES}
+    cost_by_mode = {mode: _aggregate_cost(results, mode) for mode in MODES}
     degraded = [
         f"{case.case_id}:{run.mode}"
         for case in results
         for run in case.runs
         if _is_degraded(run.metrics)
     ]
+    complete_modes = all(any(run.mode == mode for case in results for run in case.runs) for mode in MODES)
     report = EvaluationReport(
         sample_size=len(results),
         cases=results,
         aggregate=Aggregate(
             by_mode=by_mode,
             cost_by_mode=cost_by_mode,
-            failed_cases=[],
+            failed_cases=failures,
             degraded_cases=degraded,
             hypothesis_status=(
                 "supported"
-                if _passes_release_gates(by_mode["requirement_diff"])
+                if complete_modes
+                and not failures
+                and _passes_release_gates(by_mode["requirement_diff"])
                 and by_mode["requirement_diff"].focus_recall_at_3
                 > by_mode["diff_only"].focus_recall_at_3
                 else "not_supported"
@@ -114,7 +142,8 @@ def run_requirement_ablation(
         ),
         limitations=[
             "Only two small public Showcase cases are included.",
-            "Scores are deterministic lexical proxies, not model-quality measurements.",
+            "Scores are deterministic lexical proxies over real Agent Session outputs.",
+            "Provider token counts, monetary cost, and end-to-end latency are not captured yet.",
             "No real Reviewer timing experiment was performed.",
         ],
     )
@@ -125,81 +154,139 @@ def run_requirement_ablation(
     return report
 
 
-def _load_cases(manifest_path: Path) -> list[dict[str, object]]:
-    entries = [
-        json.loads(line)
-        for line in manifest_path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    root = manifest_path.resolve().parent
-    cases = []
-    for entry in entries:
-        path = (root / entry["case_path"]).resolve(strict=True)
-        path.relative_to(root)
-        cases.append(json.loads(path.read_text(encoding="utf-8")))
-    return cases
-
-
-def _evaluate(case: dict[str, object], mode: Mode) -> CaseRun:
-    inputs = case["input"]
-    truth = case["ground_truth"]
-    patch = inputs["patch"]
-    hunks = parse_unified_diff(patch)
-    added = "\n".join(
-        line[1:]
-        for hunk in hunks
-        for line in hunk.lines
-        if line.startswith("+") and not line.startswith("+++")
+def _load_session(path: Path, *, input_level: Literal["L1", "L2", "L3"]) -> SessionOutputs:
+    requirement = RequirementSet.model_validate_json(
+        (path / "requirement.json").read_text(encoding="utf-8")
     )
-    requirement = inputs["requirement"]
-    requirement_text = f"{requirement['title']} {requirement['description']}"
-    candidate_text = added if mode == "diff_only" else f"{requirement_text}\n{added}"
-    predicted_files = {hunk.file_path for hunk in hunks}
+    mapping = MappingResult.model_validate_json(
+        (path / "mapping.json").read_text(encoding="utf-8")
+    )
+    risk = RiskAssessment.model_validate_json(
+        (path / "risk.json").read_text(encoding="utf-8")
+    )
+    metrics = ToolLoopMetrics.model_validate_json(
+        (path / "metrics.json").read_text(encoding="utf-8")
+    )
+    validated = validate_candidate(
+        {
+            "input_level": input_level,
+            "mapping": mapping.model_dump(mode="json"),
+            "risk": risk.model_dump(mode="json"),
+        }
+    )
+    return SessionOutputs(
+        requirement=requirement,
+        mapping=MappingResult.model_validate(validated["mapping"]),
+        risk=RiskAssessment.model_validate(validated["risk"]),
+        metrics=metrics,
+    )
+
+
+def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
+    truth = case["ground_truth"]
+    patch = case["input"]["patch"]
+    hunks = parse_unified_diff(patch)
+    requirement_text = "\n".join(claim.value for claim in outputs.requirement.claims)
+    predicted_files = {item.file_path for item in outputs.mapping.evidence}
     expected_files = {item["file_path"] for item in truth["mapping"]}
-    evidence = [
-        EvidenceCandidate(
-            evidence_id=f"E-{hunk.index + 1}",
-            file_path=hunk.file_path,
-            line_start=max(hunk.new_start, 1),
-        )
-        for hunk in hunks
-    ]
-    audits = audit_evidence(patch, evidence)
+    diff_evidence = [item for item in outputs.mapping.evidence if item.source == "diff"]
+    audits = audit_evidence(
+        patch,
+        [
+            EvidenceCandidate(
+                evidence_id=item.evidence_id,
+                file_path=item.file_path,
+                line_start=item.line_start,
+            )
+            for item in diff_evidence
+        ],
+    )
     evidence_validity = mean([float(item.valid) for item in audits]) if audits else 0.0
-    focus_scores = sorted(
-        (lexical_recall(item["question"], candidate_text) for item in truth["review_focus"]),
-        reverse=True,
-    )[:3]
+    actual_questions = [item.reviewer_question for item in outputs.risk.top_review_focus]
+    focus_scores = [
+        max((lexical_recall(item["question"], question) for question in actual_questions), default=0.0)
+        for item in truth["review_focus"]
+    ]
+    valid_code_ids = {item.evidence_id for item in audits if item.valid}
+    requirement_ids = {
+        evidence_id
+        for claim in outputs.requirement.claims
+        for evidence_id in claim.evidence_ids
+    }
+    code_ids = {item.evidence_id for item in outputs.mapping.evidence}
+    unsupported = [
+        not (
+            set(focus.claim.evidence_ids) <= requirement_ids | code_ids
+            and set(focus.claim.evidence_ids) & requirement_ids
+            and set(focus.claim.evidence_ids) & valid_code_ids
+        )
+        for focus in outputs.risk.top_review_focus
+    ]
+    selected_hunks = {
+        hunk.index
+        for hunk in hunks
+        for item in diff_evidence
+        if hunk.file_path == item.file_path
+        and hunk.new_start <= item.line_start <= hunk.new_start + max(hunk.new_count, 1) - 1
+    }
     metrics = MetricValues(
         requirement_recall=mean(
             [
-                lexical_recall(item["statement"], candidate_text)
+                lexical_recall(item["statement"], requirement_text)
                 for item in truth["requirement_points"]
             ]
         ),
-        mapping_precision=len(predicted_files & expected_files) / len(predicted_files)
-        if predicted_files
-        else 0.0,
+        mapping_precision=(
+            len(predicted_files & expected_files) / len(predicted_files)
+            if predicted_files
+            else 0.0
+        ),
         focus_recall_at_3=mean(focus_scores),
         evidence_validity=evidence_validity,
-        unsupported_claim_rate=1.0 - evidence_validity,
-        search_space_reduction=0.0,
+        unsupported_claim_rate=mean([float(item) for item in unsupported]),
+        search_space_reduction=(
+            1.0 - len(selected_hunks) / len(hunks) if hunks else 0.0
+        ),
     )
+    observed = outputs.metrics
     return CaseRun(
         mode=mode,
         metrics=metrics,
         evidence_audit=audits,
-        cost=CostRecord(estimated_input_tokens=max(len(candidate_text.split()) // 4, 1)),
+        cost=CostRecord(
+            inference_calls=observed.structured_action_attempts,
+            tool_calls=observed.tool_calls,
+            latency_ms=0.0,
+            estimated_input_tokens=0,
+            estimated_cost_usd=0.0,
+            schema_failures=observed.schema_validation_failures,
+            schema_failure_rate=observed.schema_validation_failure_rate,
+            repair_retries=observed.repair_retries,
+        ),
     )
 
 
 def _aggregate(cases: list[CaseResult], mode: Mode) -> MetricValues:
-    values = [next(run.metrics for run in case.runs if run.mode == mode) for case in cases]
+    values = [run.metrics for case in cases for run in case.runs if run.mode == mode]
     return MetricValues(
         **{
             name: mean([getattr(value, name) for value in values])
             for name in MetricValues.model_fields
         }
+    )
+
+
+def _aggregate_cost(cases: list[CaseResult], mode: Mode) -> CostRecord:
+    values = [run.cost for case in cases for run in case.runs if run.mode == mode]
+    return CostRecord(
+        inference_calls=round(mean([item.inference_calls for item in values])),
+        tool_calls=round(mean([item.tool_calls for item in values])),
+        latency_ms=mean([item.latency_ms for item in values]),
+        estimated_input_tokens=round(mean([item.estimated_input_tokens for item in values])),
+        estimated_cost_usd=mean([item.estimated_cost_usd for item in values]),
+        schema_failures=round(mean([item.schema_failures for item in values])),
+        schema_failure_rate=mean([item.schema_failure_rate for item in values]),
+        repair_retries=round(mean([item.repair_retries for item in values])),
     )
 
 
@@ -222,7 +309,10 @@ def render_markdown(report: EvaluationReport) -> str:
     lines = [
         "# Task 10 核心消融报告",
         "",
-        "> 本报告是 deterministic offline proxy；不是模型能力或真实 Reviewer 时间实验。",
+        (
+            "> This is a deterministic offline proxy computed from real Agent Session outputs; "
+            "it is not a real Reviewer timing experiment."
+        ),
         "",
         "| Case | 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity |",
         "|---|---|---:|---:|---:|---:|",
@@ -259,6 +349,10 @@ def render_markdown(report: EvaluationReport) -> str:
                 f"- {case.case_id} / {labels[run.mode]}: "
                 f"{valid}/{len(run.evidence_audit)} 条 Diff 路径与行号证据有效。"
             )
+    failed = [
+        f"{item.case_id}:{item.mode} ({item.error_type})"
+        for item in report.aggregate.failed_cases
+    ]
     lines.extend(
         [
             "",
@@ -266,14 +360,14 @@ def render_markdown(report: EvaluationReport) -> str:
             "",
             (
                 f"退化运行：{', '.join(report.aggregate.degraded_cases) or '无'}；"
-                f"失败 Case：{', '.join(report.aggregate.failed_cases) or '无'}。"
+                f"失败运行：{', '.join(failed) or '无'}。"
             ),
             "",
             "## 样本量限制",
             "",
             *[f"- {item}" for item in report.limitations],
             "",
-            "这些代理结果不能替代真实 Reviewer 时间实验，也不能证明长期 North Star。",
+            "这些代理结果不能替代真实 Reviewer 时间实验，也不能证明节省 30% 时间。",
             "",
         ]
     )

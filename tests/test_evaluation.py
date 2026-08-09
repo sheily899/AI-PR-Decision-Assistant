@@ -1,13 +1,96 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
+import pytest
+
+from pr_decision.diff_parser import parse_unified_diff
+from pr_decision.evaluation.dataset import DatasetValidationError
 from pr_decision.evaluation.metrics import EvidenceCandidate, audit_evidence
 from pr_decision.evaluation.runner import run_requirement_ablation
+from pr_decision.models import (
+    Claim,
+    CodeEvidence,
+    MappingResult,
+    RequirementSet,
+    ReviewFocus,
+    RiskAssessment,
+)
+from pr_decision.tool_loop import ToolLoopMetrics
 
 ROOT = Path(__file__).parents[1]
 MANIFEST = ROOT / "datasets" / "showcase" / "manifest.jsonl"
+
+
+def _write_sessions(root: Path, *, skip: tuple[str, str] | None = None) -> None:
+    entries = [json.loads(line) for line in MANIFEST.read_text(encoding="utf-8").splitlines()]
+    for entry in entries:
+        case = json.loads((MANIFEST.parent / entry["case_path"]).read_text(encoding="utf-8"))
+        hunk = parse_unified_diff(case["input"]["patch"])[0]
+        for mode in ("diff_only", "requirement_diff"):
+            if skip == (case["case_id"], mode):
+                continue
+            output = root / case["case_id"] / mode
+            output.mkdir(parents=True)
+            requirement_claim = Claim(
+                value="Agent-produced requirement statement.",
+                confidence=0.8,
+                basis="inferred",
+                evidence_ids=["EV-REQ-INPUT"],
+            )
+            evidence = CodeEvidence(
+                evidence_id="EV-HUNK-001",
+                file_path=hunk.file_path,
+                line_start=max(1, hunk.new_start),
+                line_end=max(1, hunk.new_start),
+                source="diff",
+                excerpt_hash="sha256:" + "a" * 64,
+            )
+            mapping_claim = Claim(
+                value="Agent-produced mapping statement.",
+                confidence=0.8,
+                basis="inferred",
+                evidence_ids=["EV-REQ-INPUT", "EV-HUNK-001"],
+            )
+            focus = ReviewFocus(
+                focus_id="FOCUS-001",
+                claim=Claim(
+                    value="Agent-produced risk statement.",
+                    confidence=0.8,
+                    basis="inferred",
+                    evidence_ids=["EV-REQ-INPUT", "EV-HUNK-001"],
+                ),
+                reviewer_question="Agent-produced reviewer question?",
+                counter_evidence=["Check the supplied hunk."],
+                review_status="passed",
+                attention_priority="P2",
+                security_severity="not_applicable",
+            )
+            artifacts = {
+                "requirement.json": RequirementSet(claims=[requirement_claim]),
+                "mapping.json": MappingResult(
+                    claims=[mapping_claim], evidence=[evidence], coverage_status="covered"
+                ),
+                "risk.json": RiskAssessment(
+                    claims=[focus.claim],
+                    reviewer_questions=[focus.claim],
+                    attention_priority="P2",
+                    security_severity="not_applicable",
+                    top_review_focus=[focus],
+                ),
+                "metrics.json": ToolLoopMetrics(
+                    structured_action_attempts=4,
+                    schema_validation_failures=1,
+                    schema_validation_failure_rate=0.25,
+                    repair_retries=1,
+                    repair_retry_rate=0.25,
+                    tool_calls=0,
+                ),
+            }
+            for name, model in artifacts.items():
+                (output / name).write_text(model.model_dump_json(), encoding="utf-8")
 
 
 def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
@@ -15,9 +98,12 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
 ) -> None:
     json_output = tmp_path / "evaluation.json"
     markdown_output = tmp_path / "evaluation.md"
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root)
 
     report = run_requirement_ablation(
         MANIFEST,
+        sessions_root=sessions_root,
         json_output=json_output,
         markdown_output=markdown_output,
     )
@@ -58,7 +144,8 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     assert "## 证据审计" in markdown
     assert "样本量限制" in markdown
     assert "真实 Reviewer 时间实验" in markdown
-    assert "节省 30%" not in markdown
+    assert "不能证明节省 30%" in markdown
+    assert "已节省 30%" not in markdown
 
 
 def test_evidence_audit_rejects_unknown_file_and_out_of_hunk_line() -> None:
@@ -74,3 +161,81 @@ def test_evidence_audit_rejects_unknown_file_and_out_of_hunk_line() -> None:
 
     assert [audit.valid for audit in audits] == [False, False]
     assert [audit.reason for audit in audits] == ["unknown_file", "line_outside_diff_hunk"]
+
+
+def test_metrics_are_computed_from_agent_session_outputs_not_raw_inputs(tmp_path: Path) -> None:
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root)
+
+    report = run_requirement_ablation(
+        MANIFEST,
+        sessions_root=sessions_root,
+        json_output=tmp_path / "report.json",
+        markdown_output=tmp_path / "report.md",
+    )
+
+    assert all(
+        run.metrics.requirement_recall < 1.0
+        for case in report.cases
+        for run in case.runs
+    )
+    assert all(run.cost.inference_calls == 4 for case in report.cases for run in case.runs)
+    assert all(run.cost.schema_failures == 1 for case in report.cases for run in case.runs)
+
+
+def test_one_failed_session_is_recorded_without_aborting_other_runs(tmp_path: Path) -> None:
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root, skip=("case-002", "diff_only"))
+
+    report = run_requirement_ablation(
+        MANIFEST,
+        sessions_root=sessions_root,
+        json_output=tmp_path / "report.json",
+        markdown_output=tmp_path / "report.md",
+    )
+
+    assert len(report.cases) == 2
+    assert sum(len(case.runs) for case in report.cases) == 3
+    failure = report.aggregate.failed_cases[0]
+    assert failure.case_id == "case-002"
+    assert failure.mode == "diff_only"
+    assert failure.error_type == "FileNotFoundError"
+
+
+def test_invalid_session_schema_is_recorded_without_aborting_batch(tmp_path: Path) -> None:
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root)
+    invalid_risk = sessions_root / "case-001" / "diff_only" / "risk.json"
+    invalid_risk.write_text('{"top_review_focus":"not-a-list"}', encoding="utf-8")
+
+    report = run_requirement_ablation(
+        MANIFEST,
+        sessions_root=sessions_root,
+        json_output=tmp_path / "report.json",
+        markdown_output=tmp_path / "report.md",
+    )
+
+    assert sum(len(case.runs) for case in report.cases) == 3
+    failure = report.aggregate.failed_cases[0]
+    assert failure.case_id == "case-001"
+    assert failure.mode == "diff_only"
+    assert failure.error_type == "ValidationError"
+
+
+def test_runner_reuses_dataset_validation_and_rejects_tampered_sha(tmp_path: Path) -> None:
+    dataset = tmp_path / "dataset"
+    shutil.copytree(MANIFEST.parent, dataset)
+    manifest = dataset / "manifest.jsonl"
+    entries = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+    entries[0]["case_sha256"] = "0" * 64
+    manifest.write_text(
+        "\n".join(json.dumps(item) for item in entries) + "\n", encoding="utf-8"
+    )
+
+    with pytest.raises(DatasetValidationError, match="SHA-256 mismatch"):
+        run_requirement_ablation(
+            manifest,
+            sessions_root=tmp_path / "sessions",
+            json_output=tmp_path / "report.json",
+            markdown_output=tmp_path / "report.md",
+        )

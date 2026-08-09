@@ -8,3 +8,6 @@ build/
 dist/
 *.egg-info/
 storage/sessions/
+storage/evaluation/sessions*/
+storage/evaluation/*-pro.json
+docs/evaluation-report-pro.md
