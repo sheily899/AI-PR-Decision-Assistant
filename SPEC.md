@@ -194,6 +194,9 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 确定性复核代码证据的路径和行号，冻结 Ground Truth 仅用于评分。评估前复用数据集 manifest
 的 SHA、Pydantic Schema、路径边界与 Review Comment 泄漏校验；单个 Session 缺失或非法时，
 将其错误类型和消息记录进 `failed_cases` 并继续其他运行，不得中断整批评估。
+报告必须区分三种状态：`failed_cases` 表示运行未完成；
+`conservative_degradation_cases` 表示低置信度或反证失败候选被移入 limitations；
+`below_release_gate_cases` 表示运行成功但离线指标未达到 Release Gate。三者不得混称为失败或降级。
 
 ### 9.1 MVP 指标
 

@@ -25,7 +25,11 @@
 
 核心假设代理判断：**not_supported**。
 
-退化运行：case-001:diff_only, case-001:requirement_diff, case-002:diff_only, case-002:requirement_diff；失败运行：无。
+成功运行：4/4。
+Pipeline 保守降级：case-001:diff_only, case-002:requirement_diff。
+评估未过 Release Gate：case-001:diff_only, case-001:requirement_diff, case-002:diff_only, case-002:requirement_diff。
+失败运行：无。
+Pipeline 保守降级表示低置信度或反证失败的候选被移出 Top Review Focus，体现“宁可少说、不乱说”；它不同于运行失败，也不同于评估指标未过门槛。
 
 ## 样本量限制
 

@@ -17,6 +17,7 @@ from pr_decision.models import (
     RequirementSet,
     ReviewFocus,
     RiskAssessment,
+    RiskLimitation,
 )
 from pr_decision.tool_loop import ToolLoopMetrics
 
@@ -68,17 +69,31 @@ def _write_sessions(root: Path, *, skip: tuple[str, str] | None = None) -> None:
                 attention_priority="P2",
                 security_severity="not_applicable",
             )
+            conservatively_degraded = (
+                case["case_id"], mode
+            ) in {("case-001", "diff_only"), ("case-002", "requirement_diff")}
+            limitations = (
+                [
+                    RiskLimitation(
+                        claim=focus.claim.model_copy(update={"confidence": 0.59}),
+                        reason="confidence_below_0.60",
+                    )
+                ]
+                if conservatively_degraded
+                else []
+            )
             artifacts = {
                 "requirement.json": RequirementSet(claims=[requirement_claim]),
                 "mapping.json": MappingResult(
                     claims=[mapping_claim], evidence=[evidence], coverage_status="covered"
                 ),
                 "risk.json": RiskAssessment(
-                    claims=[focus.claim],
-                    reviewer_questions=[focus.claim],
+                    claims=[] if conservatively_degraded else [focus.claim],
+                    reviewer_questions=[] if conservatively_degraded else [focus.claim],
                     attention_priority="P2",
                     security_severity="not_applicable",
-                    top_review_focus=[focus],
+                    top_review_focus=[] if conservatively_degraded else [focus],
+                    limitations=limitations,
                 ),
                 "metrics.json": ToolLoopMetrics(
                     structured_action_attempts=4,
@@ -132,7 +147,11 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
         audit.valid for case in report.cases for run in case.runs for audit in run.evidence_audit
     )
     assert report.aggregate.failed_cases == []
-    assert report.aggregate.degraded_cases
+    assert report.aggregate.conservative_degradation_cases == [
+        "case-001:diff_only",
+        "case-002:requirement_diff",
+    ]
+    assert len(report.aggregate.below_release_gate_cases) == 4
     assert report.aggregate.hypothesis_status in {"supported", "not_supported"}
 
     markdown = markdown_output.read_text(encoding="utf-8")
@@ -146,6 +165,11 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     assert "真实 Reviewer 时间实验" in markdown
     assert "不能证明节省 30%" in markdown
     assert "已节省 30%" not in markdown
+    assert "成功运行：4/4" in markdown
+    assert "Pipeline 保守降级：case-001:diff_only, case-002:requirement_diff" in markdown
+    assert "评估未过 Release Gate" in markdown
+    assert "失败运行：无" in markdown
+    assert "宁可少说、不乱说" in markdown
 
 
 def test_evidence_audit_rejects_unknown_file_and_out_of_hunk_line() -> None:

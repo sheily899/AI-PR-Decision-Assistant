@@ -44,6 +44,7 @@ class CaseRun(StrictModel):
     metrics: MetricValues
     evidence_audit: list[EvidenceAudit]
     cost: CostRecord
+    conservative_degradation: bool
 
 
 class CaseResult(StrictModel):
@@ -62,7 +63,8 @@ class Aggregate(StrictModel):
     by_mode: dict[str, MetricValues]
     cost_by_mode: dict[str, CostRecord]
     failed_cases: list[FailedCase]
-    degraded_cases: list[str]
+    conservative_degradation_cases: list[str]
+    below_release_gate_cases: list[str]
     hypothesis_status: Literal["supported", "not_supported"]
 
 
@@ -115,11 +117,17 @@ def run_requirement_ablation(
 
     by_mode = {mode: _aggregate(results, mode) for mode in MODES}
     cost_by_mode = {mode: _aggregate_cost(results, mode) for mode in MODES}
-    degraded = [
+    conservative_degradation = [
         f"{case.case_id}:{run.mode}"
         for case in results
         for run in case.runs
-        if _is_degraded(run.metrics)
+        if run.conservative_degradation
+    ]
+    below_release_gate = [
+        f"{case.case_id}:{run.mode}"
+        for case in results
+        for run in case.runs
+        if _is_below_release_gate(run.metrics)
     ]
     complete_modes = all(any(run.mode == mode for case in results for run in case.runs) for mode in MODES)
     report = EvaluationReport(
@@ -129,7 +137,8 @@ def run_requirement_ablation(
             by_mode=by_mode,
             cost_by_mode=cost_by_mode,
             failed_cases=failures,
-            degraded_cases=degraded,
+            conservative_degradation_cases=conservative_degradation,
+            below_release_gate_cases=below_release_gate,
             hypothesis_status=(
                 "supported"
                 if complete_modes
@@ -263,6 +272,7 @@ def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
             schema_failure_rate=observed.schema_validation_failure_rate,
             repair_retries=observed.repair_retries,
         ),
+        conservative_degradation=bool(outputs.risk.limitations),
     )
 
 
@@ -290,7 +300,7 @@ def _aggregate_cost(cases: list[CaseResult], mode: Mode) -> CostRecord:
     )
 
 
-def _is_degraded(metrics: MetricValues) -> bool:
+def _is_below_release_gate(metrics: MetricValues) -> bool:
     return not _passes_release_gates(metrics)
 
 
@@ -353,14 +363,26 @@ def render_markdown(report: EvaluationReport) -> str:
         f"{item.case_id}:{item.mode} ({item.error_type})"
         for item in report.aggregate.failed_cases
     ]
+    completed_runs = sum(len(case.runs) for case in report.cases)
+    expected_runs = report.sample_size * len(MODES)
     lines.extend(
         [
             "",
             f"核心假设代理判断：**{report.aggregate.hypothesis_status}**。",
             "",
+            f"成功运行：{completed_runs}/{expected_runs}。",
             (
-                f"退化运行：{', '.join(report.aggregate.degraded_cases) or '无'}；"
-                f"失败运行：{', '.join(failed) or '无'}。"
+                "Pipeline 保守降级："
+                f"{', '.join(report.aggregate.conservative_degradation_cases) or '无'}。"
+            ),
+            (
+                "评估未过 Release Gate："
+                f"{', '.join(report.aggregate.below_release_gate_cases) or '无'}。"
+            ),
+            f"失败运行：{', '.join(failed) or '无'}。",
+            (
+                "Pipeline 保守降级表示低置信度或反证失败的候选被移出 Top Review Focus，"
+                "体现“宁可少说、不乱说”；它不同于运行失败，也不同于评估指标未过门槛。"
             ),
             "",
             "## 样本量限制",

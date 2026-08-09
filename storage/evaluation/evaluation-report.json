@@ -68,7 +68,8 @@
             "schema_failures": 0,
             "schema_failure_rate": 0.0,
             "repair_retries": 0
-          }
+          },
+          "conservative_degradation": true
         },
         {
           "mode": "requirement_diff",
@@ -131,7 +132,8 @@
             "schema_failures": 0,
             "schema_failure_rate": 0.0,
             "repair_retries": 0
-          }
+          },
+          "conservative_degradation": false
         }
       ]
     },
@@ -169,7 +171,8 @@
             "schema_failures": 0,
             "schema_failure_rate": 0.0,
             "repair_retries": 0
-          }
+          },
+          "conservative_degradation": false
         },
         {
           "mode": "requirement_diff",
@@ -202,7 +205,8 @@
             "schema_failures": 0,
             "schema_failure_rate": 0.0,
             "repair_retries": 0
-          }
+          },
+          "conservative_degradation": true
         }
       ]
     }
@@ -249,7 +253,11 @@
       }
     },
     "failed_cases": [],
-    "degraded_cases": [
+    "conservative_degradation_cases": [
+      "case-001:diff_only",
+      "case-002:requirement_diff"
+    ],
+    "below_release_gate_cases": [
       "case-001:diff_only",
       "case-001:requirement_diff",
       "case-002:diff_only",
