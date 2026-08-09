@@ -32,14 +32,14 @@
 
 | 顺序 | Agent | Action | 工具调用 | Reason 要点 | 耗时 |
 |---:|---|---|---:|---|---:|
-| 1 | Requirement Interpreter | `final` | 0 | 输入只有高层目标，因此以 L2/inferred 解释迁移范围；没有调用 risk-pattern 工具 | 2.844s |
-| 2 | Change Mapper | `final` | 0 | 从 8 个 Diff evidence 中识别 bytes join、显式 `ValueError` 和 Python 3 print 转换 | 3.297s |
-| 3 | Risk Synthesizer | `final` | 0 | 生成 3 个带需求与代码 evidence 的 Reviewer 问题；因没有测试证据，review status 保持 `not_assessable` | 7.937s |
+| 1 | Requirement Interpreter | `final` | 0 | 输入只有高层目标，因此以 L2/inferred 解释迁移范围 | 5.047s |
+| 2 | Change Mapper | `final` | 0 | 从 8 个 Diff evidence 中识别 bytes join、显式 `ValueError` 和 Python 3 print 转换 | 4.953s |
+| 3 | Risk Synthesizer | `final` | 0 | 生成 1 个低置信度 Reviewer Focus，随后由保守门禁移入 limitations | 5.453s |
 
 ### 如何讲“自主性”而不过度声称
 
-- Requirement Interpreter 已注册 `lookup_risk_pattern`，Risk Synthesizer 已注册 `classify_threat_category`，但模型判断本 Case 不需要调用并直接 `final`；“不调用工具”也是有界动作选择。
-- 这份已落盘 Session 生成于 evaluation repo-root 修复之前，当时 Change Mapper 的 callers/control 工具没有注册；不要把它的零调用解释成模型主动拒绝工具。修复后的 session generator 会按 manifest base SHA 准备临时只读 snapshot，但现有 22 组 Session 在明确批准重生成前仍保留原始观测。
+- Requirement Interpreter、Change Mapper 和 Risk Synthesizer 的有界工具均已注册；本 Case 中模型仍直接 `final`。这可以描述为本次运行的动作选择，但不能据此断言工具没有价值。
+- 全部 22 组 Session 已在 evaluation repo-root 修复后重新生成；Change Mapper 可访问 manifest base SHA 的临时只读 snapshot，但本轮真实模型仍选择 0 次 callers/control 工具调用。
 - 三步均通过 StructuredAction Schema，0 次 Schema failure、0 次 repair retry；trace 保存 action、reason、校验与耗时，不保存隐藏 chain-of-thought。
 - 可现场打开：`manifest.json` → `tool-trace.jsonl` → `requirement.json` → `mapping.json` → `risk.json` → `brief.md`，展示每个 Reviewer Focus 如何回查 evidence。
 - Task 8 的不足输入 Fixture 展示了 `schema_invalid → call_tool → call_tool → final` 等多动作序列，但使用的是 FakeProvider；它证明协议和循环能承载自主动作差异，不单独证明真实模型能力。
@@ -47,19 +47,19 @@
 ## 3:05–4:05｜核心消融结果
 
 - 评估问题：Requirement+Diff 是否比 Diff-only 更有助于建立 Review 上下文？
-- 两个公开 Showcase，各运行 Diff-only 与 Requirement+Diff，共四份真实 Agent Session。
+- 11 个公开 Python PR Case，各运行 Diff-only 与 Requirement+Diff，共 22 份真实 Agent Session。
 - Runner 只从 `requirement.json`、`mapping.json`、`risk.json` 取得模型候选；原始 Patch 仅用于证据路径/行号审计，Ground Truth 仅用于评分。
 
 | 聚合指标 | Diff-only | Requirement+Diff |
 |---|---:|---:|
-| Requirement Recall | 0.045 | 0.206 |
-| Focus Recall@3 | 0.000 | 0.089 |
-| Mapping Precision | 1.000 | 1.000 |
+| Requirement Recall | 0.023 | 0.324 |
+| Focus Recall@3 | 0.029 | 0.139 |
+| Mapping Precision | 0.544 | 0.557 |
 | Evidence Validity | 1.000 | 1.000 |
 
 - Requirement+Diff 有方向性提升，但 Requirement Recall 和 Focus Recall@3 仍远低于 Release Gate。
 - 结论必须说 `not_supported`，不能把“局部变好”讲成“核心假设已验证”。
-- 状态拆开讲：4/4 Session 成功；2/4 因 `confidence_below_0.60` 发生 Pipeline 保守降级；4/4 指标未过 Release Gate；0 个运行失败。
+- 状态拆开讲：22/22 Session 最终成功；8/22 发生 Pipeline 保守降级；22/22 指标未过 Release Gate；最终评分阶段 0 个运行失败。生成过程中有 2 组 Risk Agent 首次降级，独立重试后成功。
 - “宁可少说、不乱说”是当前可信度特征，不等于当前输出质量已经足够。
 
 ## 4:05–5:00｜诚实的局限性与 Open Questions

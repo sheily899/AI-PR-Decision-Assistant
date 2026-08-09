@@ -75,7 +75,7 @@ npm run build --prefix web
 
 ## 评估结论
 
-Task 10 现使用 11 个公开 Python PR Case、22 份真实 DeepSeek V4 Pro Agent Session 比较 Diff-only 与 Requirement+Diff。Requirement+Diff 的聚合 Requirement Recall 从 0.029 提升到 0.271，Focus Recall@3 从 0.039 提升到 0.158；按 mapping claim 实际采信的 evidence 重算后，Mapping Precision 为 0.547。三项指标仍未达到 Release Gate，因此结论保持 `not_supported`，不能宣称已经提升 Reviewer 效率。n=11 仍只构成方向性证据，不是统计显著结论。
+Task 10 现使用 11 个公开 Python PR Case、22 份真实 DeepSeek V4 Pro Agent Session 比较 Diff-only 与 Requirement+Diff。修复 evaluation repo-root 后重新生成全部 Session，Requirement+Diff 的聚合 Requirement Recall 从 0.023 提升到 0.324，Focus Recall@3 从 0.029 提升到 0.139，Mapping Precision 从 0.544 变为 0.557。三项指标仍未达到 Release Gate，因此结论保持 `not_supported`，不能宣称已经提升 Reviewer 效率。本轮模型在工具已注册的情况下仍选择 0 次工具调用；这些变化不能归因于工具。n=11 仍只构成方向性证据，不是统计显著结论。
 
 详见 [核心消融报告](docs/evaluation-report.md) 和 [5 分钟 Demo 大纲](docs/demo-narrative.md)。
 
