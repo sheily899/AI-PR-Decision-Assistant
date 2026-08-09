@@ -503,3 +503,51 @@ encoded traversal，但词法分数仍然偏低。case-011 同时遗漏合法 sa
 - Phase 2 会增加模型/embedding 依赖、成本与非确定性；采用 LLM-as-judge 时还需要审计 judge
   偏差和版本漂移，采用 embedding 时需要验证领域术语、否定关系和部分命中的区分能力。
 - 本 ADR 只登记后续评估工作，不授权修改 `metrics.py` 或重算当前报告。
+
+### ADR-006：以 error analysis 驱动评估纠偏与架构复验
+
+**状态：** Accepted
+
+**日期：** 2026-08-10
+
+#### 背景
+
+n=11 扩样后的低分没有被直接归因于模型能力，而是先通过逐 case error analysis 核对
+Ground Truth、Agent 输出、evidence 和 tool trace。该过程识别出三类彼此独立的问题：
+Mapping Precision 把“selector 提供的候选 evidence”误当成“claim 实际采信的 evidence”；
+evaluation 创建 Change Mapper 时没有传入 `repo_root`，使先前 22 组所谓 bounded-tools
+Session 实际无法使用代码上下文工具；case-003 的 Risk Synthesizer 还曾把来自
+RequirementSet 与 MappingResult 的两类 evidence ID 误解为不能在同一 focus 中组合。
+
+#### 决策与复验结果
+
+本轮按“error analysis → 分离根因 → 为每个 bug 建立回归证据 → 独立修复 → 重评分或
+重生成 → 更新结论”的顺序处理，不用阈值调整或案例筛选修饰结果。Mapping Precision
+改为只评价 mapping claim 引用的 evidence；evaluation 按 manifest base SHA 创建临时只读
+repo snapshot，并在用户确认后重新生成全部 22 组 Session；Risk prompt 明确要求从两个
+顶层输入独立选择并组合 evidence ID，case-003 已单独复验成功。完整 n=11 重评分后，
+Requirement+Diff 的四项核心指标为 0.324 / 0.557 / 0.139 / 1.000，`hypothesis_status`
+仍为 `not_supported`。这轮工作的价值不是让数字变好，而是把测量误差、工具接线缺陷、
+模型非确定性和真实能力缺口分开，使负面结论更可审计。
+
+repo_root 修复后的工具基线在机制上已经变化：Change Mapper 现在确实具备工具能力；但
+新生成的 22 组 Session 中 `tool_calls` 仍为 0。因此旧 D4 的 no-tools/bounded-tools 最小
+开关方案在工程上可能仍可复用，在实验上却不能直接沿用——若 bounded-tools 组仍不调用
+工具，两组没有有效处理差异，无法回答工具的增量价值。D4 执行前必须基于新基线重新决定
+实验设计和可判定条件，不能把“工具可用但未调用”报告为工具无效。
+
+#### Phase 2 路线
+
+Requirement Interpreter 在多个 case 中呈现稳定模式：能识别“迁移到 Python 3”“保持
+custom object 兼容”等宽泛需求，却遗漏 bytes/print 具体语义、custom equality 等精细
+验收约束。这是本轮证据最扎实、同时成本最高的核心能力问题之一。Phase 2 应为其建立专门
+的细粒度验收语义数据集和人工复核基线，再评估 decomposition prompt、结构化验收点或其他
+能力增强；当前阶段不通过临时 Prompt 调整或放宽词法指标掩盖该缺口。
+
+#### 后果
+
+- 三阶段指标必须同时保留，避免后续把评分口径变化误读为模型提升。
+- 任何工具消融都必须证明 bounded-tools 组实际产生了可审计的 accepted tool trace，或明确
+  将“未调用”作为实验结果单独分析。
+- 独立推理 bug 的局部修复不能自动外推为聚合指标改善；需要重新生成的数据范围必须事先确认。
+- Requirement Interpreter 的精细语义能力进入 Phase 2，不扩大当前 MVP 修复范围。

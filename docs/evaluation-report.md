@@ -96,17 +96,23 @@ Focus 的语义召回率。
 在 Phase 2 引入并验证语义相似度评估前，本报告继续保留现有确定性分数以保证历史可比性，
 但将其限定为方向性词法代理，不据此单独判断 Focus 的真实语义质量。
 
-## Evaluation repo-root 修复后的全量重生成
+## 修复前后三阶段对比
 
-2026-08-10 按 manifest 的公开仓库与 base SHA 为每个 case 创建临时只读 snapshot，并重新生成全部 22 组 DeepSeek V4 Pro Session。Snapshot 仅供只读 callers/control 工具读取，不执行目标代码，单个 case 的两种模式结束后立即清理。
+2026-08-10 按 manifest 的公开仓库与 base SHA 为每个 case 创建临时只读 snapshot，并重新生成全部 22 组 DeepSeek V4 Pro Session。Snapshot 仅供只读 callers/control 工具读取，不执行目标代码，单个 case 的两种模式结束后立即清理。下表区分评分口径修正和 Session 重生成，避免把测量变化、模型重跑波动和工具效果混为一谈。
 
-| 模式 | Requirement Recall（旧→新） | Mapping Precision（旧→新） | Focus Recall@3（旧→新） | Evidence Validity | Unsupported-claim rate |
-|---|---:|---:|---:|---:|---:|
-| Diff-only | 0.029 → 0.023 | 0.506 → 0.544 | 0.039 → 0.029 | 1.000 | 0.000 |
-| Requirement+Diff | 0.271 → 0.324 | 0.547 → 0.557 | 0.158 → 0.139 | 1.000 | 0.000 |
+| 阶段 | 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity | hypothesis_status |
+|---|---|---:|---:|---:|---:|---|
+| 原始版本 | Diff-only | 0.029 | 0.455 | 0.039 | 1.000 | `not_supported` |
+| 原始版本 | Requirement+Diff | 0.271 | 0.455 | 0.158 | 1.000 | `not_supported` |
+| Mapping Precision 口径修复后 | Diff-only | 0.029 | 0.506 | 0.039 | 1.000 | `not_supported` |
+| Mapping Precision 口径修复后 | Requirement+Diff | 0.271 | 0.547 | 0.158 | 1.000 | `not_supported` |
+| repo_root 修复并重新生成 22 组 Session 后 | Diff-only | 0.023 | 0.544 | 0.029 | 1.000 | `not_supported` |
+| repo_root 修复并重新生成 22 组 Session 后 | Requirement+Diff | 0.324 | 0.557 | 0.139 | 1.000 | `not_supported` |
 
 - 最终 22/22 Session 成功，`failed_cases=[]`；8 组包含低置信度或反证失败候选，作为 Pipeline 保守降级保留。
 - 首轮生成在 `case-009:diff_only` 的 Risk Agent 降级处停止；恢复运行时 `case-011:requirement_diff` 首次也发生 Risk Agent 降级。两组均在不修改 Prompt、Schema 或 Risk 逻辑的独立重试后成功。最终报告只评分完整 Session，但生成重试事实在此保留。
 - 22 组最终 Session 的 `tool_calls` 总数为 0。Change Mapper 工具已经注册且受控真实 case 验证证明 `check_control_nearby` 可产生 accepted trace 与 `repo_tool` evidence，但本轮模型没有请求 callers/control 工具。
 - 因为所有 Agent 都被完整重新调用，而实际工具调用为 0，旧→新指标变化包含模型重跑波动，不能归因于 repo-root 或工具增量价值。
-- Requirement+Diff 仍未达到 Requirement Recall 0.70、Mapping Precision 0.70、Focus Recall@3 0.60 的 Release Gate，核心判断继续为 `not_supported`。n=11 仍只是方向性证据，不是统计显著结论。
+- Mapping Precision 口径修复使 Diff-only 从 0.455 上调至 0.506、Requirement+Diff 从 0.455 上调至 0.547；这是“只评价 claim 实际采信 evidence”带来的测量归因修正，不是模型能力提升。
+- 最新 Requirement+Diff 指标仍未达到 Requirement Recall 0.70、Mapping Precision 0.70、Focus Recall@3 0.60 的 Release Gate；Evidence Validity 保持 1.000。因此三个阶段的 `hypothesis_status` 均为 `not_supported`，本轮修复没有改变结论方向，只提高了结论的可解释性和数据可信度。n=11 仍只是方向性证据，不是统计显著结论。
+- error analysis 在多个 case 中还观察到 Requirement Interpreter 能识别宽泛目标，却遗漏精细验收语义，例如 Python 3 迁移中的 bytes/print 具体语义和 CLI custom object 的 equality 约束。这一模式证据较扎实，但涉及语义理解能力、标注与评估口径的联合改进，列入 Phase 2，不在本轮调整 Prompt 或实现。
