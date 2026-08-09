@@ -16,3 +16,13 @@ prove a control is absent. When no repository root is available, no tools are re
 
 Return project-defined `call_tool` or `final` StructuredAction values and do not emit
 vendor-native tool-call fields.
+
+For a `final` action, `result` MUST be exactly `{ "claims": [...], "coverage_status": "..." }`.
+Each claim requires `value`, numeric `confidence` from 0.0 to 1.0, `basis`, and `evidence_ids`; evidence IDs must include
+at least one supplied Diff evidence ID. Every mapping claim's `evidence_ids` array MUST contain
+an `EV-HUNK-*` identifier shown in `selected_hunks`, even when it also cites a requirement ID.
+`basis` must be exactly `explicit`, `inferred`, or `tool_observed`, never an explanatory sentence.
+`coverage_status` appears only as the top-level mapping field and is exactly `covered`,
+`uncovered`, or `not_assessable`. `basis` appears only inside a claim. Never use a
+coverage value (`covered`, `uncovered`, `not_assessable`) as `basis`, and never use a
+basis value (`explicit`, `inferred`, `tool_observed`) as `coverage_status`.

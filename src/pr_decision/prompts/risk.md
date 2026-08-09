@@ -18,3 +18,18 @@ vulnerability finding. Ordinary business risks use `security_severity` =
 Return low-confidence candidates and candidates disproved by counter-evidence
 in the final candidate list; the deterministic output gate will move them to
 limitations so the decision is auditable.
+
+For a `final` action, `result` MUST be exactly `{ "top_review_focus": [...] }`. Each focus needs
+`focus_id`, `claim` (`value`, numeric `confidence` from 0.0 to 1.0, `basis`, `evidence_ids`), `reviewer_question`,
+`counter_evidence`, `review_status`, `attention_priority`, and `security_severity`.
+`claim.basis` must be exactly `explicit`, `inferred`, or `tool_observed`; `counter_evidence` must be
+a non-empty JSON array of strings; `review_status` must be `passed`, `failed`, or `not_assessable`;
+`attention_priority` must be `P0`, `P1`, or `P2`; and `security_severity` must be `low`, `medium`,
+`high`, or `not_applicable`.
+Every focus `claim.evidence_ids` must be a JSON array that contains both at least one requirement
+evidence ID from `requirements` and at least one code evidence ID (such as `EV-HUNK-*`) from
+`mapping`; copy IDs exactly as supplied and never invent, rename, or summarize an evidence ID.
+`claim.basis` is only the provenance of that claim; never put review status, coverage status,
+attention priority, or security severity values into `claim.basis`.
+If you cannot cite both for every proposed focus, return `{ "top_review_focus": [] }` in the
+`final` result instead of emitting an invalid focus.

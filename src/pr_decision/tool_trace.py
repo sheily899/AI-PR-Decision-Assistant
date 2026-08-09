@@ -15,8 +15,12 @@ class TraceEvent(BaseModel):
     reason: str | None = None
     schema_valid: bool
     repair_retry: bool = False
+    failure_category: Literal[
+        "structured_action_schema",
+        "final_output_schema",
+        "final_output_contract",
+    ] | None = None
     validation_error: str | None = None
     policy_result: Literal["accepted", "rejected", "not_applicable"]
     tool_result_summary: str | None = None
     elapsed_ms: float = Field(ge=0.0)
-

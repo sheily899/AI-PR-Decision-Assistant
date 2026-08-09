@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from pr_decision.model_provider import ModelProvider
 from pr_decision.models import RequirementPoint, RequirementSet, StrictModel
@@ -45,13 +45,19 @@ class RequirementInterpreter:
         requirement_text: str,
         source_evidence_id: str,
     ) -> RequirementInterpretationResult:
+        def validate_final(payload: dict) -> dict:
+            output = RequirementFinalOutput.model_validate(payload)
+            _validate_source_contract(output, input_level, source_evidence_id)
+            return output.model_dump(mode="json")
+
         loop_result = self._loop.run(
             {
                 "system_prompt": PROMPT_PATH.read_text(encoding="utf-8"),
                 "input_level": input_level,
                 "requirement": requirement_text,
                 "source_evidence_id": source_evidence_id,
-            }
+            },
+            final_validator=validate_final,
         )
         if loop_result.status == "degraded":
             return RequirementInterpretationResult(
@@ -61,13 +67,7 @@ class RequirementInterpreter:
                 metrics=loop_result.metrics,
             )
 
-        try:
-            output = RequirementFinalOutput.model_validate(loop_result.final_result)
-            _validate_source_contract(output, input_level, source_evidence_id)
-        except (ValidationError, ValueError) as error:
-            raise InvalidRequirementOutputError(
-                "Requirement Interpreter returned an invalid RequirementSet"
-            ) from error
+        output = RequirementFinalOutput.model_validate(loop_result.final_result)
 
         return RequirementInterpretationResult(
             status="completed",

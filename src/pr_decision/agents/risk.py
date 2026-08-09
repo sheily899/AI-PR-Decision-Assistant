@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from pr_decision.model_provider import ModelProvider
 from pr_decision.models import (
@@ -48,6 +48,13 @@ class RiskSynthesizer:
         self, *, requirements: RequirementSet, mapping: MappingResult
     ) -> RiskSynthesisResult:
         classifications: list[dict[str, Any]] = []
+
+        def validate_final(payload: dict[str, Any]) -> dict[str, Any]:
+            output = RiskFinalOutput.model_validate(payload)
+            _validate_evidence(output, requirements, mapping)
+            focuses = _normalize_security(output.top_review_focus, classifications)
+            return RiskFinalOutput(top_review_focus=focuses).model_dump(mode="json")
+
         loop_result = ToolLoop(
             provider=self._provider,
             tools={
@@ -60,7 +67,8 @@ class RiskSynthesizer:
                 "requirements": requirements.model_dump(mode="json"),
                 "mapping": mapping.model_dump(mode="json"),
                 "registered_tools": ["classify_threat_category"],
-            }
+            },
+            final_validator=validate_final,
         )
         if loop_result.status == "degraded":
             return RiskSynthesisResult(
@@ -70,14 +78,8 @@ class RiskSynthesizer:
                 metrics=loop_result.metrics,
             )
 
-        try:
-            output = RiskFinalOutput.model_validate(loop_result.final_result)
-            _validate_evidence(output, requirements, mapping)
-            focuses = _normalize_security(output.top_review_focus, classifications)
-        except (ValidationError, ValueError) as error:
-            raise InvalidRiskOutputError(
-                "Risk Synthesizer returned an invalid RiskAssessment"
-            ) from error
+        output = RiskFinalOutput.model_validate(loop_result.final_result)
+        focuses = output.top_review_focus
 
         retained, limitations = _apply_review_gate(focuses)
         assessment = RiskAssessment(
@@ -129,8 +131,11 @@ def _validate_evidence(
     allowed_ids = requirement_ids | code_ids
     for item in output.top_review_focus:
         cited = set(item.claim.evidence_ids)
-        if not cited <= allowed_ids:
-            raise ValueError("risk focus cites unknown evidence")
+        unknown_ids = cited - allowed_ids
+        if unknown_ids:
+            raise ValueError(
+                "risk focus cites unknown evidence: " + ", ".join(sorted(unknown_ids))
+            )
         if not cited & requirement_ids or not cited & code_ids:
             raise ValueError("risk focus requires requirement and code evidence")
 

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from pr_decision.diff_parser import ParsedHunk, parse_unified_diff
 from pr_decision.diff_selector import select_hunks
@@ -73,6 +73,17 @@ class ChangeMapper:
         repo_evidence: list[CodeEvidence] = []
         tool_limitations: list[str] = []
         tools = self._tools(repo_evidence, tool_limitations)
+
+        def validate_final(payload: dict[str, Any]) -> dict[str, Any]:
+            output = MappingFinalOutput.model_validate(payload)
+            _validate_mapping_contract(
+                output,
+                input_level,
+                requirements,
+                [*diff_evidence, *repo_evidence],
+            )
+            return output.model_dump(mode="json")
+
         loop_result = ToolLoop(
             provider=self._provider,
             tools=tools,
@@ -94,7 +105,8 @@ class ChangeMapper:
                 ],
                 "omitted_files": selection.omitted_files,
                 "registered_tools": sorted(tools),
-            }
+            },
+            final_validator=validate_final,
         )
         if loop_result.status == "degraded":
             return ChangeMappingResult(
@@ -110,13 +122,7 @@ class ChangeMapper:
             )
 
         evidence = [*diff_evidence, *repo_evidence]
-        try:
-            output = MappingFinalOutput.model_validate(loop_result.final_result)
-            _validate_mapping_contract(output, input_level, requirements, evidence)
-        except (ValidationError, ValueError) as error:
-            raise InvalidMappingOutputError(
-                "Change Mapper returned an invalid MappingResult"
-            ) from error
+        output = MappingFinalOutput.model_validate(loop_result.final_result)
 
         return ChangeMappingResult(
             status="completed",
@@ -181,8 +187,11 @@ def _validate_mapping_contract(
     }
     code_evidence_ids = {item.evidence_id for item in evidence}
     for claim in output.claims:
-        if not set(claim.evidence_ids) <= allowed_ids:
-            raise ValueError("mapping claim cites unknown evidence")
+        unknown_ids = set(claim.evidence_ids) - allowed_ids
+        if unknown_ids:
+            raise ValueError(
+                "mapping claim cites unknown evidence: " + ", ".join(sorted(unknown_ids))
+            )
         if not set(claim.evidence_ids) & code_evidence_ids:
             raise ValueError("mapping claim requires Diff evidence")
 

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from pr_decision.agents.change_mapper import MappingFinalOutput
 from pr_decision.model_provider import DeepSeekProvider, FakeProvider, probe_provider
 from pr_decision.models import (
     Claim,
@@ -11,6 +12,10 @@ from pr_decision.models import (
 )
 from pr_decision.session_store import SessionStore
 from pr_decision.tool_loop import ToolLoop
+
+
+def _validate_mapping_final(payload):
+    return MappingFinalOutput.model_validate(payload).model_dump(mode="json")
 
 
 def test_deepseek_provider_returns_project_json_without_vendor_tool_calls(monkeypatch) -> None:
@@ -112,6 +117,93 @@ def test_degrades_after_schema_repair_also_fails() -> None:
     assert result.final_result is None
     assert "Schema" in result.limitation
     assert result.metrics.schema_validation_failures == 2
+    assert result.metrics.repair_retries == 1
+
+
+def test_retries_invalid_final_schema_and_preserves_first_error_details() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {
+                    "claims": [
+                        {
+                            "value": "Maps the requirement.",
+                            "confidence": 0.8,
+                            "basis": "not_assessable",
+                            "evidence_ids": ["EV-HUNK-001"],
+                        }
+                    ],
+                    "coverage_status": "covered",
+                },
+                "reason": "Initial result.",
+            },
+            {
+                "action": "final",
+                "result": {
+                    "claims": [
+                        {
+                            "value": "Maps the requirement.",
+                            "confidence": 0.8,
+                            "basis": "explicit",
+                            "evidence_ids": ["EV-HUNK-001"],
+                        }
+                    ],
+                    "coverage_status": "covered",
+                },
+                "reason": "Corrected field placement.",
+            },
+        ]
+    )
+
+    result = ToolLoop(provider=provider, tools={}).run(
+        {}, final_validator=_validate_mapping_final
+    )
+
+    assert result.status == "completed"
+    assert result.metrics.schema_validation_failures == 1
+    assert result.metrics.repair_retries == 1
+    assert result.trace[0].failure_category == "final_output_schema"
+    assert "basis" in result.trace[0].validation_error
+    assert "literal_error" in result.trace[0].validation_error
+    assert result.trace[1].repair_retry is True
+    repair_instruction = provider.contexts[1][-1]
+    assert repair_instruction["type"] == "schema_repair"
+    assert "basis" in repair_instruction["content"]
+    assert "literal_error" in repair_instruction["content"]
+
+
+def test_retries_final_contract_failure_without_erasing_fabricated_evidence() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {"evidence_ids": ["EV-INVENTED"]},
+                "reason": "Initial result.",
+            },
+            {
+                "action": "final",
+                "result": {"evidence_ids": ["EV-HUNK-001"]},
+                "reason": "Corrected evidence.",
+            },
+        ]
+    )
+
+    def validate_evidence(payload):
+        if payload["evidence_ids"] != ["EV-HUNK-001"]:
+            raise ValueError("risk focus cites unknown evidence: EV-INVENTED")
+        return payload
+
+    result = ToolLoop(provider=provider, tools={}).run(
+        {}, final_validator=validate_evidence
+    )
+
+    assert result.status == "completed"
+    assert result.trace[0].failure_category == "final_output_contract"
+    assert result.trace[0].validation_error == (
+        "risk focus cites unknown evidence: EV-INVENTED"
+    )
+    assert result.metrics.schema_validation_failures == 1
     assert result.metrics.repair_retries == 1
 
 

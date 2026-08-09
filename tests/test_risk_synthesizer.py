@@ -170,3 +170,17 @@ def test_task7_risk_contract_passes_the_existing_quality_gate() -> None:
     validated = validate_candidate(candidate)
 
     assert len(validated["risk"]["top_review_focus"]) == 1
+
+
+def test_risk_synthesizer_repairs_unknown_evidence_and_preserves_failure() -> None:
+    invented = focus()
+    invented["claim"]["evidence_ids"] = ["REQ-001", "EV-INVENTED"]
+    result = RiskSynthesizer(
+        provider=FakeProvider([final_action(invented), final_action(focus())])
+    ).run(requirements=requirements(), mapping=mapping())
+
+    assert result.status == "completed"
+    assert result.risk_assessment is not None
+    assert result.trace[0].failure_category == "final_output_contract"
+    assert "unknown evidence" in result.trace[0].validation_error
+    assert result.metrics.repair_retries == 1

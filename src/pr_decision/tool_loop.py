@@ -47,7 +47,12 @@ class ToolLoop:
         self.tools = tools
         self.max_tool_calls = max_tool_calls
 
-    def run(self, initial_context: dict[str, Any]) -> ToolLoopResult:
+    def run(
+        self,
+        initial_context: dict[str, Any],
+        *,
+        final_validator: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+    ) -> ToolLoopResult:
         context = [{"type": "input", "content": initial_context}]
         trace: list[TraceEvent] = []
         attempts = failures = retries = tool_calls = 0
@@ -67,7 +72,8 @@ class ToolLoop:
                         action=None,
                         schema_valid=False,
                         repair_retry=next_attempt_is_repair,
-                        validation_error=f"{error.error_count()} validation errors",
+                        failure_category="structured_action_schema",
+                        validation_error=_validation_error_detail(error),
                         policy_result="not_applicable",
                         elapsed_ms=_elapsed_ms(started),
                     )
@@ -87,8 +93,57 @@ class ToolLoop:
             repair_retry = next_attempt_is_repair
             next_attempt_is_repair = False
             if isinstance(action, FinalAction):
+                if final_validator is not None:
+                    try:
+                        final_result = final_validator(action.result)
+                    except (ValidationError, ValueError) as error:
+                        failures += 1
+                        detail = _validation_error_detail(error)
+                        trace.append(
+                            TraceEvent(
+                                sequence=len(trace) + 1,
+                                action="final",
+                                reason=action.reason,
+                                schema_valid=False,
+                                repair_retry=repair_retry,
+                                failure_category=(
+                                    "final_output_schema"
+                                    if isinstance(error, ValidationError)
+                                    else "final_output_contract"
+                                ),
+                                validation_error=detail,
+                                policy_result="rejected",
+                                elapsed_ms=_elapsed_ms(started),
+                            )
+                        )
+                        if retries == 0:
+                            retries = 1
+                            next_attempt_is_repair = True
+                            context.append(
+                                {
+                                    "type": "schema_repair",
+                                    "content": (
+                                        "Correct the final result and return one valid "
+                                        "project-defined StructuredAction. Validation error: "
+                                        + detail
+                                    ),
+                                }
+                            )
+                            continue
+                        return _result(
+                            "degraded",
+                            None,
+                            "Final result Schema repair failed.",
+                            trace,
+                            attempts,
+                            failures,
+                            retries,
+                            tool_calls,
+                        )
+                else:
+                    final_result = action.result
                 trace.append(_trace_for_final(action, len(trace) + 1, repair_retry, started))
-                return _result("completed", action.result, None, trace, attempts, failures, retries, tool_calls)
+                return _result("completed", final_result, None, trace, attempts, failures, retries, tool_calls)
 
             rejection = self._policy_rejection(action, tool_calls)
             if rejection:
@@ -136,3 +191,9 @@ def _rate(numerator: int, denominator: int) -> float:
 
 def _elapsed_ms(started: float) -> float:
     return max(0.0, (monotonic() - started) * 1000)
+
+
+def _validation_error_detail(error: ValidationError | ValueError) -> str:
+    if isinstance(error, ValidationError):
+        return error.json(include_url=False, include_input=False)
+    return str(error)

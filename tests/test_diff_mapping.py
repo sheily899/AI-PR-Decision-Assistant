@@ -39,26 +39,26 @@ def requirement_set(*, basis: str = "explicit") -> RequirementSet:
     )
 
 
+def mapping_action(*, coverage_status: str = "covered", basis: str = "tool_observed") -> dict:
+    return {
+        "action": "final",
+        "result": {
+            "coverage_status": coverage_status,
+            "claims": [
+                {
+                    "value": "The selected refund hunk adds a permission check.",
+                    "confidence": 0.9,
+                    "basis": basis,
+                    "evidence_ids": ["REQ-001", "EV-HUNK-001"],
+                }
+            ],
+        },
+        "reason": "The selected hunk is sufficient for a basic mapping.",
+    }
+
+
 def mapping_provider(*, coverage_status: str = "covered") -> FakeProvider:
-    return FakeProvider(
-        [
-            {
-                "action": "final",
-                "result": {
-                    "coverage_status": coverage_status,
-                    "claims": [
-                        {
-                            "value": "The selected refund hunk adds a permission check.",
-                            "confidence": 0.9,
-                            "basis": "tool_observed",
-                            "evidence_ids": ["REQ-001", "EV-HUNK-001"],
-                        }
-                    ],
-                },
-                "reason": "The selected hunk is sufficient for a basic mapping.",
-            }
-        ]
-    )
+    return FakeProvider([mapping_action(coverage_status=coverage_status)])
 
 
 def test_l1_mapping_has_retraceable_evidence_and_records_omitted_files() -> None:
@@ -112,6 +112,26 @@ def test_l3_mapping_uses_not_assessable() -> None:
 
     assert result.mapping is not None
     assert result.mapping.coverage_status == "not_assessable"
+
+
+def test_change_mapper_repairs_basis_and_coverage_field_mixup_once() -> None:
+    result = ChangeMapper(
+        provider=FakeProvider(
+            [mapping_action(basis="not_assessable"), mapping_action()]
+        )
+    ).run(
+        requirements=requirement_set(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=60,
+    )
+
+    assert result.status == "completed"
+    assert result.mapping is not None
+    assert result.mapping.claims[0].basis == "tool_observed"
+    assert result.trace[0].failure_category == "final_output_schema"
+    assert "basis" in result.trace[0].validation_error
+    assert result.metrics.repair_retries == 1
 
 
 def test_hunk_selection_is_deterministic_for_the_same_input() -> None:
