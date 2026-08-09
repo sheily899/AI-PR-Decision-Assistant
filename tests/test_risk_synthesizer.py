@@ -90,6 +90,22 @@ def test_risk_synthesizer_emits_traceable_focus_without_security_tool() -> None:
     assert result.metrics.tool_calls == 0
 
 
+def test_risk_prompt_explicitly_combines_evidence_from_separate_inputs() -> None:
+    provider = FakeProvider([final_action(focus())])
+    separate_mapping = mapping()
+    separate_mapping.claims[0].evidence_ids = ["EV-HUNK-001"]
+
+    result = RiskSynthesizer(provider=provider).run(
+        requirements=requirements(), mapping=separate_mapping
+    )
+
+    assert result.status == "completed"
+    prompt = provider.contexts[0][0]["content"]["system_prompt"]
+    assert "Select the two evidence types independently from the two top-level inputs" in prompt
+    assert "They do not need to coexist in any upstream claim" in prompt
+    assert '["REQ-001", "EV-HUNK-001"]' in prompt
+
+
 def test_model_can_request_threat_classification_through_structured_action() -> None:
     provider = FakeProvider(
         [

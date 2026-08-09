@@ -29,6 +29,13 @@ a non-empty JSON array of strings; `review_status` must be `passed`, `failed`, o
 Every focus `claim.evidence_ids` must be a JSON array that contains both at least one requirement
 evidence ID from `requirements` and at least one code evidence ID (such as `EV-HUNK-*`) from
 `mapping`; copy IDs exactly as supplied and never invent, rename, or summarize an evidence ID.
+Select the two evidence types independently from the two top-level inputs: take requirement IDs
+from `requirements.claims[*].evidence_ids`, take code IDs from `mapping.evidence[*].evidence_id`,
+then combine them into one new focus array, for example `["REQ-001", "EV-HUNK-001"]`.
+They do not need to coexist in any upstream claim. In particular, a mapping claim that cites only
+`EV-HUNK-*` does not prevent combining that code evidence with a requirement ID supplied by
+`requirements`. Never return an empty focus list merely because the two evidence types come from
+different input objects.
 `claim.basis` is only the provenance of that claim; never put review status, coverage status,
 attention priority, or security severity values into `claim.basis`.
 If you cannot cite both for every proposed focus, return `{ "top_review_focus": [] }` in the
