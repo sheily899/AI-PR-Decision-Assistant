@@ -470,3 +470,36 @@ Requirement+Diff 的 0.547 仍未达到 0.70 Release Gate，核心假设保持 `
 - Mapping Precision 更准确地评价模型输出，而不是模型输入候选集。
 - selector 质量与模型采信质量需要作为两个不同层次分别评估，不能再由同一 Precision 数字混合表达。
 - ADR-003 中 0.455 的绝对数值以及“两种模式 Mapping Precision 没有差异”的判断已被本 ADR 的重算结果取代；其关于扩大样本、保留负面发现和避免结果导向调参的决策继续有效。
+
+### ADR-005：Focus 语义质量评估延后至 Phase 2
+
+**状态：** Accepted（Phase 2 待办，当前不实现）
+
+**日期：** 2026-08-10
+
+#### 背景
+
+当前 `Focus Recall@3` 使用关键词和字符串重合度作为确定性代理。n=11 error analysis
+显示，该口径无法稳定识别语义等价但措辞不同的 Reviewer Focus：case-008 的 Ground Truth
+与系统输出都关注移除 Colorama 后的 Windows styled-output 兼容性；case-011 的两者都覆盖
+encoded traversal，但词法分数仍然偏低。case-011 同时遗漏合法 sandbox 内 symlink 维度，
+也说明语义评估必须能区分“部分语义命中”和“完整命中”，不能只用一个宽松的相似度阈值
+替代当前口径。
+
+#### 决策
+
+- MVP/Phase 1 保持 `Focus Recall@3` 计算逻辑、既有结果和 Release Gate 不变，并在评估报告中
+  明确披露它是词法代理指标，不将其表述为真实语义召回率。
+- Phase 2 为 Focus 质量增加经过验证的语义复核层。候选方案包括 embedding 相似度，或由具有
+  明确 rubric 的 LLM-as-judge 判断完整命中、部分命中与未命中。
+- 引入语义判断前，必须先建立人工复核样本、阈值或 rubric、一致性检查和可重复性基线；不得
+  直接替换指标后用同一数据集证明模型表现改善。
+- 语义指标应与现有词法指标并列报告一段验证期，以区分模型行为变化和测量口径变化。
+
+#### 后果
+
+- 当前 `Focus Recall@3` 仍可用于同一词法口径下的方向性对比和历史复现，但不能单独证明
+  Reviewer Focus 的语义质量高低。
+- Phase 2 会增加模型/embedding 依赖、成本与非确定性；采用 LLM-as-judge 时还需要审计 judge
+  偏差和版本漂移，采用 embedding 时需要验证领域术语、否定关系和部分命中的区分能力。
+- 本 ADR 只登记后续评估工作，不授权修改 `metrics.py` 或重算当前报告。

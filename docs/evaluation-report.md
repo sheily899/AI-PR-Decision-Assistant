@@ -76,6 +76,26 @@ Pipeline 保守降级表示低置信度或反证失败的候选被移出 Top Rev
 
 这些代理结果不能替代真实 Reviewer 时间实验，也不能证明节省 30% 时间。
 
+## 指标局限性
+
+`Focus Recall@3` 当前是词法匹配代理指标：它依据关键词和字符串重合度判断系统
+Reviewer Focus 是否命中 Ground Truth，不具备语义等价判断能力。因此，低分既可能表示
+系统遗漏了目标关注点，也可能只是系统使用了不同措辞；该指标不应被直接解释为 Reviewer
+Focus 的语义召回率。
+
+- case-008 的 Ground Truth 要求核对移除 Colorama 初始化和依赖钩子后，受支持的 Windows
+  terminal 是否仍保持 styled output 与 stream behavior；系统问题则询问仅依赖 Windows
+  ANSI support 是否会破坏 styled output。两者关注同一兼容性风险，但措辞不同，词法匹配
+  只能计入部分命中。
+- case-011 的 Ground Truth 要求检查 encoded 或 platform-specific traversal；系统问题明确
+  询问 encoded traversal（如 `..%2f..%2f`）能否在 resolution 前被拒绝。这一维度语义命中，
+  但词法重合有限；同时系统确实遗漏了 Ground Truth 中“合法 sandbox 内 symlink 不应被
+  阻断”的另一维度，说明该 case 同时包含真实遗漏与词法低估，不能把低分全部归因于模型，
+  也不能把语义部分命中表述为完整命中。
+
+在 Phase 2 引入并验证语义相似度评估前，本报告继续保留现有确定性分数以保证历史可比性，
+但将其限定为方向性词法代理，不据此单独判断 Focus 的真实语义质量。
+
 ## Evaluation repo-root 修复后的全量重生成
 
 2026-08-10 按 manifest 的公开仓库与 base SHA 为每个 case 创建临时只读 snapshot，并重新生成全部 22 组 DeepSeek V4 Pro Session。Snapshot 仅供只读 callers/control 工具读取，不执行目标代码，单个 case 的两种模式结束后立即清理。
