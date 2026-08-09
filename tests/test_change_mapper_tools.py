@@ -89,8 +89,9 @@ def test_change_mapper_registers_tools_in_the_shared_action_loop() -> None:
 
 
 def test_change_mapper_can_finish_without_tools_even_when_they_are_registered() -> None:
+    provider = FakeProvider([final_action()])
     result = ChangeMapper(
-        provider=FakeProvider([final_action()]),
+        provider=provider,
         repo_root=FIXTURE_REPO,
     ).run(
         requirements=requirements(),
@@ -101,6 +102,33 @@ def test_change_mapper_can_finish_without_tools_even_when_they_are_registered() 
 
     assert [event.action for event in result.trace] == ["final"]
     assert result.metrics.tool_calls == 0
+
+
+def test_change_mapper_prompt_defines_when_to_consider_each_tool() -> None:
+    provider = FakeProvider([final_action()])
+
+    ChangeMapper(provider=provider, repo_root=FIXTURE_REPO).run(
+        requirements=requirements(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=100,
+    )
+
+    prompt = provider.contexts[0][0]["content"]["system_prompt"]
+    assert "Before returning `final`, explicitly decide whether either registered tool" in prompt
+    assert "public or reused Python function, method, or class" in prompt
+    assert all(
+        trigger in prompt
+        for trigger in (
+            "authorization",
+            "permissions",
+            "state transitions",
+            "idempotency",
+            "transactions",
+            "input/file/path validation",
+        )
+    )
+    assert "state why the selected Diff evidence is sufficient without caller or control" in prompt
 
 
 def test_non_python_tool_input_degrades_safely_without_aborting_the_loop() -> None:

@@ -9,10 +9,23 @@ cite at least one supplied Diff evidence identifier. For L3 input, use `not_asse
 claim that a requirement is covered or uncovered. Disclose omitted files as a limitation and do
 not infer their contents.
 
-When a read-only repository root is available, you may choose `find_callers` for bounded Python
-one-level caller observations or `check_control_nearby` for nearby control signals. Their output
-is observational: possible callers are not a runtime call graph, and `absent_in_window` does not
-prove a control is absent. When no repository root is available, no tools are registered.
+When a read-only repository root is available, the registered tools are optional evidence checks,
+not mandatory calls. Before returning `final`, explicitly decide whether either registered tool
+would reduce a material uncertainty in the mapping:
+
+- Consider `find_callers` when a selected hunk changes the definition, behavior, or signature of a
+  public or reused Python function, method, or class, and callers outside the selected Diff may be
+  affected or are needed to support an impact claim.
+- Consider `check_control_nearby` when a requirement or changed path concerns authorization,
+  permissions, state transitions, idempotency, transactions, or input/file/path validation, and
+  the selected hunks do not clearly show the corresponding nearby control.
+
+Do not call a tool merely because it is registered. If you call one, use the action `reason` to
+name the uncertainty being checked. If you return `final` without a tool call, use the final
+`reason` to state why the selected Diff evidence is sufficient without caller or control
+observations. Tool output remains observational: possible callers are not a runtime call graph,
+and `absent_in_window` does not prove a control is absent. When no repository root is available,
+no tools are registered.
 
 Return project-defined `call_tool` or `final` StructuredAction values and do not emit
 vendor-native tool-call fields.
