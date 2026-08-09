@@ -370,7 +370,7 @@
           "mode": "diff_only",
           "metrics": {
             "requirement_recall": 0.0,
-            "mapping_precision": 0.3333333333333333,
+            "mapping_precision": 1.0,
             "focus_recall_at_3": 0.0,
             "evidence_validity": 1.0,
             "unsupported_claim_rate": 0.0,
@@ -605,7 +605,7 @@
           "mode": "requirement_diff",
           "metrics": {
             "requirement_recall": 0.4666666666666667,
-            "mapping_precision": 0.3333333333333333,
+            "mapping_precision": 0.5,
             "focus_recall_at_3": 0.21428571428571427,
             "evidence_validity": 1.0,
             "unsupported_claim_rate": 0.0,
@@ -752,7 +752,7 @@
           "mode": "diff_only",
           "metrics": {
             "requirement_recall": 0.0,
-            "mapping_precision": 0.1,
+            "mapping_precision": 0.0,
             "focus_recall_at_3": 0.0,
             "evidence_validity": 1.0,
             "unsupported_claim_rate": 0.0,
@@ -1049,7 +1049,7 @@
           "mode": "requirement_diff",
           "metrics": {
             "requirement_recall": 0.1875,
-            "mapping_precision": 0.3333333333333333,
+            "mapping_precision": 0.5,
             "focus_recall_at_3": 0.21428571428571427,
             "evidence_validity": 1.0,
             "unsupported_claim_rate": 0.0,
@@ -1167,7 +1167,7 @@
           "mode": "requirement_diff",
           "metrics": {
             "requirement_recall": 0.2857142857142857,
-            "mapping_precision": 0.25,
+            "mapping_precision": 0.3333333333333333,
             "focus_recall_at_3": 0.125,
             "evidence_validity": 1.0,
             "unsupported_claim_rate": 0.0,
@@ -1285,7 +1285,7 @@
           "mode": "requirement_diff",
           "metrics": {
             "requirement_recall": 0.42105263157894735,
-            "mapping_precision": 0.4,
+            "mapping_precision": 1.0,
             "focus_recall_at_3": 0.15789473684210525,
             "evidence_validity": 1.0,
             "unsupported_claim_rate": 0.0,
@@ -1342,7 +1342,7 @@
     "by_mode": {
       "diff_only": {
         "requirement_recall": 0.02942615715272625,
-        "mapping_precision": 0.45454545454545453,
+        "mapping_precision": 0.506060606060606,
         "focus_recall_at_3": 0.03896103896103896,
         "evidence_validity": 1.0,
         "unsupported_claim_rate": 0.0,
@@ -1350,7 +1350,7 @@
       },
       "requirement_diff": {
         "requirement_recall": 0.270500057686942,
-        "mapping_precision": 0.45454545454545453,
+        "mapping_precision": 0.546969696969697,
         "focus_recall_at_3": 0.1580038605263767,
         "evidence_validity": 1.0,
         "unsupported_claim_rate": 0.0,

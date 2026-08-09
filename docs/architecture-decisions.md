@@ -440,3 +440,33 @@ Task 10 最初只有 2 个 Showcase Case，Diff-only 与 Requirement+Diff 的 Ma
 - 本次扩样的价值不仅是把样本量从 2 提高到 11，也在于发现了先前被掩盖的定位精度弱点。
 - 报告需要同时呈现语义召回的改善与 Mapping Precision 的不足，避免把局部提升表述为核心假设获得支持。
 - 后续优化应优先调查文件/符号映射链路；在更大且多样的数据集复验之前，不把当前结果外推为统计显著结论或 Reviewer 效率提升。
+
+### ADR-004：Mapping Precision 只评价 claim 实际采信的 evidence
+
+**状态：** Accepted；修正 ADR-003 所引用的 Mapping Precision 数值，不改变其扩样与诚实报告原则
+
+**日期：** 2026-08-10
+
+#### 背景
+
+n=11 error analysis 发现，原评分实现将 `mapping.evidence` 中出现的全部文件视为模型预测。该列表既包含 mapping claim 实际引用的 evidence，也包含 diff selector 提供给模型但未被采信的候选 hunk。因此原口径混淆了“证据被提供”和“证据被采信”，会把 selector 噪音错误归因给模型；反过来，未采信候选中碰巧存在正确文件时，也可能抬高模型得分。
+
+#### 决策
+
+- Mapping Precision 的预测集合由所有 mapping claim 的 `evidence_ids` 并集确定，再通过 `mapping.evidence` 将被引用 ID 映射到文件。
+- 分子是被 claim 引用且属于 Ground Truth mapping 的文件数；分母是被 claim 引用的文件总数。
+- 未被任何 claim 引用的候选 evidence 不进入 Mapping Precision 分子或分母。
+- 不修改 `mapping.evidence` Schema、Change Mapper 行为、Ground Truth 或 Release Gate；使用既有 session 重新评分，不重新调用模型。
+- 今后审视 Evidence Validity、Evidence Coverage 等任何“证据覆盖类”指标时，都必须明确其测量的是 available/provided evidence，还是 accepted/cited evidence，不得默认二者等价。
+
+#### 影响
+
+重算后，Diff-only 聚合 Mapping Precision 从 0.455 变为 0.506，Requirement+Diff 从 0.455 变为 0.547。变化并非全部上升：case-008 / Diff-only 从 0.100 降至 0.000，说明旧口径曾由未采信的正确候选文件掩盖 claim 的错误引用；case-003 和 case-004 / Requirement+Diff 保持不变，说明这些低分来自 claim 实际采信的额外文件，而非单纯的 selector 噪音。
+
+Requirement+Diff 的 0.547 仍未达到 0.70 Release Gate，核心假设保持 `not_supported`。本次修正降低了指标归因偏差，但不构成架构有效性或 Reviewer 效率提升的证据。
+
+#### 后果
+
+- Mapping Precision 更准确地评价模型输出，而不是模型输入候选集。
+- selector 质量与模型采信质量需要作为两个不同层次分别评估，不能再由同一 Precision 数字混合表达。
+- ADR-003 中 0.455 的绝对数值以及“两种模式 Mapping Precision 没有差异”的判断已被本 ADR 的重算结果取代；其关于扩大样本、保留负面发现和避免结果导向调参的决策继续有效。

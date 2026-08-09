@@ -199,7 +199,16 @@ def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
     patch = case["input"]["patch"]
     hunks = parse_unified_diff(patch)
     requirement_text = "\n".join(claim.value for claim in outputs.requirement.claims)
-    predicted_files = {item.file_path for item in outputs.mapping.evidence}
+    cited_mapping_evidence_ids = {
+        evidence_id
+        for claim in outputs.mapping.claims
+        for evidence_id in claim.evidence_ids
+    }
+    predicted_files = {
+        item.file_path
+        for item in outputs.mapping.evidence
+        if item.evidence_id in cited_mapping_evidence_ids
+    }
     expected_files = {item["file_path"] for item in truth["mapping"]}
     diff_evidence = [item for item in outputs.mapping.evidence if item.source == "diff"]
     audits = audit_evidence(

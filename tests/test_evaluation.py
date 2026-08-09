@@ -9,7 +9,7 @@ import pytest
 from pr_decision.diff_parser import parse_unified_diff
 from pr_decision.evaluation.dataset import DatasetValidationError
 from pr_decision.evaluation.metrics import EvidenceCandidate, audit_evidence
-from pr_decision.evaluation.runner import run_requirement_ablation
+from pr_decision.evaluation.runner import SessionOutputs, _evaluate, run_requirement_ablation
 from pr_decision.models import (
     Claim,
     CodeEvidence,
@@ -210,6 +210,73 @@ def test_metrics_are_computed_from_agent_session_outputs_not_raw_inputs(tmp_path
     )
     assert all(run.cost.inference_calls == 4 for case in report.cases for run in case.runs)
     assert all(run.cost.schema_failures == 1 for case in report.cases for run in case.runs)
+
+
+def test_mapping_precision_counts_only_files_cited_by_mapping_claims() -> None:
+    patch = "".join(
+        f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n"
+        "@@ -1 +1 @@\n-old\n+new\n"
+        for path in ("expected_a.py", "expected_b.py", "noise_c.py", "noise_d.py")
+    )
+    evidence = [
+        CodeEvidence(
+            evidence_id=f"EV-HUNK-{index:03d}",
+            file_path=path,
+            line_start=1,
+            line_end=1,
+            source="diff",
+            excerpt_hash="sha256:" + f"{index:x}" * 64,
+        )
+        for index, path in enumerate(
+            ("expected_a.py", "expected_b.py", "noise_c.py", "noise_d.py"),
+            start=1,
+        )
+    ]
+    requirement_claim = Claim(
+        value="Change the two expected files.",
+        confidence=0.8,
+        basis="inferred",
+        evidence_ids=["EV-REQ-INPUT"],
+    )
+    mapping_claim = Claim(
+        value="The expected files implement the requirement.",
+        confidence=0.8,
+        basis="inferred",
+        evidence_ids=["EV-REQ-INPUT", "EV-HUNK-001", "EV-HUNK-002"],
+    )
+    outputs = SessionOutputs(
+        requirement=RequirementSet(claims=[requirement_claim]),
+        mapping=MappingResult(
+            claims=[mapping_claim], evidence=evidence, coverage_status="covered"
+        ),
+        risk=RiskAssessment(
+            attention_priority="P2",
+            security_severity="not_applicable",
+        ),
+        metrics=ToolLoopMetrics(
+            structured_action_attempts=3,
+            schema_validation_failures=0,
+            schema_validation_failure_rate=0.0,
+            repair_retries=0,
+            repair_retry_rate=0.0,
+            tool_calls=0,
+        ),
+    )
+    case = {
+        "input": {"patch": patch},
+        "ground_truth": {
+            "requirement_points": [{"statement": "Change the two expected files."}],
+            "mapping": [
+                {"file_path": "expected_a.py"},
+                {"file_path": "expected_b.py"},
+            ],
+            "review_focus": [],
+        },
+    }
+
+    result = _evaluate(case, "requirement_diff", outputs)
+
+    assert result.metrics.mapping_precision == 1.0
 
 
 def test_one_failed_session_is_recorded_without_aborting_other_runs(tmp_path: Path) -> None:
