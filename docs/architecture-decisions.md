@@ -317,3 +317,89 @@ Brief 必须控制在一屏到两屏，固定顺序：
 - 至少 3 个公开真实 PR + 关联 Issue 构成测试集，并有人工作出的 reference answer。
 - 输出质量达到预设门槛，且至少记录一个失败案例及原因。
 - Demo 可以回答“每一步 AI 看到了什么、用了什么工具、为什么形成这个关注点、哪里不确定”。
+
+## 13. Architecture Decision Records
+
+### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
+
+**状态：** Accepted
+
+**日期：** 2026-08-09
+
+#### 背景
+
+三个 Agent 需要根据上下文决定直接结束还是调用白名单工具，同时系统必须统一执行 Pydantic 校验、调用预算、只读策略、一次修复重试和可移植 trace。不同 Provider 对 function calling、`tool_calls` 字段、JSON mode 和错误格式的支持不一致。MVP 还需要用 FakeProvider 做完全离线、可重复的协议测试，并允许在不重写 Agent 的情况下更换模型。
+
+#### 决策
+
+模型每轮只返回项目定义的 `StructuredAction`：
+
+```json
+{"action":"final","result":{},"reason":"..."}
+```
+
+或：
+
+```json
+{"action":"call_tool","tool_name":"...","arguments":{},"reason":"..."}
+```
+
+Provider Adapter 只负责把厂商响应转换为该项目对象。共享 `ToolLoop` 负责 Schema 校验、工具白名单、预算、执行、结果摘要回传、最终 Agent Schema/证据契约校验和最多一次修复重试。`tool-trace.jsonl` 只保存项目动作，不保存或依赖厂商原生 `tool_calls`。
+
+#### 备选方案
+
+1. **直接使用厂商原生 function calling / `tool_calls`。**
+2. **让模型输出自由文本或无判别字段的任意 JSON，再由各 Agent 自行解析。**
+3. **由 Orchestrator 根据关键词或风险规则直接触发工具，不让模型返回动作。**
+
+#### 为什么放弃备选方案
+
+- 厂商原生协议会把 Agent 领域契约绑定到单一 Provider；更换模型时 trace、测试和错误处理都会变化，也无法保证本地模型提供同等功能。
+- 自由文本或任意 JSON 难以做严格 Pydantic 校验，无法稳定区分“调用工具”“最终结果”“模型输出损坏”，也不利于统计 Schema 失败率和修复重试率。
+- Orchestrator 硬编码触发条件会把工具选择伪装成 Agent 自主性，并导致 Task 4/6/7 各自建立触发逻辑，破坏共享循环和统一预算。
+
+#### 后果
+
+- Agent 与 Provider 解耦，FakeProvider、DeepSeek 或后续本地 Provider 可共享同一测试、trace 和质量门禁。
+- 必须维护 Provider Adapter，并承担模型不遵守项目动作 Schema 时的一次修复成本。
+- StructuredAction probe、失败率和 trace 成为接入新模型前的必要验证，而不是默认假设兼容。
+
+### ADR-002：Context Resolver 是确定性组件，而不是第四个 Agent
+
+**状态：** Accepted
+
+**日期：** 2026-08-09
+
+#### 背景
+
+Pipeline 必须先区分 L0–L3 输入状态，才能决定是否允许需求解释、覆盖判断和 Reviewer Focus。这里同时包含产品安全边界：没有有效 Diff 时必须返回 L0；只有 Diff 时不得输出需求覆盖结论；正式需求、PR Description 和 Commit message 的能力不同；用户输入不足不能与内部 JSON/Schema 损坏混为一类错误。该判断需要稳定、可测试，并在任何 Provider 下保持一致。
+
+#### 决策
+
+Context Resolver 使用确定性结构和关键词规则完成：
+
+- 验证 Diff 是否存在且可解析；
+- 根据已经声明的来源类型及结构特征区分 L1/L2/L3；
+- 无有效 Diff、无法解析或冲突无法判定时返回 L0；
+- 保留来源与已结构化标注的冲突，不让系统擅自选择一方；
+- 输出允许执行的能力集合，Pipeline 据此跳过不安全的业务判断。
+
+它是 Orchestrator 输入门禁的一部分，不参与开放式语义生成，也不成为第四个 Agent。
+
+#### 备选方案
+
+1. **增加 Context Resolver Agent，让模型判断 L0–L3 和来源质量。**
+2. **把输入等级判断分散给 Requirement Interpreter、Change Mapper 和 Risk Synthesizer。**
+3. **不建立独立 Resolver，只在 Pipeline 各阶段遇到缺字段时临时判断。**
+
+#### 为什么放弃备选方案
+
+- 用模型判断输入等级会让同一输入因 Provider 或采样差异获得不同能力，可能在只有 Diff 时错误开放覆盖/风险结论；这类权限判断不应依赖未经校准的置信度。
+- 分散判断会让三个 Agent 对同一输入产生不一致解释，也难以证明 L0 正常产品状态与内部结构损坏错误已经分开。
+- 各阶段临时判断会形成重复条件和隐式状态机，增加遗漏路径，并让测试无法对完整 L0–L3 决策表做一次性覆盖。
+
+#### 后果
+
+- 输入分级和能力边界可以离线、确定性测试；模型只处理分级后的语义任务。
+- 规则无法主动识别 PRD 与 PR Description 的语义冲突；系统只处理输入时已被结构化标注的冲突，自动冲突检测留待 Phase 2 之后评估。
+- 如果未来来源类型或冲突模型发生变化，应先更新 Resolver 的结构化契约和测试，而不是让下游 Agent 自行猜测。
