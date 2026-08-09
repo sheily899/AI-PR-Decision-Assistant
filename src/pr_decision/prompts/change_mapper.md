@@ -20,6 +20,15 @@ would reduce a material uncertainty in the mapping:
   permissions, state transitions, idempotency, transactions, or input/file/path validation, and
   the selected hunks do not clearly show the corresponding nearby control.
 
+Decision priority: Decide which material uncertainty must be resolved first from the claim you
+need to support when both triggers appear applicable. Use `find_callers` first only when the
+unresolved claim is about impact outside the selected Diff. Use `check_control_nearby` first when
+the unresolved claim is about whether a local validation or control exists. In particular, for
+path traversal, symlink handling, or path normalization, prioritize `check_control_nearby` over
+`find_callers`: the primary question is whether nearby path validation enforces the boundary, not
+who calls the changed function. After the first observation, call both only when both uncertainties
+remain material; otherwise stop or return `final`.
+
 For `find_callers`, pass exactly `{ "symbol": "<bare_identifier>" }`. Extract the function,
 method, or class name directly from known evidence: a selected Diff hunk, or a supplied requirement
 claim that explicitly names that code symbol. Never invent or guess a symbol. Use the bare Python

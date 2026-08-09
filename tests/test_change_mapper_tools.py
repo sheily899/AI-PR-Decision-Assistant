@@ -148,6 +148,23 @@ def test_change_mapper_prompt_documents_find_callers_symbol_contract() -> None:
     assert '{"symbol": "PaymentService.refund()"}' in prompt
 
 
+def test_change_mapper_prompt_prioritizes_control_checks_for_path_security() -> None:
+    provider = FakeProvider([final_action()])
+
+    ChangeMapper(provider=provider, repo_root=FIXTURE_REPO).run(
+        requirements=requirements(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=100,
+    )
+
+    prompt = " ".join(provider.contexts[0][0]["content"]["system_prompt"].split())
+    assert "Decide which material uncertainty must be resolved first" in prompt
+    assert "path traversal, symlink handling, or path normalization" in prompt
+    assert "prioritize `check_control_nearby` over `find_callers`" in prompt
+    assert "call both only when both uncertainties remain material" in prompt
+
+
 def test_non_python_tool_input_degrades_safely_without_aborting_the_loop() -> None:
     provider = FakeProvider(
         [
