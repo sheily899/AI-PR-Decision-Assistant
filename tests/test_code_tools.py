@@ -35,6 +35,24 @@ def test_find_callers_returns_location_expression_and_static_limit() -> None:
     assert "runtime" in result["limitations"][0]
 
 
+@pytest.mark.parametrize(
+    ("arguments", "expected_limitation"),
+    [
+        ({}, "missing_symbol"),
+        ({"symbol": 7}, "invalid_symbol_type"),
+        ({"symbol": "PaymentService.refund"}, "invalid_symbol_format"),
+        ({"symbol": "refund", "file_path": "service.py"}, "unexpected_arguments"),
+    ],
+)
+def test_find_callers_reports_specific_argument_errors(
+    arguments: dict[str, object], expected_limitation: str
+) -> None:
+    result = PythonCallersTool(FIXTURE_REPO)(arguments)
+
+    assert result["status"] == "degraded"
+    assert result["limitations"] == [expected_limitation]
+
+
 def test_nearby_control_only_reports_bounded_observation_states() -> None:
     tool = NearbyControlTool(FIXTURE_REPO)
 

@@ -59,8 +59,8 @@ class PythonCallersTool:
     def __call__(self, arguments: dict[str, Any]) -> dict[str, Any]:
         try:
             symbol = FindCallersArgs.model_validate(arguments).symbol
-        except ValidationError:
-            return _degraded("invalid_symbol")
+        except ValidationError as error:
+            return _degraded(_argument_error(error))
 
         callers: list[dict[str, Any]] = []
         evidence: list[dict[str, Any]] = []
@@ -125,6 +125,17 @@ def _evidence(file_path: str, match: dict[str, Any]) -> dict[str, Any]:
         source="repo_tool",
         excerpt_hash=f"sha256:{digest}",
     ).model_dump(mode="json")
+
+
+def _argument_error(error: ValidationError) -> str:
+    error_types = {item["type"] for item in error.errors()}
+    if "missing" in error_types:
+        return "missing_symbol"
+    if "extra_forbidden" in error_types:
+        return "unexpected_arguments"
+    if "string_type" in error_types:
+        return "invalid_symbol_type"
+    return "invalid_symbol_format"
 
 
 def _degraded(reason: str) -> dict[str, Any]:

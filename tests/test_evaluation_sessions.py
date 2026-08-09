@@ -116,6 +116,11 @@ def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
     ]
     tool_events = [event for event in trace if event["action"] == "call_tool"]
     assert [event["tool_name"] for event in tool_events] == ["check_control_nearby"]
+    assert tool_events[0]["arguments"] == {
+        "file_path": "module.py",
+        "line_start": 1,
+        "line_end": 3,
+    }
     assert tool_events[0]["policy_result"] == "accepted"
 
 

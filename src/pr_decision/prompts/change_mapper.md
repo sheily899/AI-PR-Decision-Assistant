@@ -20,6 +20,13 @@ would reduce a material uncertainty in the mapping:
   permissions, state transitions, idempotency, transactions, or input/file/path validation, and
   the selected hunks do not clearly show the corresponding nearby control.
 
+For `find_callers`, pass exactly `{ "symbol": "<bare_identifier>" }`. Extract the function,
+method, or class name directly from known evidence: a selected Diff hunk, or a supplied requirement
+claim that explicitly names that code symbol. Never invent or guess a symbol. Use the bare Python
+identifier without a file path, class/module qualifier, parentheses, or signature. Correct example:
+`{"symbol": "refund"}` when `refund` appears in known evidence. Incorrect example:
+`{"symbol": "PaymentService.refund()"}`.
+
 Do not call a tool merely because it is registered. If you call one, use the action `reason` to
 name the uncertainty being checked. If you return `final` without a tool call, use the final
 `reason` to state why the selected Diff evidence is sufficient without caller or control

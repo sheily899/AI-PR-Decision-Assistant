@@ -131,6 +131,23 @@ def test_change_mapper_prompt_defines_when_to_consider_each_tool() -> None:
     assert "state why the selected Diff evidence is sufficient without caller or control" in prompt
 
 
+def test_change_mapper_prompt_documents_find_callers_symbol_contract() -> None:
+    provider = FakeProvider([final_action()])
+
+    ChangeMapper(provider=provider, repo_root=FIXTURE_REPO).run(
+        requirements=requirements(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=100,
+    )
+
+    prompt = provider.contexts[0][0]["content"]["system_prompt"]
+    assert "directly from known evidence" in prompt
+    assert "Never invent or guess a symbol" in prompt
+    assert '{"symbol": "refund"}' in prompt
+    assert '{"symbol": "PaymentService.refund()"}' in prompt
+
+
 def test_non_python_tool_input_degrades_safely_without_aborting_the_loop() -> None:
     provider = FakeProvider(
         [
