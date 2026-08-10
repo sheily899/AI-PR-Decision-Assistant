@@ -274,6 +274,8 @@ npm run build --prefix web
 - 置信度未经概率校准，只可用于排序和披露；
 - 当前离线指标是 Reviewer 时间的代理指标，不能替代真实用户研究；
 - Phase 2 候选：tree-sitter、多语言支持、真实连接器/Bot、历史上下文检索、真实 Reviewer 实验、持久化与协作能力。
+- `check_control_nearby` 的工具实现可在正确参数下返回受限观察，但截至当前 MVP 阶段，尚未在任何 Change Mapper 验证场景中被成功触发并返回有效结果：已观察到的调用均因模型构造的参数不符合 schema 而降级。不得把工具已注册、模型已选择工具或 degraded trace 解释为 bounded-tools 已验证；在其获得 accepted 的有效 trace 前，不应据此开展或解释 no-tools vs bounded-tools 消融。
+- Phase 2 联合待办：进一步验证并在需要时改进 `check_control_nearby` 的触发与参数构造；建立 Requirement Interpreter 的细粒度验收语义能力基线；为 Focus Recall@3 引入经人工复核的语义匹配评估，并在过渡期与现有词法指标并列报告。
 
 ## 14. 后续文档同步
 

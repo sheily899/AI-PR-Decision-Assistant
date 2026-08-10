@@ -551,3 +551,39 @@ custom object 兼容”等宽泛需求，却遗漏 bytes/print 具体语义、cu
   将“未调用”作为实验结果单独分析。
 - 独立推理 bug 的局部修复不能自动外推为聚合指标改善；需要重新生成的数据范围必须事先确认。
 - Requirement Interpreter 的精细语义能力进入 Phase 2，不扩大当前 MVP 修复范围。
+
+### ADR-007：将 Change Mapper 工具引导验证收束为已知限制，而非宣称 bounded-tools 已验证
+
+**状态：** Accepted
+
+**日期：** 2026-08-10
+
+#### 背景与排查链路
+
+本轮没有把“注册了工具”误写成“工具已经贡献了证据”，而是沿着可审计 trace 逐段核验：
+
+1. error analysis 首先发现 evaluation session 创建 Change Mapper 时没有传入 `repo_root`。此前 22 组所谓 bounded-tools session 实际没有可用的仓库工具；修复后，evaluation 按 manifest 的 base SHA 创建只读 snapshot 并传入 `repo_root`。
+2. 修复工具可用性后重新生成的 22 组 session 仍然是零次 Change Mapper 工具调用。这说明阻碍从运行时接线转为模型决策：prompt 仅说“可以使用工具”，没有明确何时应考虑调用。
+3. Change Mapper prompt 随后增加了 caller-impact 与 nearby-control 的具体触发条件。小范围复验出现了部分生效：模型开始在部分 case 考虑工具，但 case-011 的路径 traversal / symlink 安全语义曾错误选择 `find_callers`。
+4. prompt 增加工具优先级：跨 Diff 调用影响优先 `find_callers`；局部校验存在性优先 `check_control_nearby`；path traversal、symlink handling 与 path normalization 明确优先后者。case-011 后续复验直接返回 `final`，理由是 selected Diff 已充分展示 normalization 与 boundary check，未再错误选择 `find_callers`，但也没有提供一次有效的 nearby-control 调用。
+5. 为排除“所有真实样本恰好都不需要附近控制检查”，构造了仅位于 `tests/fixtures` 的合成路径下载场景：需求要求 admin-only 与目录边界，Diff 只新增 `Path(user_path).resolve()`，附近没有授权、权限或目录 containment 线索。工具层回归测试证明，使用正确的 `file_path`、`line_start` 与 `line_end` 时，`check_control_nearby` 返回 `completed`，五类观察均为 `absent_in_window`，并保留“不证明窗口外不存在控制”的限制。
+
+#### 决定性验证结果与当前边界
+
+合成场景的真实 Change Mapper run 两次选择了 `check_control_nearby`，reason 正确识别了路径约束与 admin-only 不确定性，说明触发与选择优先级已部分生效。然而两次 action 的参数都不符合工具 schema：第一次缺少 `line_start` / `line_end` 且包含无关字段，第二次使用 `path` 而非 `file_path` 并同样缺少行号。两次工具调用均以 `degraded` / `ValidationError` 结束，未产生有效控制观察。
+
+因此，截至当前 MVP 阶段，`check_control_nearby` 尚未在任何验证场景中被成功触发并返回有效结果。这是未解决的已知限制。该结论不等同于工具实现不可用：合成 fixture 的直接工具测试已证明正确参数会产生有效、受限的观察；当前缺口是模型调用该工具时的参数构造契约。
+
+#### 决策与后果
+
+- 不将“工具已注册”“模型选择了工具”或 `degraded` trace 报告为 bounded-tools 的有效证据，也不将其用于 D4 的 no-tools vs bounded-tools 比较。
+- 不在本 ADR 中授权继续修改 prompt、工具或现有 session；参数契约修复与复验必须作为下一轮独立工作，先证明至少一个 accepted、有效的 `check_control_nearby` trace。
+- 当前不建议把此状态作为本轮 MVP 的最终版本，也不建议立即全量重跑 22 组 session 并出最终报告。已有直接证据表明 bounded-tools 基线尚未实际包含可用的 nearby-control 观察；应先完成一轮有界的参数契约改进与小范围复验，再由用户决定是否值得全量重生 session 与更新报告。
+
+#### Phase 2 路线图
+
+以下三项作为一组保留，均不在当前收尾任务中实施：
+
+1. 进一步验证并在需要时改进 `check_control_nearby` 的触发与参数构造机制；任何工具消融前先证明 accepted 的有效 trace。
+2. 提升 Requirement Interpreter 对细粒度验收语义的识别能力，例如 bytes/print 语义与 custom equality 约束。
+3. 为 Focus Recall@3 引入经人工基线验证的语义匹配评估（embedding 或带 rubric 的 LLM-as-judge），并与现有词法指标并列报告过渡期结果。
