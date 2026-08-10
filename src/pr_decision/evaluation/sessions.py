@@ -9,9 +9,11 @@ from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.evaluation.dataset import load_validated_cases
 from pr_decision.evaluation.repository_snapshot import repository_snapshot
 from pr_decision.model_provider import DeepSeekProvider, ModelProvider
-from pr_decision.session_store import SessionStore
-from pr_decision.tool_loop import ToolLoopMetrics
-from pr_decision.tool_trace import TraceEvent
+from pr_decision.session_store import (
+    SessionStore,
+    combine_tool_loop_metrics,
+    renumber_trace_events,
+)
 
 
 def generate_requirement_sessions(
@@ -70,8 +72,8 @@ def _run_case(
     )
     if risk.risk_assessment is None:
         raise RuntimeError(f"{case['case_id']}:{mode}: risk agent degraded")
-    traces = _renumber([*requirement.trace, *mapping.trace, *risk.trace])
-    metrics = _combine_metrics([requirement.metrics, mapping.metrics, risk.metrics])
+    traces = renumber_trace_events([*requirement.trace, *mapping.trace, *risk.trace])
+    metrics = combine_tool_loop_metrics([requirement.metrics, mapping.metrics, risk.metrics])
     SessionStore(output_dir).persist(
         session_id=f"{case['case_id']}-{mode}",
         input_level=case["input_level"],
@@ -83,22 +85,4 @@ def _run_case(
         brief=render_risk_brief(risk.risk_assessment, mapping.mapping),
         tool_trace=traces,
         metrics=metrics,
-    )
-
-
-def _renumber(events: list[TraceEvent]) -> list[TraceEvent]:
-    return [event.model_copy(update={"sequence": index}) for index, event in enumerate(events, start=1)]
-
-
-def _combine_metrics(metrics: list[ToolLoopMetrics]) -> ToolLoopMetrics:
-    attempts = sum(item.structured_action_attempts for item in metrics)
-    failures = sum(item.schema_validation_failures for item in metrics)
-    retries = sum(item.repair_retries for item in metrics)
-    return ToolLoopMetrics(
-        structured_action_attempts=attempts,
-        schema_validation_failures=failures,
-        schema_validation_failure_rate=failures / attempts if attempts else 0.0,
-        repair_retries=retries,
-        repair_retry_rate=retries / attempts if attempts else 0.0,
-        tool_calls=sum(item.tool_calls for item in metrics),
     )

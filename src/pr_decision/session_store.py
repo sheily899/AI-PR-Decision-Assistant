@@ -24,6 +24,26 @@ SESSION_ARTIFACTS = [
 ]
 
 
+def renumber_trace_events(events: Sequence[TraceEvent]) -> list[TraceEvent]:
+    """Create one Session-wide trace sequence from per-Agent traces."""
+    return [event.model_copy(update={"sequence": index}) for index, event in enumerate(events, start=1)]
+
+
+def combine_tool_loop_metrics(metrics: Sequence[ToolLoopMetrics]) -> ToolLoopMetrics:
+    """Aggregate the per-Agent loop metrics stored with a Session."""
+    attempts = sum(item.structured_action_attempts for item in metrics)
+    failures = sum(item.schema_validation_failures for item in metrics)
+    retries = sum(item.repair_retries for item in metrics)
+    return ToolLoopMetrics(
+        structured_action_attempts=attempts,
+        schema_validation_failures=failures,
+        schema_validation_failure_rate=failures / attempts if attempts else 0.0,
+        repair_retries=retries,
+        repair_retry_rate=retries / attempts if attempts else 0.0,
+        tool_calls=sum(item.tool_calls for item in metrics),
+    )
+
+
 class SessionManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

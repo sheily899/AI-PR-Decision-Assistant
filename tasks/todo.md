@@ -96,8 +96,8 @@
 - [ ] **D3：Benchmark 扩至 20–30 个**（M，1.0 人日）— 验收：数量/分桶/失败 Case 完整；验证：validator + report；依赖：D2；文件：manifest、artifacts、report。
 - [ ] **D4：补齐 no-tools 与 no-falsification 消融**（M，0.5 人日）— 验收：质量成本同报；验证：`--ablation all`；依赖：Task 10、D2；文件：runner、metrics、tests、report。
 - [ ] **D5：Stress Corpus 50–100 个**（M，1.0 人日）— 验收：可追溯/失败分类；验证：stress runner；依赖：D2；文件：stress manifest、collector、runner。
-- [ ] **D6a：本地 Review API 与输入预检查**（M，1.0 人日）— 验收：稳定合同、L0–L3、只读路径、无 Key 浏览器暴露；验证：API contract tests；依赖：Task 10。
-- [ ] **D6b：本地运行状态、Session 与报告下载**（M，1.0 人日）— 验收：真实 Pipeline/Session 一致、SSE/轮询状态、Brief 下载；验证：API integration tests；依赖：D6a。
+- [x] **D6a：本地 Review API 与输入预检查**（M，1.0 人日）— 验收：稳定合同、L0–L3、只读路径、无 Key 浏览器暴露；验证：API contract tests；依赖：Task 10。
+- [x] **D6b：本地运行状态、Session 与报告下载**（M，1.0 人日）— 验收：真实 Pipeline/Session 一致、SSE/轮询状态、Brief 下载；验证：API integration tests；依赖：D6a。
 - [ ] **D7a：React 新建 Review 与输入就绪度**（M，1.0 人日）— 验收：需求来源/Diff/仓库输入、L0–L3 引导、授权提示；验证：前端 build、组件测试、响应式手测；依赖：D6a。
 - [ ] **D7b：React 分析进度与结果工作台**（L，1.5 人日）— 验收：进度、需求/映射/Focus/Trace/Evidence/Brief、限制披露；验证：前端 build、组件测试、键盘与响应式手测；依赖：D6b、D7a。
 - [ ] **D8：Replay 复用、Playwright 与 GitHub Pages**（M，1.0 人日）— 验收：公开只读 Replay 与本地流程 E2E；Pages 无 Key/真实分析；验证：Playwright、静态构建、Pages；依赖：D7b、D1。
