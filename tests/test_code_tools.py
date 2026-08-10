@@ -8,6 +8,7 @@ from pr_decision.tools.control_nearby import NearbyControlTool
 from pr_decision.tools.python_callers import PythonCallersTool
 
 FIXTURE_REPO = Path(__file__).parent / "fixtures" / "code_repo"
+CONTROL_MISSING_REPO = Path(__file__).parent / "fixtures" / "control_check_missing_repo"
 
 
 def fixture_hashes() -> dict[str, str]:
@@ -73,6 +74,15 @@ def test_nearby_control_only_reports_bounded_observation_states() -> None:
     )["status"] == "present"
     assert all(item["status"] == "absent_in_window" for item in absent["observations"])
     assert "does not prove" in absent["limitations"][0]
+
+
+def test_control_missing_fixture_has_no_nearby_control_observations() -> None:
+    result = NearbyControlTool(CONTROL_MISSING_REPO)(
+        {"file_path": "file_service.py", "line_start": 12, "line_end": 14, "window": 2}
+    )
+
+    assert result["status"] == "completed"
+    assert all(item["status"] == "absent_in_window" for item in result["observations"])
 
 
 @pytest.mark.parametrize("unsafe_path", ["../outside.py", "C:/outside.py", "notes.txt"])

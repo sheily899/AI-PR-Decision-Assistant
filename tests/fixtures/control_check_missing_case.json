@@ -1,0 +1,14 @@
+{
+  "case_id": "synthetic-control-missing",
+  "input_level": "L2",
+  "input": {
+    "requirement": {
+      "title": "Protect file downloads",
+      "description": "Only authorized administrators may download files, and user-supplied paths must remain inside the configured download directory."
+    },
+    "patch": "diff --git a/file_service.py b/file_service.py\n--- a/file_service.py\n+++ b/file_service.py\n@@ -12,2 +12,3 @@\n def serve_download(user_path: str) -> bytes:\n-    return storage.read(user_path)\n+    resolved = Path(user_path).resolve()\n+    return storage.read(resolved)\n"
+  },
+  "ground_truth": {
+    "review_focus": "The change resolves an attacker-controlled path but shows neither authorization nor a configured-directory boundary check; reviewers should verify both controls."
+  }
+}
