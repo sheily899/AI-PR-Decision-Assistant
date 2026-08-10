@@ -11,10 +11,10 @@ from pr_decision.diff_parser import ParsedHunk, parse_unified_diff
 from pr_decision.diff_selector import select_hunks
 from pr_decision.model_provider import ModelProvider
 from pr_decision.models import Claim, CodeEvidence, MappingResult, RequirementSet, StrictModel
-from pr_decision.tool_loop import ToolLoop, ToolLoopMetrics
+from pr_decision.tool_loop import RegisteredTool, ToolLoop, ToolLoopMetrics
 from pr_decision.tool_trace import TraceEvent
-from pr_decision.tools.control_nearby import NearbyControlTool
-from pr_decision.tools.python_callers import PythonCallersTool
+from pr_decision.tools.control_nearby import NEARBY_CONTROL_CONTRACT, NearbyControlTool
+from pr_decision.tools.python_callers import FIND_CALLERS_CONTRACT, PythonCallersTool
 
 PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "change_mapper.md"
 
@@ -141,15 +141,21 @@ class ChangeMapper:
         self,
         evidence: list[CodeEvidence],
         limitations: list[str],
-    ) -> dict[str, Callable[[dict[str, Any]], Any]]:
+    ) -> dict[str, RegisteredTool]:
         if self._repo_root is None:
             return {}
         return {
-            "find_callers": _recording_tool(
-                PythonCallersTool(self._repo_root), evidence, limitations
+            "find_callers": RegisteredTool(
+                handler=_recording_tool(
+                    PythonCallersTool(self._repo_root), evidence, limitations
+                ),
+                contract=FIND_CALLERS_CONTRACT,
             ),
-            "check_control_nearby": _recording_tool(
-                NearbyControlTool(self._repo_root), evidence, limitations
+            "check_control_nearby": RegisteredTool(
+                handler=_recording_tool(
+                    NearbyControlTool(self._repo_root), evidence, limitations
+                ),
+                contract=NEARBY_CONTROL_CONTRACT,
             ),
         }
 

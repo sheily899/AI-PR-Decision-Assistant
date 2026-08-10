@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from time import monotonic
 from typing import Any, Literal
 
@@ -10,6 +11,43 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pr_decision.model_provider import ModelProvider
 from pr_decision.structured_action import CallToolAction, FinalAction, parse_action
 from pr_decision.tool_trace import TraceEvent
+
+ToolHandler = Callable[[dict[str, Any]], Any]
+
+
+class ToolArgumentValidationError(ValueError):
+    """Raised when a model action does not satisfy a registered tool contract."""
+
+
+@dataclass(frozen=True)
+class ToolArgumentContract:
+    schema: type[BaseModel]
+    usage: str
+    correct_example: dict[str, Any]
+    incorrect_examples: list[dict[str, Any]]
+
+    def validate(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return self.schema.model_validate(arguments).model_dump(mode="json")
+        except ValidationError as error:
+            received = json.dumps(arguments, ensure_ascii=False, sort_keys=True)
+            expected = json.dumps(self.correct_example, ensure_ascii=False, sort_keys=True)
+            detail = _validation_error_detail(error)
+            raise ToolArgumentValidationError(
+                f"Invalid arguments for `{tool_name}`. {self.usage} "
+                f"Received {received}. Use {expected}. Validation detail: {detail}"
+            ) from error
+
+
+@dataclass(frozen=True)
+class RegisteredTool:
+    handler: ToolHandler
+    contract: ToolArgumentContract | None = None
+
+    def validate_arguments(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if self.contract is None:
+            return arguments
+        return self.contract.validate(tool_name, arguments)
 
 
 class ToolLoopMetrics(BaseModel):
@@ -38,13 +76,16 @@ class ToolLoop:
         self,
         *,
         provider: ModelProvider,
-        tools: dict[str, Callable[[dict[str, Any]], Any]],
+        tools: dict[str, ToolHandler | RegisteredTool],
         max_tool_calls: int = 3,
     ) -> None:
         if max_tool_calls < 0:
             raise ValueError("max_tool_calls must be non-negative")
         self.provider = provider
-        self.tools = tools
+        self.tools = {
+            name: tool if isinstance(tool, RegisteredTool) else RegisteredTool(handler=tool)
+            for name, tool in tools.items()
+        }
         self.max_tool_calls = max_tool_calls
 
     def run(
@@ -53,7 +94,7 @@ class ToolLoop:
         *,
         final_validator: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     ) -> ToolLoopResult:
-        context = [{"type": "input", "content": initial_context}]
+        context = [{"type": "input", "content": _with_tool_contracts(initial_context, self.tools)}]
         trace: list[TraceEvent] = []
         attempts = failures = retries = tool_calls = 0
         next_attempt_is_repair = False
@@ -151,7 +192,29 @@ class ToolLoop:
                 return _result("degraded", None, rejection, trace, attempts, failures, retries, tool_calls)
 
             try:
-                tool_result = self.tools[action.tool_name](action.arguments)
+                registered_tool = self.tools[action.tool_name]
+                validated_arguments = registered_tool.validate_arguments(
+                    action.tool_name, action.arguments
+                )
+            except ToolArgumentValidationError as error:
+                detail = str(error)
+                trace.append(
+                    _trace_for_call(
+                        action,
+                        len(trace) + 1,
+                        repair_retry,
+                        started,
+                        "rejected",
+                        detail,
+                    )
+                )
+                return _result("degraded", None, detail, trace, attempts, failures, retries, tool_calls)
+            # Registered tools are boundary code; contain their failures as a safe degradation.
+            except Exception as error:  # noqa: BLE001
+                trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
+                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_calls)
+            try:
+                tool_result = registered_tool.handler(validated_arguments)
             # Registered tools are boundary code; contain their failures as a safe degradation.
             except Exception as error:  # noqa: BLE001
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
@@ -171,6 +234,25 @@ class ToolLoop:
 
 def _trace_for_final(action: FinalAction, sequence: int, repair_retry: bool, started: float) -> TraceEvent:
     return TraceEvent(sequence=sequence, action="final", reason=action.reason, schema_valid=True, repair_retry=repair_retry, policy_result="accepted", elapsed_ms=_elapsed_ms(started))
+
+
+def _with_tool_contracts(
+    initial_context: dict[str, Any], tools: dict[str, RegisteredTool]
+) -> dict[str, Any]:
+    content = dict(initial_context)
+    contracts = [
+        {
+            "tool_name": name,
+            "argument_format": tool.contract.usage,
+            "correct_example": tool.contract.correct_example,
+            "incorrect_examples": tool.contract.incorrect_examples,
+        }
+        for name, tool in tools.items()
+        if tool.contract is not None
+    ]
+    if contracts:
+        content["tool_contracts"] = contracts
+    return content
 
 
 def _trace_for_call(action: CallToolAction, sequence: int, repair_retry: bool, started: float, policy_result: Literal["accepted", "rejected"], summary: str | None = None) -> TraceEvent:

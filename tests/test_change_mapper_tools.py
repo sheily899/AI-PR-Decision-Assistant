@@ -148,6 +148,28 @@ def test_change_mapper_prompt_documents_find_callers_symbol_contract() -> None:
     assert '{"symbol": "PaymentService.refund()"}' in prompt
 
 
+def test_change_mapper_exposes_registered_tool_contracts_to_the_model() -> None:
+    provider = FakeProvider([final_action()])
+
+    ChangeMapper(provider=provider, repo_root=FIXTURE_REPO).run(
+        requirements=requirements(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=100,
+    )
+
+    contracts = provider.contexts[0][0]["content"]["tool_contracts"]
+    by_name = {item["tool_name"]: item for item in contracts}
+    assert by_name["find_callers"]["correct_example"] == {"symbol": "url_for"}
+    assert by_name["check_control_nearby"]["correct_example"] == {
+        "file_path": "aiohttp/web_urldispatcher.py",
+        "line_start": 573,
+        "line_end": 586,
+        "window": 5,
+    }
+    assert by_name["check_control_nearby"]["incorrect_examples"]
+
+
 def test_change_mapper_prompt_prioritizes_control_checks_for_path_security() -> None:
     provider = FakeProvider([final_action()])
 

@@ -11,7 +11,8 @@ from pr_decision.models import (
     RiskAssessment,
 )
 from pr_decision.session_store import SessionStore
-from pr_decision.tool_loop import ToolLoop
+from pr_decision.tool_loop import RegisteredTool, ToolArgumentContract, ToolLoop
+from pr_decision.tools.python_callers import FindCallersArgs
 
 
 def _validate_mapping_final(payload):
@@ -224,6 +225,49 @@ def test_degrades_when_model_requests_an_unknown_tool() -> None:
     assert result.status == "degraded"
     assert "unknown tool" in result.limitation
     assert result.trace[0].policy_result == "rejected"
+
+
+def test_registered_tool_rejects_invalid_symbol_with_actionable_feedback() -> None:
+    contract = ToolArgumentContract(
+        schema=FindCallersArgs,
+        usage="symbol must be a bare Python identifier without a dot or parentheses.",
+        correct_example={"symbol": "url_for"},
+        incorrect_examples=[
+            {"arguments": {"symbol": "StaticResource.url_for"}, "why": "class prefix"},
+            {"arguments": {"symbol": "url_for()"}, "why": "call expression"},
+        ],
+    )
+
+    for invalid_symbol in ("StaticResource.url_for", "url_for()"):
+        provider = FakeProvider(
+            [
+                {
+                    "action": "call_tool",
+                    "tool_name": "find_callers",
+                    "arguments": {"symbol": invalid_symbol},
+                    "reason": "Inspect callers.",
+                }
+            ]
+        )
+        result = ToolLoop(
+            provider=provider,
+            tools={
+                "find_callers": RegisteredTool(
+                    handler=lambda arguments: {"unexpected": arguments},
+                    contract=contract,
+                )
+            },
+        ).run({"task": "review"})
+
+        assert result.status == "degraded"
+        assert result.trace[0].policy_result == "rejected"
+        assert invalid_symbol in result.limitation
+        assert "bare Python identifier" in result.limitation
+        assert '{"symbol": "url_for"}' in result.limitation
+        assert "invalid_symbol" not in result.limitation
+        tool_contract = provider.contexts[0][0]["content"]["tool_contracts"][0]
+        assert tool_contract["correct_example"] == {"symbol": "url_for"}
+        assert len(tool_contract["incorrect_examples"]) == 2
 
 
 def test_degrades_when_tool_budget_is_exhausted() -> None:

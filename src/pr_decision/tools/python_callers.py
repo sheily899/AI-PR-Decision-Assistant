@@ -10,6 +10,7 @@ from pydantic import Field, ValidationError
 
 from pr_decision.models import CodeEvidence, StrictModel
 from pr_decision.path_guard import PathGuard, PathPolicyError
+from pr_decision.tool_loop import ToolArgumentContract
 
 MAX_FILES = 200
 MAX_FILE_BYTES = 250_000
@@ -17,6 +18,27 @@ MAX_FILE_BYTES = 250_000
 
 class FindCallersArgs(StrictModel):
     symbol: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+FIND_CALLERS_CONTRACT = ToolArgumentContract(
+    schema=FindCallersArgs,
+    usage=(
+        "`symbol` must be one bare Python function, method, or class identifier taken "
+        "directly from known evidence; do not include a class/module prefix, dot, parentheses, "
+        "signature, or multiple names."
+    ),
+    correct_example={"symbol": "url_for"},
+    incorrect_examples=[
+        {
+            "arguments": {"symbol": "StaticResource.url_for"},
+            "why": "class/module prefixes are not accepted",
+        },
+        {
+            "arguments": {"symbol": "url_for()"},
+            "why": "call expressions are not accepted",
+        },
+    ],
+)
 
 
 class _CallVisitor(ast.NodeVisitor):

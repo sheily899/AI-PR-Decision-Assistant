@@ -9,6 +9,7 @@ from pydantic import Field, ValidationError
 
 from pr_decision.models import CodeEvidence, StrictModel
 from pr_decision.path_guard import PathGuard, PathPolicyError
+from pr_decision.tool_loop import ToolArgumentContract
 
 CONTROL_TERMS = {
     "authorization": ("authorize", "authenticated", "authentication", "auth"),
@@ -24,6 +25,32 @@ class NearbyControlArgs(StrictModel):
     line_start: int = Field(ge=1)
     line_end: int = Field(ge=1)
     window: int = Field(default=5, ge=0, le=50)
+
+
+NEARBY_CONTROL_CONTRACT = ToolArgumentContract(
+    schema=NearbyControlArgs,
+    usage=(
+        "Use `file_path` for a Python file from selected Diff evidence, and integer `line_start` "
+        "and `line_end` from that evidence. `window` is optional (0-50). Do not use `path`, "
+        "symbol`, evidence IDs, or requirement text in place of file and line fields."
+    ),
+    correct_example={
+        "file_path": "aiohttp/web_urldispatcher.py",
+        "line_start": 573,
+        "line_end": 586,
+        "window": 5,
+    },
+    incorrect_examples=[
+        {
+            "arguments": {"path": "aiohttp/web_urldispatcher.py", "symbol": "url_for"},
+            "why": "uses unsupported fields and omits line bounds",
+        },
+        {
+            "arguments": {"file_path": "aiohttp/web_urldispatcher.py"},
+            "why": "omits required line_start and line_end",
+        },
+    ],
+)
 
 
 class ControlObservation(StrictModel):
