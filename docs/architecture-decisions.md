@@ -587,3 +587,13 @@ custom object 兼容”等宽泛需求，却遗漏 bytes/print 具体语义、cu
 1. 进一步验证并在需要时改进 `check_control_nearby` 的触发与参数构造机制；任何工具消融前先证明 accepted 的有效 trace。
 2. 提升 Requirement Interpreter 对细粒度验收语义的识别能力，例如 bytes/print 语义与 custom equality 约束。
 3. 为 Focus Recall@3 引入经人工基线验证的语义匹配评估（embedding 或带 rubric 的 LLM-as-judge），并与现有词法指标并列报告过渡期结果。
+
+#### 最终参数契约修复结果
+
+作为本线索允许的最后一次实现，ToolLoop 为每个已注册工具增加了统一的参数 contract：Pydantic 参数 Schema、自然语言格式说明、正确/错误示例会随 `tool_contracts` 注入模型上下文；工具执行前由 ToolLoop 本地校验。针对 `find_callers`，带类名前缀和带括号调用表达式现在会记录包含实际参数、裸标识符要求和正确示例的具体 rejected trace，而不是笼统 `invalid_symbol`。`check_control_nearby` 同样获得 `file_path`、`line_start`、`line_end` 和可选 `window` 的明确 contract。自动化测试证明两类 contract 会注入 Change Mapper，且错误参数不会到达工具 handler。
+
+本 ADR 所允许的两次真实验证均已执行一次，不进行第二轮 prompt 或工具调整。合成 control-missing fixture 的 Change Mapper 直接返回 `final`，reason 错误地称 path-resolution hunk 不构成 caller 或 nearby-control 的 material uncertainty，因此没有调用任何工具。case-011 的验证在模型调用前因只读 base-SHA snapshot 的 `git fetch` 失败而中止；这是一项外部 snapshot 获取失败，不可解释为模型或参数 contract 成功/失败。两次验证合计仍没有产生 accepted 且有效的 `find_callers` 或 `check_control_nearby` trace。
+
+现有一次修复重试只覆盖 StructuredAction 解析与 final output 校验，不覆盖工具参数校验：contract 不匹配会写入具体 rejected trace 和 limitation 后结束该 run，不会在同一次 run 自动要求模型修正参数。通用参数 Schema 修复改善了可见性和可诊断性，但未证明工具调用链在当前 MVP 中可用。该问题判定为超出当前 MVP 阶段可解决范围；本线索至此关闭。
+
+**最终建议：** 不全量重跑 22 组 session，也不以当前 bounded-tools 数据出最终工具价值报告。若未来获得 Phase 2 授权并先证明至少一条 accepted、有效的工具 trace，再运行 `python -m pr_decision.evaluation generate-sessions --manifest datasets/showcase/manifest.jsonl --sessions-root storage/evaluation/sessions-pro --model deepseek-v4-pro` 重新生成 11 个 case × 2 modes 的 22 组 session，随后运行 `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement --sessions-root storage/evaluation/sessions-pro --json-output storage/evaluation/evaluation-report.json --markdown-output docs/evaluation-report.md` 重写聚合报告。该操作会覆盖 `storage/evaluation/sessions-pro` 下的 22 个 session 产物并改变评估报告输入，必须在执行前由用户确认。
