@@ -11,3 +11,6 @@ storage/sessions/
 storage/evaluation/sessions*/
 storage/evaluation/*-pro.json
 docs/evaluation-report-pro.md
+web/node_modules/
+web/dist/
+.pnpm-store/

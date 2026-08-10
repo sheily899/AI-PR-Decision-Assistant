@@ -14,6 +14,23 @@ python -m pip install -e .[dev]
 
 API Key 不写入仓库或 Session。只有在用户明确授权远程 Provider 后，才可将公开评估输入发送给外部模型。
 
+## 本地 Review 工作台（D7a）
+
+先在一个终端启动本地 API：
+
+```powershell
+uvicorn pr_decision.api:app --reload
+```
+
+再在另一个终端启动 React 工作台：
+
+```powershell
+pnpm install --dir web
+pnpm dev --dir web
+```
+
+当前页面支持创建 Review、输入需求来源/统一 Diff/可选只读仓库路径，并调用本地预检查展示 L0–L3 边界。L0 会阻断任务启动；远程 Provider 必须在页面中对本次输入明确授权。分析过程与结果工作台将在 D7b 接入，浏览器不保存 API Key。
+
 ## 当前可运行命令
 
 ```powershell

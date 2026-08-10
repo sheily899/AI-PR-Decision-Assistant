@@ -1,0 +1,298 @@
+import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+
+type SourceKind = "prd" | "jira" | "tapd" | "feishu" | "github_issue" | "commit_message";
+type InputLevel = "L0" | "L1" | "L2" | "L3";
+type ExecutionMode = "local" | "remote";
+
+interface RequirementSourceDraft {
+  id: string;
+  kind: SourceKind;
+  title: string;
+  body: string;
+}
+
+interface PreflightResult {
+  inputLevel: InputLevel;
+  capabilities: string[];
+  missingInformation: string[];
+  safeRecommendations: string[];
+}
+
+interface ApiError {
+  error?: { message?: string; details?: string[] };
+}
+
+const SOURCE_OPTIONS: Array<{ value: SourceKind; label: string }> = [
+  { value: "prd", label: "PRD" },
+  { value: "jira", label: "Jira" },
+  { value: "tapd", label: "TAPD" },
+  { value: "feishu", label: "Feishu" },
+  { value: "github_issue", label: "GitHub Issue" },
+  { value: "commit_message", label: "Commit message" },
+];
+
+const LEVEL_COPY: Record<InputLevel, { title: string; detail: string }> = {
+  L0: {
+    title: "Input needs attention",
+    detail: "Analysis is paused until the required context is corrected.",
+  },
+  L1: {
+    title: "L1 · Formal requirement context",
+    detail: "Coverage mapping and review focus can use the supplied requirement source.",
+  },
+  L2: {
+    title: "L2 · Inferred requirement context",
+    detail: "Intent is inferred from author-provided detail and will be marked accordingly.",
+  },
+  L3: {
+    title: "L3 · Diff-only review",
+    detail: "The system can summarize changes and risks, but cannot judge requirement coverage.",
+  },
+};
+
+export function App() {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [patch, setPatch] = useState("");
+  const [repoPath, setRepoPath] = useState("");
+  const [sources, setSources] = useState<RequirementSourceDraft[]>([]);
+  const [executionMode, setExecutionMode] = useState<ExecutionMode>("local");
+  const [remoteConsent, setRemoteConsent] = useState(false);
+  const [preflight, setPreflight] = useState<PreflightResult | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createdReview, setCreatedReview] = useState<string | null>(null);
+
+  const requestBody = useMemo(
+    () => ({
+      title,
+      description,
+      patch,
+      repoPath: repoPath.trim() || null,
+      executionMode,
+      remoteModelConsent: remoteConsent,
+      sources: sources
+        .filter((source) => source.title.trim() || source.body.trim())
+        .map(({ kind, title: sourceTitle, body }) => ({
+          kind,
+          title: sourceTitle,
+          body,
+          acceptanceCriteria: [],
+          constraints: [],
+        })),
+    }),
+    [description, executionMode, patch, remoteConsent, repoPath, sources, title],
+  );
+
+  const canStart = preflight !== null && preflight.inputLevel !== "L0" && !isStarting;
+
+  async function checkReadiness() {
+    setIsChecking(true);
+    setError(null);
+    setCreatedReview(null);
+    try {
+      const response = await fetch("/api/reviews/preflight", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      });
+      if (!response.ok) {
+        throw await apiError(response);
+      }
+      setPreflight((await response.json()) as PreflightResult);
+    } catch (reason) {
+      setPreflight(null);
+      setError(messageFrom(reason));
+    } finally {
+      setIsChecking(false);
+    }
+  }
+
+  async function startReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canStart) {
+      return;
+    }
+    setIsStarting(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      });
+      if (!response.ok) {
+        throw await apiError(response);
+      }
+      const result = (await response.json()) as { reviewId: string };
+      setCreatedReview(result.reviewId);
+    } catch (reason) {
+      setError(messageFrom(reason));
+    } finally {
+      setIsStarting(false);
+    }
+  }
+
+  function addSource() {
+    setPreflight(null);
+    setCreatedReview(null);
+    setSources((current) => [
+      ...current,
+      { id: crypto.randomUUID(), kind: "prd", title: "", body: "" },
+    ]);
+  }
+
+  function updateSource(id: string, update: Partial<RequirementSourceDraft>) {
+    setPreflight(null);
+    setCreatedReview(null);
+    setSources((current) => current.map((source) => (source.id === id ? { ...source, ...update } : source)));
+  }
+
+  function removeSource(id: string) {
+    setPreflight(null);
+    setCreatedReview(null);
+    setSources((current) => current.filter((source) => source.id !== id));
+  }
+
+  async function importPatch(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setPatch(await file.text());
+    setPreflight(null);
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar" aria-label="Review navigation">
+        <a className="brand" href="#new-review" aria-label="ReviewLens home">
+          <span className="brand-mark">RL</span>
+          <span>ReviewLens</span>
+        </a>
+        <nav>
+          <a className="nav-item active" href="#new-review" aria-current="page">
+            <span aria-hidden="true">+</span> New review
+          </a>
+          <span className="nav-item muted"><span aria-hidden="true">◷</span> Local history</span>
+        </nav>
+        <p className="local-note">Local workbench<br />Your API key never enters the browser.</p>
+      </aside>
+
+      <main className="main-content" id="new-review">
+        <header className="page-header">
+          <div>
+            <p className="eyebrow">REVIEW WORKBENCH</p>
+            <h1>Create a review</h1>
+            <p className="lede">Provide the context you have. ReviewLens will explain the analysis boundary before anything runs.</p>
+          </div>
+          <span className="server-chip"><span className="status-dot" /> Local API</span>
+        </header>
+
+        <form onSubmit={startReview} className="review-layout">
+          <section className="form-column" aria-label="Review inputs">
+            <section className="panel">
+              <div className="panel-heading"><p className="section-index">01</p><div><h2>Pull request context</h2><p>Titles and descriptions help frame the change; the Diff remains required.</p></div></div>
+              <label htmlFor="review-title">PR title <span className="optional">Optional</span></label>
+              <input id="review-title" value={title} onChange={(event) => { setTitle(event.target.value); setPreflight(null); }} placeholder="e.g. Add administrator refund control" />
+              <label htmlFor="review-description">PR description <span className="optional">Optional</span></label>
+              <textarea id="review-description" value={description} onChange={(event) => { setDescription(event.target.value); setPreflight(null); }} placeholder="What problem does this change solve? Include expected behavior or acceptance notes when available." rows={5} />
+            </section>
+
+            <section className="panel">
+              <div className="panel-heading source-heading"><p className="section-index">02</p><div><h2>Requirement sources</h2><p>Add formal requirements when they are available. These are context, not internal review fields.</p></div><button className="text-button" type="button" onClick={addSource}>+ Add source</button></div>
+              {sources.length === 0 ? <p className="empty-source">No additional source. A detailed PR description can still support an L2 review.</p> : null}
+              {sources.map((source, index) => <SourceCard key={source.id} source={source} index={index} onChange={updateSource} onRemove={removeSource} />)}
+            </section>
+
+            <section className="panel diff-panel">
+              <div className="panel-heading"><p className="section-index">03</p><div><h2>Unified Diff <span className="required">Required</span></h2><p>Paste a patch or import a text `.diff` / `.patch` file. It is treated as plain text.</p></div></div>
+              <textarea className="code-input" id="review-diff" aria-label="Unified Diff" value={patch} onChange={(event) => { setPatch(event.target.value); setPreflight(null); }} placeholder="diff --git a/path.py b/path.py&#10;..." rows={14} spellCheck={false} />
+              <div className="input-footer"><label className="file-button" htmlFor="patch-file">Import patch<input id="patch-file" type="file" accept=".diff,.patch,.txt,text/plain" onChange={importPatch} /></label><span>{patch ? `${patch.split("\n").length} lines loaded` : "No patch loaded"}</span></div>
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-heading"><p className="section-index">04</p><div><h2>Optional repository context</h2><p>Only a local, read-only Python repository path can be used for supplemental analysis.</p></div></div>
+              <label htmlFor="repo-path">Local repository path <span className="optional">Optional</span></label>
+              <input id="repo-path" value={repoPath} onChange={(event) => { setRepoPath(event.target.value); setPreflight(null); }} placeholder="D:\\work\\service" />
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-heading"><p className="section-index">05</p><div><h2>Model boundary</h2><p>API keys remain in the local server environment.</p></div></div>
+              <fieldset className="provider-choice"><legend>Analysis provider</legend><label><input type="radio" name="execution-mode" checked={executionMode === "local"} onChange={() => { setExecutionMode("local"); setPreflight(null); }} /> Local provider</label><label><input type="radio" name="execution-mode" checked={executionMode === "remote"} onChange={() => { setExecutionMode("remote"); setPreflight(null); }} /> Remote provider</label></fieldset>
+              {executionMode === "remote" ? <label className="consent"><input type="checkbox" checked={remoteConsent} onChange={(event) => { setRemoteConsent(event.target.checked); setPreflight(null); }} /> I approve sending this review's inputs to the configured remote model for this run.</label> : <p className="privacy-note">If no local Provider is configured, the server will stop safely and retain your input.</p>}
+            </section>
+          </section>
+
+          <aside className="readiness-panel" aria-live="polite">
+            <p className="eyebrow">INPUT READINESS</p>
+            <ReadinessSummary preflight={preflight} isChecking={isChecking} />
+            <button type="button" className="secondary-action" onClick={checkReadiness} disabled={isChecking}>{isChecking ? "Checking local context…" : "Check readiness"}</button>
+            {error ? <p className="error-message" role="alert">{error}</p> : null}
+            {createdReview ? <div className="created-message" role="status"><strong>Review created</strong><span>Task {createdReview} was created locally. D7b adds its live analysis status and results.</span></div> : null}
+            <div className="readiness-rule" />
+            <p className="readiness-caption">The preflight never creates RequirementSet, Evidence, mappings, or risk conclusions. Those are produced only after a task begins.</p>
+            <button type="submit" className="primary-action" disabled={!canStart}>{isStarting ? "Starting review…" : "Start review"}</button>
+          </aside>
+        </form>
+      </main>
+    </div>
+  );
+}
+
+function SourceCard({
+  source,
+  index,
+  onChange,
+  onRemove,
+}: {
+  source: RequirementSourceDraft;
+  index: number;
+  onChange: (id: string, update: Partial<RequirementSourceDraft>) => void;
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <fieldset className="source-card">
+      <legend>Source {index + 1}</legend>
+      <div className="source-row">
+        <label>
+          Type
+          <select
+            aria-label={`Source ${index + 1} type`}
+            value={source.kind}
+            onChange={(event) => onChange(source.id, { kind: event.target.value as SourceKind })}
+          >
+            {SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <button type="button" className="remove-button" onClick={() => onRemove(source.id)}>Remove</button>
+      </div>
+      <label>
+        Title <span className="optional">Optional</span>
+        <input value={source.title} onChange={(event) => onChange(source.id, { title: event.target.value })} placeholder="Reference title or ticket" />
+      </label>
+      <label>
+        Content
+        <textarea value={source.body} onChange={(event) => onChange(source.id, { body: event.target.value })} rows={4} placeholder="Paste the requirement text or issue details." />
+      </label>
+    </fieldset>
+  );
+}
+
+function ReadinessSummary({ preflight, isChecking }: { preflight: PreflightResult | null; isChecking: boolean }) {
+  if (isChecking) return <div className="readiness-state"><span className="status-dot pending" /><h2>Inspecting inputs</h2><p>Checking the local API's context boundary.</p></div>;
+  if (!preflight) return <div className="readiness-state"><span className="status-dot neutral" /><h2>Not checked</h2><p>Load a Diff, then check the analysis boundary.</p></div>;
+  const copy = LEVEL_COPY[preflight.inputLevel];
+  return <div className={`readiness-state level-${preflight.inputLevel.toLowerCase()}`}><span className="level-badge">{preflight.inputLevel}</span><h2>{copy.title}</h2><p>{copy.detail}</p>{preflight.missingInformation.length ? <ul>{preflight.missingInformation.map((item) => <li key={item}>{item}</li>)}</ul> : null}{preflight.safeRecommendations.length ? <ul className="recommendations">{preflight.safeRecommendations.map((item) => <li key={item}>{item}</li>)}</ul> : null}</div>;
+}
+
+async function apiError(response: Response): Promise<Error> {
+  const payload = (await response.json().catch(() => ({}))) as ApiError;
+  const details = payload.error?.details?.join(" ");
+  return new Error(details || payload.error?.message || `Local API returned ${response.status}.`);
+}
+
+function messageFrom(reason: unknown): string {
+  return reason instanceof Error ? reason.message : "The local API could not be reached.";
+}
