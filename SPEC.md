@@ -44,20 +44,38 @@ MVP 不做：
 
 该模式不接受私有 Diff 上传、不调用在线模型、不需要 Token。
 
-### 3.2 Local Analysis
+### 3.2 Local Analysis Workbench
 
-开发者在本地提供 requirement、unified diff 和可选的只读 Python 仓库路径，运行完整 Pipeline。默认优先使用通过能力探测的本地 `ModelProvider`；Ollama 是首个本地 Adapter 候选，而非唯一依赖。远程 Provider 只能在用户明确授权上传数据后使用。
+本地用户通过 Review 工作台创建一次 Review 任务，而不是构造内部 JSON。用户可以填写 PR 标题和 PR Description，粘贴或上传 unified Diff，按需补充 PRD、Jira、Issue 等需求来源，并可提供一个本地只读 Python 仓库路径作为辅助上下文。`conflicts`、`RequirementSet`、Evidence、风险标签和 Session manifest 均由系统生成，前端不得要求用户填写这些内部字段。
+
+Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3 运行并明确限制需求覆盖判断；缺少可解析 Diff 或存在未解决来源冲突时，系统进入 L0，保留草稿并引导补充，不进入业务判断。Context Resolver 只披露输入完整性和可用能力；某项具体业务规则（例如权限规则）是否缺失，必须由后续 Requirement Interpreter 基于实际输入说明，不得在预检查阶段虚构结论。
+
+本地 FastAPI 负责输入校验、Context Resolver 预检查、受控的 Pipeline 运行、Session 落盘和进度事件；浏览器只调用该本地服务。默认优先使用通过能力探测的本地 `ModelProvider`；远程 Provider 只能在用户对本次运行明确确认将需求/Diff/可选仓库上下文发送至该服务后使用。模型 API Key 只存在于本地服务端环境变量，绝不发送给浏览器、写入 Session 或提交到 Git。
 
 ### 3.3 Reviewer 主流程
 
 ```text
-输入需求与 Diff
-  → 判断上下文质量与降级策略
-  → 提取可验证需求点
-  → 将需求映射到 Diff/代码证据
-  → 合成 Reviewer 应优先验证的问题
-  → 查看 Decision Brief 与限制
+创建 Review 任务：输入 PR 信息、需求来源、Diff 与可选只读仓库
+  → 本地预检查：判断 L0-L3、来源冲突与可用能力
+  → 需求理解：提取可验证需求点和信息缺口
+  → 代码映射：关联 Diff/代码证据与受限工具观察
+  → 风险综合：生成 Reviewer 应优先验证的问题与反证
+  → 结果工作台：查看 Brief、证据定位、限制、可读 Trace，并导出报告
 ```
+
+### 3.4 Review 工作台信息架构
+
+本地交互模式包含三个主页面；Replay 是复用结果工作台的只读模式，而不是另一套产品。
+
+| 页面 | 核心内容 | 关键状态 |
+|---|---|---|
+| Review 列表 | 本地历史任务、标题、创建时间、输入等级、状态和最高关注优先级；新建入口 | 空列表、草稿、分析中、完成、保守降级、失败 |
+| 新建 Review | PR 基本信息、可添加的需求来源卡片、Diff 粘贴/`.patch` 上传、可选本地仓库路径、输入就绪度 | L1/L2/L3 可继续；L0 阻断并给出可修正原因 |
+| Review 详情 | 分析阶段时间线；完成后展示概览、需求理解、代码映射、Review Focus、分析过程和导出 | queued/running、needs_input、complete、conservative_degradation、failed |
+
+结果页面面向 Reviewer 决策，而不是 JSON 调试：需求点显示来源与 `explicit`/`inferred`；代码映射显示文件、行号、Diff 片段和 Evidence；每个 Review Focus 必须分开显示审查优先级与条件性安全严重度、Reviewer Question、反证和限制。`tool-trace.jsonl` 先转为可读阶段/工具事件表，再允许技术用户下载原始产物。点击 Evidence 在只读 Diff 抽屉中定位片段；页面不渲染或执行输入、模型输出或仓库中的任何 HTML/代码。
+
+视觉设计采用克制的开发者工作台：深中性色、低饱和强调色、明确的等宽代码区域、有限层级与一致间距。不得采用通用聊天框、夸张渐变、过度圆角或以颜色单独表达风险状态；桌面端使用主内容与证据抽屉，窄屏改为全屏抽屉，并保持键盘可访问、状态文字和足够对比度。
 
 ## 4. 输入与上下文分级
 
@@ -76,7 +94,9 @@ MVP 不做：
 
 ```mermaid
 flowchart LR
-  A["Requirement / Issue / PR Description / Diff"] --> B["Context Resolver"]
+  UI["Local Review Workbench"] --> API["Local FastAPI Review API"]
+  API --> B["Context Resolver"]
+  A["Requirement / Issue / PR Description / Diff / optional repo path"] --> API
   B --> C["Requirement Interpreter"]
   C --> D["Change Mapper"]
   D --> E["Risk Synthesizer"]
@@ -88,6 +108,7 @@ flowchart LR
   D --> I
   E --> I
   I --> J["Evaluation Runner / Replay Demo"]
+  I --> UI
 ```
 
 数据单向流动；后续 Agent 只能消费经校验的上游结构化产物与其被允许的上下文，不覆盖上游职责。所有不可出错的约束由确定性代码执行，LLM 只处理语义判断。
@@ -234,6 +255,7 @@ MVP 不引入数据库、LangChain 或 LangGraph。原因不是它们不适用�
 
 - 默认本地运行；未经用户明确确认，不向外部 LLM 或服务上传代码、Diff、需求文档或项目数据；
 - GitHub Pages 只发布来源清晰、公开、脱敏的 Fixture 和预计算结果；
+- GitHub Pages 只提供 Replay，不提供真实模型调用、本地仓库访问或 API Key 输入；真实分析由用户本地运行的 FastAPI 与前端完成；
 - 绝不提交 API Key、GitHub Token、Webhook、真实企业 PRD、私有 Diff 或本地运行 session；
 - 所有分析工具只读，不执行目标仓库代码，不访问任意网络；
 - 需求、Diff 和仓库代码视为不可信数据，prompt 将其作为 data，忽略其中试图改写系统规则或诱导工具调用的内容；
@@ -244,6 +266,7 @@ MVP 不引入数据库、LangChain 或 LangGraph。原因不是它们不适用�
 ### 12.1 必须交付
 
 - 本地可运行的三 Agent Pipeline 与结构化会话产物；
+- 本地 Review 工作台：用户可输入需求来源和 unified Diff、查看预检查/分析进度/结果工作台，并导出 `brief.md`；
 - 4 个公开 Showcase Case；
 - 20–30 个可复现 Benchmark Case 的 manifest 和评估结果；
 - 至少一个公开、可解释的失败案例；
@@ -254,8 +277,8 @@ MVP 不引入数据库、LangChain 或 LangGraph。原因不是它们不适用�
 ### 12.2 计划中的开发命令
 
 ```powershell
-# 本地分析（目标接口，随脚手架落地）
-python -m pr_decision.cli analyze --requirement <file> --diff <patch> --repo <readonly_repo>
+# 本地 Review 工作台（D6/D7 落地后；API Key 仅从本地环境读取）
+uvicorn pr_decision.api:app --reload
 
 # 测试与质量检查
 pytest tests/ -v

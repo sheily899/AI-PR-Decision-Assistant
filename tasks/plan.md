@@ -331,35 +331,55 @@ T1 真实 PR smoke 骨架
 **规模评级：** M  
 **预计：** 1.0 人日
 
-#### Deferred D6: FastAPI 本地适配
+#### Deferred D6a: 本地 Review API 与输入预检查
 
-**描述：** 为既有 Pipeline 增加薄 API。  
-**验收标准：** 与 CLI 产物一致；路径安全；接口测试通过。  
-**验证方式：** `pytest tests/test_api.py -v`。  
-**依赖：** Task 10  
-**涉及文件：** api、api models、tests  
-**规模评级：** M  
-**预计：** 0.5 人日
-
-#### Deferred D7: React Replay Demo
-
-**描述：** 使用预计算 JSON 展示需求、映射、证据和 Brief。  
-**验收标准：** Case 可切换；证据可定位；无在线模型。  
-**验证方式：** `npm run build --prefix web` 与浏览器手测。  
-**依赖：** D1  
-**涉及文件：** `web/package.json`、`web/src/App.tsx`、`web/src/components/CaseView.tsx`、`web/src/styles.css`、`web/public/demo-data.json`  
-**规模评级：** M  
+**描述：** 为真实交互定义稳定的本地 FastAPI 合同。`preflight` 只执行确定性输入校验与 Context Resolver；创建 Review 的接口只接受标题、描述、需求来源、unified Diff、可选本地只读仓库路径和本次远程模型授权，不接收内部 `RequirementSet`、Evidence、conflicts 或模型 Key。
+**验收标准：** 统一错误结构；有效 Diff 可得到 L1/L2/L3；缺失/非法 Diff 与未解决冲突返回 L0 且不调用模型；仓库路径经只读边界校验；浏览器请求中没有 API Key。
+**验证方式：** `pytest tests/test_api.py -v`；API contract tests 覆盖 L0-L3、路径逃逸与远程模型未授权。
+**依赖：** Task 10
+**涉及文件：** `src/pr_decision/api.py`、API Pydantic models、Context Resolver adapter、`tests/test_api.py`
+**规模评级：** M
 **预计：** 1.0 人日
 
-#### Deferred D8: Playwright 与静态部署
+#### Deferred D6b: 本地运行状态、Session 与报告下载
 
-**描述：** 为 Replay 加浏览器回归并部署 GitHub Pages。  
-**验收标准：** 核心 E2E 通过；静态构建成功；Pages 可访问。  
-**验证方式：** Playwright 与 Pages workflow。  
-**依赖：** D7  
-**涉及文件：** Playwright config、E2E spec、Pages workflow  
-**规模评级：** M  
-**预计：** 0.5 人日
+**描述：** 在不改变现有 Agent 职责的前提下，创建本地 Review 任务并将 Pipeline 产物落入 SessionStore。提供状态读取、阶段事件（SSE，轮询可降级）和 `brief.md` 下载；运行状态必须区分 waiting input、running、complete、conservative degradation 与 failed。
+**验收标准：** 从 API 发起的完整运行与 CLI/Pipeline 使用同一结构化产物和质量门禁；用户能在失败/降级后回到原输入；Session 中保留输入、三个 Agent 产物、trace、metrics 与 Brief；不执行被审查仓库代码。
+**验证方式：** API integration test 使用 FakeProvider；人工本地运行验证事件顺序、降级状态和 Brief 下载。
+**依赖：** D6a
+**涉及文件：** API service、Session adapter、event model、`tests/test_api.py`、`tests/test_session_store.py`
+**规模评级：** M
+**预计：** 1.0 人日
+
+#### Deferred D7a: React 新建 Review 与输入就绪度
+
+**描述：** 建立本地 Review 工作台的列表页和新建页。用户可添加多张需求来源卡片、粘贴/上传 Diff、填写可选只读仓库路径，并在提交前看到 L0-L3 与可用能力；不暴露 JSON 或内部 schema 字段。
+**验收标准：** 只有 Diff 可明确进入 L3；无效 Diff 不能提交；用户输入在 L0/网络失败时保留；远程模型运行前显示逐次授权提示；表单和错误可键盘访问。
+**验证方式：** `npm run build --prefix web`；组件测试覆盖输入状态；浏览器手测 320/768/1024/1440px。
+**依赖：** D6a
+**涉及文件：** `web/src/pages/ReviewList.tsx`、`web/src/pages/NewReview.tsx`、form components、API client、styles、前端 tests
+**规模评级：** M
+**预计：** 1.0 人日
+
+#### Deferred D7b: React 分析进度与结果工作台
+
+**描述：** 实现同一 Review 详情页的分析中和完成态：阶段时间线、概览、需求理解、代码映射、Review Focus、Evidence Diff 抽屉、可读 Trace 与 Brief 导出。视觉为克制的开发者审查界面，不做聊天页或通用 AI 卡片墙。
+**验收标准：** 不展示原始 JSON；Evidence 可定位至文件/行号/Diff 片段；P0/P1/P2 与 security severity 分离；limitations、L3 与 conservative degradation 明确可见；窄屏仍可查看代码证据。
+**验证方式：** `npm run build --prefix web`；组件测试覆盖 complete/degraded/failed；浏览器手测键盘导航和 evidence drawer。
+**依赖：** D6b、D7a
+**涉及文件：** `web/src/pages/ReviewDetail.tsx`、result components、Trace view、Diff drawer、styles、前端 tests
+**规模评级：** L（拆分为多个可独立测试组件）
+**预计：** 1.5 人日
+
+#### Deferred D8: Replay 复用、Playwright 与静态部署
+
+**描述：** 让公开预计算 Showcase 复用结果工作台的只读渲染器；为本地真实流程和 Replay 建立浏览器回归。GitHub Pages 仅部署无 Key、无在线模型、无本地仓库访问的 Replay。
+**验收标准：** Case 可切换、证据可定位、公开数据脱敏；本地 E2E 覆盖输入→预检查→分析状态→结果→Brief 下载；Pages 不包含 API Key、真实 session 或真实分析入口。
+**验证方式：** Playwright、`npm run build --prefix web`、Pages workflow。
+**依赖：** D7b、D1
+**涉及文件：** demo data adapter、Playwright config/spec、Pages workflow、README 运行说明
+**规模评级：** M
+**预计：** 1.0 人日
 
 ## Risks and Mitigations
 
