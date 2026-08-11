@@ -477,6 +477,10 @@ case-001 的 bytes/print、case-002 的 custom equality、case-004 的 ExitStack
   case-003、case-005–case-011 由主 Agent 在未查看这些 case 的 code-semantics 输出前完成；case-001、case-002、
   case-004 由只接收原始 Diff 的新鲜隔离 Agent 完成。validator 现报告 `11 frozen / 0 pending`；完整协议见
   `docs/code-semantics-labeling-protocol.md`。
+- 独立 n=11 运行（DeepSeek V4 Pro、固定 Requirement+Diff mapping）完成 11/11，产生 30 条候选。确定性的
+  evidence-location proxy 为 Ground Truth coverage 15/16（0.938）与 prediction alignment 20/30（0.667），
+  但 case-009 证明同一 hunk 的定位不等于语义命中，case-004 为零输出。因此该结果只支持“值得进行语义审计”，
+  不支持“语义质量已达标”或“Risk 将受益”；详见 `docs/code-semantics-evaluation-n11.md`。
 - 若后续真实工作台复验未达标或出现无关约束，停止该方向，不接入 Risk Synthesizer 或 n=11 评估；不得用增加样本量掩盖失败。
 
 #### 后果
