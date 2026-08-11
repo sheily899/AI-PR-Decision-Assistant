@@ -79,6 +79,8 @@ def test_fake_provider_calls_a_tool_then_returns_final_result() -> None:
         "schema_validation_failure_rate": 0.0,
         "repair_retries": 0,
         "repair_retry_rate": 0.0,
+        "tool_argument_repairs": 0,
+        "tool_argument_repair_rate": 0.0,
         "tool_calls": 1,
     }
     assert [event.action for event in result.trace] == ["call_tool", "final"]
@@ -246,7 +248,13 @@ def test_registered_tool_rejects_invalid_symbol_with_actionable_feedback() -> No
                     "tool_name": "find_callers",
                     "arguments": {"symbol": invalid_symbol},
                     "reason": "Inspect callers.",
-                }
+                },
+                {
+                    "action": "call_tool",
+                    "tool_name": "find_callers",
+                    "arguments": {"symbol": invalid_symbol},
+                    "reason": "The prior correction did not resolve the format error.",
+                },
             ]
         )
         result = ToolLoop(
@@ -268,6 +276,103 @@ def test_registered_tool_rejects_invalid_symbol_with_actionable_feedback() -> No
         tool_contract = provider.contexts[0][0]["content"]["tool_contracts"][0]
         assert tool_contract["correct_example"] == {"symbol": "url_for"}
         assert len(tool_contract["incorrect_examples"]) == 2
+
+
+def test_retries_invalid_tool_arguments_without_consuming_tool_call_budget() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "call_tool",
+                "tool_name": "find_callers",
+                "arguments": {"symbol": "StaticResource.url_for"},
+                "reason": "Inspect callers for the changed method.",
+            },
+            {
+                "action": "call_tool",
+                "tool_name": "find_callers",
+                "arguments": {"symbol": "url_for"},
+                "reason": "Retry with the bare identifier from the feedback.",
+            },
+            {
+                "action": "final",
+                "result": {"answer": "caller evidence collected"},
+                "reason": "The tool observation is sufficient.",
+            },
+        ]
+    )
+    loop = ToolLoop(
+        provider=provider,
+        tools={
+            "find_callers": RegisteredTool(
+                handler=lambda arguments: {"symbol": arguments["symbol"]},
+                contract=ToolArgumentContract(
+                    schema=FindCallersArgs,
+                    usage="symbol must be a bare Python identifier.",
+                    correct_example={"symbol": "url_for"},
+                    incorrect_examples=[],
+                ),
+            )
+        },
+        max_tool_calls=1,
+    )
+
+    result = loop.run({"task": "review StaticResource.url_for"})
+
+    assert result.status == "completed"
+    assert result.metrics.tool_calls == 1
+    assert result.metrics.tool_argument_repairs == 1
+    assert [event.policy_result for event in result.trace] == [
+        "rejected",
+        "accepted",
+        "accepted",
+    ]
+    assert result.trace[1].repair_retry is True
+    repair_context = provider.contexts[1][-1]
+    assert repair_context["type"] == "tool_argument_repair"
+    assert "StaticResource.url_for" in repair_context["content"]
+    assert '{"symbol": "url_for"}' in repair_context["content"]
+
+
+def test_degrades_after_one_invalid_tool_argument_repair_attempt() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "call_tool",
+                "tool_name": "find_callers",
+                "arguments": {"symbol": "StaticResource.url_for"},
+                "reason": "Inspect callers.",
+            },
+            {
+                "action": "call_tool",
+                "tool_name": "find_callers",
+                "arguments": {"symbol": "url_for()"},
+                "reason": "Attempted correction.",
+            },
+        ]
+    )
+    loop = ToolLoop(
+        provider=provider,
+        tools={
+            "find_callers": RegisteredTool(
+                handler=lambda arguments: {"unexpected": arguments},
+                contract=ToolArgumentContract(
+                    schema=FindCallersArgs,
+                    usage="symbol must be a bare Python identifier.",
+                    correct_example={"symbol": "url_for"},
+                    incorrect_examples=[],
+                ),
+            )
+        },
+    )
+
+    result = loop.run({"task": "review"})
+
+    assert result.status == "degraded"
+    assert result.metrics.tool_calls == 0
+    assert result.metrics.tool_argument_repairs == 1
+    assert len(provider.contexts) == 2
+    assert result.trace[1].repair_retry is True
+    assert "repair budget exhausted" in result.limitation
 
 
 def test_degrades_when_tool_budget_is_exhausted() -> None:

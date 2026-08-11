@@ -58,6 +58,8 @@ class ToolLoopMetrics(BaseModel):
     schema_validation_failure_rate: float = Field(ge=0.0, le=1.0)
     repair_retries: int = Field(ge=0)
     repair_retry_rate: float = Field(ge=0.0, le=1.0)
+    tool_argument_repairs: int = Field(default=0, ge=0)
+    tool_argument_repair_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     tool_calls: int = Field(ge=0)
 
 
@@ -78,15 +80,19 @@ class ToolLoop:
         provider: ModelProvider,
         tools: dict[str, ToolHandler | RegisteredTool],
         max_tool_calls: int = 3,
+        max_tool_argument_repairs: int = 1,
     ) -> None:
         if max_tool_calls < 0:
             raise ValueError("max_tool_calls must be non-negative")
+        if max_tool_argument_repairs < 0:
+            raise ValueError("max_tool_argument_repairs must be non-negative")
         self.provider = provider
         self.tools = {
             name: tool if isinstance(tool, RegisteredTool) else RegisteredTool(handler=tool)
             for name, tool in tools.items()
         }
         self.max_tool_calls = max_tool_calls
+        self.max_tool_argument_repairs = max_tool_argument_repairs
 
     def run(
         self,
@@ -96,7 +102,7 @@ class ToolLoop:
     ) -> ToolLoopResult:
         context = [{"type": "input", "content": _with_tool_contracts(initial_context, self.tools)}]
         trace: list[TraceEvent] = []
-        attempts = failures = retries = tool_calls = 0
+        attempts = failures = retries = tool_argument_repairs = tool_calls = 0
         next_attempt_is_repair = False
 
         while True:
@@ -129,7 +135,7 @@ class ToolLoop:
                         }
                     )
                     continue
-                return _result("degraded", None, "StructuredAction Schema repair failed.", trace, attempts, failures, retries, tool_calls)
+                return _result("degraded", None, "StructuredAction Schema repair failed.", trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
 
             repair_retry = next_attempt_is_repair
             next_attempt_is_repair = False
@@ -179,17 +185,18 @@ class ToolLoop:
                             attempts,
                             failures,
                             retries,
+                            tool_argument_repairs,
                             tool_calls,
                         )
                 else:
                     final_result = action.result
                 trace.append(_trace_for_final(action, len(trace) + 1, repair_retry, started))
-                return _result("completed", final_result, None, trace, attempts, failures, retries, tool_calls)
+                return _result("completed", final_result, None, trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
 
             rejection = self._policy_rejection(action, tool_calls)
             if rejection:
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
-                return _result("degraded", None, rejection, trace, attempts, failures, retries, tool_calls)
+                return _result("degraded", None, rejection, trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
 
             try:
                 registered_tool = self.tools[action.tool_name]
@@ -208,17 +215,42 @@ class ToolLoop:
                         detail,
                     )
                 )
-                return _result("degraded", None, detail, trace, attempts, failures, retries, tool_calls)
+                if tool_argument_repairs < self.max_tool_argument_repairs:
+                    tool_argument_repairs += 1
+                    next_attempt_is_repair = True
+                    context.append(
+                        {
+                            "type": "tool_argument_repair",
+                            "tool_name": action.tool_name,
+                            "content": (
+                                "Your previous tool arguments were rejected. Correct the "
+                                "arguments using this feedback, then return one valid "
+                                "project-defined StructuredAction. Validation error: " + detail
+                            ),
+                        }
+                    )
+                    continue
+                return _result(
+                    "degraded",
+                    None,
+                    "Tool argument repair budget exhausted. " + detail,
+                    trace,
+                    attempts,
+                    failures,
+                    retries,
+                    tool_argument_repairs,
+                    tool_calls,
+                )
             # Registered tools are boundary code; contain their failures as a safe degradation.
             except Exception as error:  # noqa: BLE001
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
-                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_calls)
+                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
             try:
                 tool_result = registered_tool.handler(validated_arguments)
             # Registered tools are boundary code; contain their failures as a safe degradation.
             except Exception as error:  # noqa: BLE001
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
-                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_calls)
+                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
             tool_calls += 1
             summary = _summarize(tool_result)
             trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "accepted", summary))
@@ -259,8 +291,8 @@ def _trace_for_call(action: CallToolAction, sequence: int, repair_retry: bool, s
     return TraceEvent(sequence=sequence, action="call_tool", tool_name=action.tool_name, arguments=action.arguments, reason=action.reason, schema_valid=True, repair_retry=repair_retry, policy_result=policy_result, tool_result_summary=summary, elapsed_ms=_elapsed_ms(started))
 
 
-def _result(status: Literal["completed", "degraded"], final_result: dict[str, Any] | None, limitation: str | None, trace: list[TraceEvent], attempts: int, failures: int, retries: int, tool_calls: int) -> ToolLoopResult:
-    return ToolLoopResult(status=status, final_result=final_result, limitation=limitation, trace=trace, metrics=ToolLoopMetrics(structured_action_attempts=attempts, schema_validation_failures=failures, schema_validation_failure_rate=_rate(failures, attempts), repair_retries=retries, repair_retry_rate=_rate(retries, attempts), tool_calls=tool_calls))
+def _result(status: Literal["completed", "degraded"], final_result: dict[str, Any] | None, limitation: str | None, trace: list[TraceEvent], attempts: int, failures: int, retries: int, tool_argument_repairs: int, tool_calls: int) -> ToolLoopResult:
+    return ToolLoopResult(status=status, final_result=final_result, limitation=limitation, trace=trace, metrics=ToolLoopMetrics(structured_action_attempts=attempts, schema_validation_failures=failures, schema_validation_failure_rate=_rate(failures, attempts), repair_retries=retries, repair_retry_rate=_rate(retries, attempts), tool_argument_repairs=tool_argument_repairs, tool_argument_repair_rate=_rate(tool_argument_repairs, attempts), tool_calls=tool_calls))
 
 
 def _summarize(value: Any) -> str:
