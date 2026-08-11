@@ -6,6 +6,7 @@ Session artifacts as the evaluation runner.  It never executes reviewed code.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from threading import Condition, RLock, Thread
@@ -19,12 +20,20 @@ from pr_decision.agents.requirement import RequirementInterpreter
 from pr_decision.agents.risk import RiskSynthesizer
 from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.model_provider import DeepSeekProvider, ModelProvider
-from pr_decision.models import DegradedContext, RequirementSource, ResolvedContext
+from pr_decision.models import (
+    DegradedContext,
+    MappingResult,
+    RequirementSet,
+    RequirementSource,
+    ResolvedContext,
+    RiskAssessment,
+)
 from pr_decision.session_store import (
     SessionStore,
     combine_tool_loop_metrics,
     renumber_trace_events,
 )
+from pr_decision.tool_trace import TraceEvent
 
 TaskStatus = Literal[
     "waiting_input", "running", "complete", "conservative_degradation", "failed"
@@ -53,6 +62,18 @@ class ReviewTaskSnapshot(BaseModel):
     safe_recommendations: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     brief_available: bool = False
+
+
+class ReviewArtifacts(BaseModel):
+    """Validated, read-only artifacts for a completed local Review."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requirement: RequirementSet
+    mapping: MappingResult
+    risk: RiskAssessment
+    patch: str
+    trace: list[TraceEvent] = Field(default_factory=list)
 
 
 class ReviewNotFoundError(KeyError):
@@ -139,6 +160,44 @@ class ReviewTaskService:
                 return self._brief_paths[review_id]
             except KeyError as error:
                 raise FileNotFoundError(review_id) from error
+
+    def artifacts(self, review_id: str) -> ReviewArtifacts | None:
+        """Load only this task's persisted, schema-validated result artifacts."""
+        with self._lock:
+            try:
+                snapshot = self._tasks[review_id]
+            except KeyError as error:
+                raise ReviewNotFoundError(review_id) from error
+            if snapshot.session_id is None:
+                return None
+            output_dir = self._sessions_root / snapshot.session_id
+
+        try:
+            requirement = RequirementSet.model_validate_json(
+                (output_dir / "requirement.json").read_text(encoding="utf-8")
+            )
+            mapping = MappingResult.model_validate_json(
+                (output_dir / "mapping.json").read_text(encoding="utf-8")
+            )
+            risk = RiskAssessment.model_validate_json(
+                (output_dir / "risk.json").read_text(encoding="utf-8")
+            )
+            patch = (output_dir / "input" / "change.patch").read_text(encoding="utf-8")
+            trace_path = output_dir / "tool-trace.jsonl"
+            trace = [
+                TraceEvent.model_validate(json.loads(line))
+                for line in trace_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+        except (OSError, ValueError) as error:
+            raise FileNotFoundError(review_id) from error
+        return ReviewArtifacts(
+            requirement=requirement,
+            mapping=mapping,
+            risk=risk,
+            patch=patch,
+            trace=trace,
+        )
 
     def _register(self, snapshot: ReviewTaskSnapshot, phase: str, message: str) -> None:
         with self._lock:

@@ -186,6 +186,29 @@ def test_create_review_runs_pipeline_persists_session_and_exposes_brief(
     assert "## Top Review Focus" in brief.text
 
 
+def test_completed_review_exposes_read_only_detail_artifacts_for_the_workbench(
+    review_client: TestClient,
+) -> None:
+    created = review_client.post(
+        "/api/reviews",
+        json={
+            "patch": VALID_PATCH,
+            "sources": [{"kind": "prd", "body": "Only administrators may refund."}],
+        },
+    )
+
+    detail = review_client.get(f"/api/reviews/{created.json()['reviewId']}/detail")
+
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["status"] == "complete"
+    assert body["requirements"][0]["statement"] == "Only administrators may refund an order."
+    assert body["mapping"]["claims"][0]["value"] == "refund now delegates to order.refund."
+    assert body["focus"] == []
+    assert body["events"][-1]["phase"] == "complete"
+    assert body["briefAvailable"] is True
+
+
 def test_create_review_keeps_invalid_input_in_waiting_input_without_calling_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

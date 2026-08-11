@@ -1,4 +1,6 @@
-import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+
+import { ReviewDetail } from "./ReviewDetail";
 
 type SourceKind = "prd" | "jira" | "tapd" | "feishu" | "github_issue" | "commit_message";
 type InputLevel = "L0" | "L1" | "L2" | "L3";
@@ -51,6 +53,19 @@ const LEVEL_COPY: Record<InputLevel, { title: string; detail: string }> = {
 };
 
 export function App() {
+  const [reviewRoute, setReviewRoute] = useState<string | null>(() => reviewIdFromHash());
+
+  useEffect(() => {
+    const syncRoute = () => setReviewRoute(reviewIdFromHash());
+    window.addEventListener("hashchange", syncRoute);
+    return () => window.removeEventListener("hashchange", syncRoute);
+  }, []);
+
+  if (reviewRoute) return <ReviewDetail reviewId={reviewRoute} onBack={() => { window.location.hash = "new-review"; }} />;
+  return <NewReview onReviewCreated={(reviewId) => { window.location.hash = `reviews/${reviewId}`; }} />;
+}
+
+function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) => void }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [patch, setPatch] = useState("");
@@ -62,7 +77,6 @@ export function App() {
   const [isChecking, setIsChecking] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createdReview, setCreatedReview] = useState<string | null>(null);
 
   const requestBody = useMemo(
     () => ({
@@ -90,7 +104,6 @@ export function App() {
   async function checkReadiness() {
     setIsChecking(true);
     setError(null);
-    setCreatedReview(null);
     try {
       const response = await fetch("/api/reviews/preflight", {
         method: "POST",
@@ -126,7 +139,7 @@ export function App() {
         throw await apiError(response);
       }
       const result = (await response.json()) as { reviewId: string };
-      setCreatedReview(result.reviewId);
+      onReviewCreated(result.reviewId);
     } catch (reason) {
       setError(messageFrom(reason));
     } finally {
@@ -136,7 +149,6 @@ export function App() {
 
   function addSource() {
     setPreflight(null);
-    setCreatedReview(null);
     setSources((current) => [
       ...current,
       { id: crypto.randomUUID(), kind: "prd", title: "", body: "" },
@@ -145,13 +157,11 @@ export function App() {
 
   function updateSource(id: string, update: Partial<RequirementSourceDraft>) {
     setPreflight(null);
-    setCreatedReview(null);
     setSources((current) => current.map((source) => (source.id === id ? { ...source, ...update } : source)));
   }
 
   function removeSource(id: string) {
     setPreflight(null);
-    setCreatedReview(null);
     setSources((current) => current.filter((source) => source.id !== id));
   }
 
@@ -230,7 +240,6 @@ export function App() {
             <ReadinessSummary preflight={preflight} isChecking={isChecking} />
             <button type="button" className="secondary-action" onClick={checkReadiness} disabled={isChecking}>{isChecking ? "Checking local context…" : "Check readiness"}</button>
             {error ? <p className="error-message" role="alert">{error}</p> : null}
-            {createdReview ? <div className="created-message" role="status"><strong>Review created</strong><span>Task {createdReview} was created locally. D7b adds its live analysis status and results.</span></div> : null}
             <div className="readiness-rule" />
             <p className="readiness-caption">The preflight never creates RequirementSet, Evidence, mappings, or risk conclusions. Those are produced only after a task begins.</p>
             <button type="submit" className="primary-action" disabled={!canStart}>{isStarting ? "Starting review…" : "Start review"}</button>
@@ -239,6 +248,11 @@ export function App() {
       </main>
     </div>
   );
+}
+
+function reviewIdFromHash(): string | null {
+  const match = window.location.hash.match(/^#reviews\/([^/]+)$/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 function SourceCard({

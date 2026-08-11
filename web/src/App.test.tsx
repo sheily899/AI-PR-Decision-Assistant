@@ -15,6 +15,7 @@ const VALID_PATCH = `diff --git a/service.py b/service.py
 describe("App", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.location.hash = "new-review";
   });
 
   it("sends only user-provided inputs to the local preflight endpoint", async () => {
@@ -108,8 +109,24 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Check readiness" }));
     await user.click(await screen.findByRole("button", { name: "Start review" }));
 
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/reviews", expect.objectContaining({ method: "POST" }));
-    expect(await screen.findByText(/Task review-123 was created locally/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/reviews", expect.objectContaining({ method: "POST" }));
+    expect(window.location.hash).toBe("#reviews/review-123");
+  });
+
+  it("routes a newly created review to its live detail workspace", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        inputLevel: "L3", capabilities: ["summarize_changes"], missingInformation: [], safeRecommendations: [],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ reviewId: "review-456", status: "running" }), { status: 202 }));
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH);
+    await user.click(screen.getByRole("button", { name: "Check readiness" }));
+    await user.click(await screen.findByRole("button", { name: "Start review" }));
+
+    expect(window.location.hash).toBe("#reviews/review-456");
   });
 
   it("requires a new readiness check after changing a requirement source", async () => {

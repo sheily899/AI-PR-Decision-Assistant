@@ -363,6 +363,8 @@ T1 真实 PR smoke 骨架
 
 #### Deferred D7b: React 分析进度与结果工作台
 
+**状态：** 已完成（2026-08-11）。本地详情 API 只读取并验证当前 Review 自己的持久化 Session artifacts；前端以轮询展示实时阶段，并在完成后以 reviewer-facing 视图呈现需求、映射、Focus、Evidence、Trace 和 Brief。失败、L0 等待输入及 conservative degradation 均不会伪装为成功结果。
+
 **描述：** 实现同一 Review 详情页的分析中和完成态：阶段时间线、概览、需求理解、代码映射、Review Focus、Evidence Diff 抽屉、可读 Trace 与 Brief 导出。视觉为克制的开发者审查界面，不做聊天页或通用 AI 卡片墙。
 **验收标准：** 不展示原始 JSON；Evidence 可定位至文件/行号/Diff 片段；P0/P1/P2 与 security severity 分离；limitations、L3 与 conservative degradation 明确可见；窄屏仍可查看代码证据。
 **验证方式：** `npm run build --prefix web`；组件测试覆盖 complete/degraded/failed；浏览器手测键盘导航和 evidence drawer。

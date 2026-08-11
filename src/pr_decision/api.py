@@ -11,9 +11,11 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pr_decision.context_resolver import ContextResolver, InvalidContextStateError
+from pr_decision.diff_parser import parse_unified_diff
 from pr_decision.models import ContextInput, DegradedContext, RequirementSource
 from pr_decision.path_guard import PathGuard, PathPolicyError
 from pr_decision.review_service import (
+    ReviewArtifacts,
     ReviewNotFoundError,
     ReviewTaskService,
     ReviewTaskSnapshot,
@@ -95,6 +97,76 @@ class ReviewTaskResponse(ApiModel):
     brief_available: bool = False
 
 
+class ReviewEventResponse(ApiModel):
+    sequence: int
+    status: str
+    phase: str
+    message: str
+
+
+class RequirementView(ApiModel):
+    requirement_id: str
+    statement: str
+    confidence: float
+    basis: str
+    acceptance_criteria: list[str] = Field(default_factory=list)
+
+
+class EvidenceView(ApiModel):
+    evidence_id: str
+    file_path: str
+    line_start: int
+    line_end: int
+    source: str
+    excerpt: str | None = None
+
+
+class MappingView(ApiModel):
+    claims: list[ClaimView] = Field(default_factory=list)
+    evidence: list[EvidenceView] = Field(default_factory=list)
+    coverage_status: str | None = None
+    omitted_files: list[str] = Field(default_factory=list)
+
+
+class ClaimView(ApiModel):
+    value: str
+    confidence: float
+    basis: str
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class FocusView(ApiModel):
+    focus_id: str
+    statement: str
+    confidence: float
+    basis: str
+    evidence_ids: list[str] = Field(default_factory=list)
+    reviewer_question: str
+    counter_evidence: list[str] = Field(default_factory=list)
+    review_status: str
+    attention_priority: str
+    security_severity: str
+
+
+class TraceView(ApiModel):
+    sequence: int
+    action: str | None = None
+    tool_name: str | None = None
+    reason: str | None = None
+    schema_valid: bool
+    repair_retry: bool
+    policy_result: str
+    tool_result_summary: str | None = None
+
+
+class ReviewDetailResponse(ReviewTaskResponse):
+    events: list[ReviewEventResponse] = Field(default_factory=list)
+    requirements: list[RequirementView] = Field(default_factory=list)
+    mapping: MappingView = Field(default_factory=MappingView)
+    focus: list[FocusView] = Field(default_factory=list)
+    trace: list[TraceView] = Field(default_factory=list)
+
+
 class ReviewApiError(Exception):
     def __init__(
         self,
@@ -165,6 +237,25 @@ def get_review(review_id: str) -> ReviewTaskResponse:
             message="The requested local Review task does not exist.",
             status_code=404,
         ) from error
+
+
+@app.get(
+    "/api/reviews/{review_id}/detail",
+    response_model=ReviewDetailResponse,
+    responses={404: {"model": ApiErrorResponse}},
+)
+def get_review_detail(review_id: str) -> ReviewDetailResponse:
+    try:
+        snapshot = _review_service().get(review_id)
+        artifacts = _review_service().artifacts(review_id)
+        events = _review_service().events(review_id)
+    except ReviewNotFoundError as error:
+        raise ReviewApiError(
+            code="REVIEW_NOT_FOUND",
+            message="The requested local Review task does not exist.",
+            status_code=404,
+        ) from error
+    return _detail_response(snapshot, artifacts, events)
 
 
 @app.get("/api/reviews/{review_id}/events", responses={404: {"model": ApiErrorResponse}})
@@ -310,6 +401,88 @@ def _review_service() -> ReviewTaskService:
 
 def _task_response(snapshot: ReviewTaskSnapshot) -> ReviewTaskResponse:
     return ReviewTaskResponse.model_validate(snapshot.model_dump())
+
+
+def _detail_response(
+    snapshot: ReviewTaskSnapshot,
+    artifacts: ReviewArtifacts | None,
+    events: list,
+) -> ReviewDetailResponse:
+    base = _task_response(snapshot).model_dump()
+    if artifacts is None:
+        return ReviewDetailResponse(
+            **base,
+            events=[ReviewEventResponse.model_validate(event.model_dump()) for event in events],
+        )
+    return ReviewDetailResponse(
+        **base,
+        events=[ReviewEventResponse.model_validate(event.model_dump()) for event in events],
+        requirements=[
+            RequirementView(
+                requirement_id=point.requirement_id,
+                statement=point.statement.value,
+                confidence=point.statement.confidence,
+                basis=point.statement.basis,
+                acceptance_criteria=[
+                    f"Given {item.given}; when {item.when}; then {item.then}."
+                    for item in point.acceptance_criteria
+                ],
+            )
+            for point in artifacts.requirement.points
+        ],
+        mapping=MappingView(
+            claims=[ClaimView.model_validate(claim.model_dump()) for claim in artifacts.mapping.claims],
+            evidence=[_evidence_view(item, artifacts.patch) for item in artifacts.mapping.evidence],
+            coverage_status=artifacts.mapping.coverage_status,
+            omitted_files=artifacts.mapping.omitted_files,
+        ),
+        focus=[
+            FocusView(
+                focus_id=item.focus_id,
+                statement=item.claim.value,
+                confidence=item.claim.confidence,
+                basis=item.claim.basis,
+                evidence_ids=item.claim.evidence_ids,
+                reviewer_question=item.reviewer_question,
+                counter_evidence=item.counter_evidence,
+                review_status=item.review_status,
+                attention_priority=item.attention_priority,
+                security_severity=item.security_severity,
+            )
+            for item in artifacts.risk.top_review_focus
+        ],
+        trace=[
+            TraceView(
+                sequence=item.sequence,
+                action=item.action,
+                tool_name=item.tool_name,
+                reason=item.reason,
+                schema_valid=item.schema_valid,
+                repair_retry=item.repair_retry,
+                policy_result=item.policy_result,
+                tool_result_summary=item.tool_result_summary,
+            )
+            for item in artifacts.trace
+        ],
+    )
+
+
+def _evidence_view(item, patch: str) -> EvidenceView:
+    excerpt = None
+    if item.source == "diff":
+        for hunk in parse_unified_diff(patch):
+            hunk_end = hunk.new_start + max(hunk.new_count - 1, 0)
+            if hunk.file_path == item.file_path and hunk.new_start <= item.line_end and hunk_end >= item.line_start:
+                excerpt = hunk.excerpt
+                break
+    return EvidenceView(
+        evidence_id=item.evidence_id,
+        file_path=item.file_path,
+        line_start=item.line_start,
+        line_end=item.line_end,
+        source=item.source,
+        excerpt=excerpt,
+    )
 
 
 def _error_response(
