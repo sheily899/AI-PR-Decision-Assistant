@@ -75,6 +75,11 @@ def parse_unified_diff(
             flush()
             current_file = None
             continue
+        if line.startswith("--- a/"):
+            # A deleted file has no `+++ b/...` target. Keep its safe old path
+            # so the deletion hunk remains a valid, attributable Diff record.
+            current_file = _safe_patch_path(line[6:])
+            continue
         if line.startswith("+++ b/"):
             current_file = _safe_patch_path(line[6:])
             continue

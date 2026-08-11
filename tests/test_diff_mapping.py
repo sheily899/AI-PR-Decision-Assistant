@@ -155,3 +155,20 @@ def test_parser_rejects_a_traversal_target_path() -> None:
 
     with pytest.raises(DiffParseError, match="safe relative path"):
         parse_unified_diff(malicious_patch)
+
+
+def test_parser_accepts_a_standard_deleted_file_hunk() -> None:
+    deleted_file_patch = """diff --git a/src/obsolete.py b/src/obsolete.py
+deleted file mode 100644
+--- a/src/obsolete.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-legacy_one()
+-legacy_two()
+"""
+
+    hunks = parse_unified_diff(deleted_file_patch)
+
+    assert hunks[0].file_path == "src/obsolete.py"
+    assert hunks[0].new_start == 0
+    assert hunks[0].new_count == 0
