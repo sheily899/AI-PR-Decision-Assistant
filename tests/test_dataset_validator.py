@@ -16,6 +16,8 @@ def test_showcase_manifest_freezes_eleven_complete_public_cases() -> None:
     assert report.case_ids == [f"case-{number:03d}" for number in range(1, 12)]
     assert report.distinct_repositories >= 3
     assert report.review_comments_in_inputs == 0
+    assert report.code_semantics_frozen_cases == 8
+    assert report.code_semantics_pending_cases == 3
 
 
 def test_validator_rejects_review_comment_leakage(tmp_path: Path) -> None:
@@ -55,6 +57,17 @@ def test_validator_rejects_incomplete_ground_truth(tmp_path: Path) -> None:
     case_path.write_text(json.dumps(case), encoding="utf-8")
 
     with pytest.raises(DatasetValidationError, match="ground truth"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_validator_rejects_frozen_code_semantics_outside_the_changed_diff(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-003.json").read_text(encoding="utf-8"))
+    case["ground_truth"]["code_semantics"]["constraints"][0]["line_start"] = 1
+    case["ground_truth"]["code_semantics"]["constraints"][0]["line_end"] = 1
+    case_path = tmp_path / "case-003.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="code semantics label must cite"):
         validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 

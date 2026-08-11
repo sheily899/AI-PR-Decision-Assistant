@@ -66,7 +66,24 @@
     "known_limitations": [
       "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
       "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
-    ]
+    ],
+    "code_semantics": {
+      "status": "blind_frozen",
+      "frozen_at": "2026-08-11",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": [
+        {
+          "constraint_id": "GT-CDC-001",
+          "statement": "Fish completion records use a comma-delimited type/value prefix and only append help after a tab, with embedded newlines escaped and tabs replaced.",
+          "file_path": "src/click/shell_completion.py",
+          "line_start": 423,
+          "line_end": 437,
+          "rationale": "The formatter returns a single Fish-compatible record and normalizes delimiter characters in help text."
+        }
+      ]
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",

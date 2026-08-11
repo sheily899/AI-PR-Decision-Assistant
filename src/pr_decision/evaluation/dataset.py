@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from pr_decision.diff_parser import DiffParseError, parse_unified_diff
 from pr_decision.models import StrictModel
@@ -69,11 +69,42 @@ class FocusLabel(StrictModel):
     evidence_ids: list[str] = Field(min_length=2)
 
 
+class CodeDerivedConstraintLabel(StrictModel):
+    """A frozen, Diff-only behavior label for the standalone semantic experiment."""
+
+    constraint_id: str = Field(pattern=r"^GT-CDC-[0-9]{3}$")
+    statement: str = Field(min_length=1)
+    file_path: str = Field(min_length=1)
+    line_start: int = Field(ge=1)
+    line_end: int = Field(ge=1)
+    rationale: str = Field(min_length=1)
+
+
+class CodeSemanticsAnnotation(StrictModel):
+    """Separates output-blind semantic labels from the original requirement labels."""
+
+    status: Literal["blind_frozen", "pending_blind_annotation"] = "pending_blind_annotation"
+    frozen_at: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    annotation_basis: list[Literal["initial_patch"]] = Field(default_factory=lambda: ["initial_patch"])
+    review_comments_used: Literal[False] = False
+    generated_outputs_used: Literal[False] = False
+    constraints: list[CodeDerivedConstraintLabel] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def require_complete_frozen_labels(self) -> CodeSemanticsAnnotation:
+        if self.status == "blind_frozen" and (self.frozen_at is None or not self.constraints):
+            raise ValueError("blind-frozen code semantics labels require a date and constraints")
+        if self.status == "pending_blind_annotation" and (self.frozen_at is not None or self.constraints):
+            raise ValueError("pending code semantics labels must not contain frozen constraints")
+        return self
+
+
 class GroundTruth(StrictModel):
     requirement_points: list[RequirementLabel] = Field(min_length=1)
     mapping: list[MappingLabel] = Field(min_length=1)
     review_focus: list[FocusLabel] = Field(min_length=1, max_length=3)
     known_limitations: list[str] = Field(min_length=1)
+    code_semantics: CodeSemanticsAnnotation = Field(default_factory=CodeSemanticsAnnotation)
 
 
 class FreezeRecord(StrictModel):
@@ -117,6 +148,8 @@ class DatasetValidationReport(StrictModel):
     case_ids: list[str]
     distinct_repositories: int
     review_comments_in_inputs: Literal[0] = 0
+    code_semantics_frozen_cases: int = Field(ge=0)
+    code_semantics_pending_cases: int = Field(ge=0)
 
 
 def load_validated_cases(manifest_path: Path) -> list[ShowcaseCase]:
@@ -155,6 +188,13 @@ def validate_manifest(manifest_path: Path) -> DatasetValidationReport:
         case_count=len(cases),
         case_ids=[case.case_id for case in cases],
         distinct_repositories=len({case.source.repo_url for case in cases}),
+        code_semantics_frozen_cases=sum(
+            case.ground_truth.code_semantics.status == "blind_frozen" for case in cases
+        ),
+        code_semantics_pending_cases=sum(
+            case.ground_truth.code_semantics.status == "pending_blind_annotation"
+            for case in cases
+        ),
     )
 
 
@@ -236,6 +276,25 @@ def _validate_case(entry: ManifestEntry, case: ShowcaseCase) -> None:
         if not cited & requirement_ids or not cited & mapping_ids:
             raise DatasetValidationError(
                 f"{case.case_id}: focus requires requirement and code evidence"
+            )
+    _validate_code_semantics_labels(case, hunks)
+
+
+def _validate_code_semantics_labels(case: ShowcaseCase, hunks: list) -> None:
+    annotation = case.ground_truth.code_semantics
+    if annotation.status != "blind_frozen":
+        return
+    for constraint in annotation.constraints:
+        if constraint.line_end < constraint.line_start:
+            raise DatasetValidationError(f"{case.case_id}: code semantics line range is invalid")
+        if not any(
+            hunk.file_path == constraint.file_path
+            and hunk.new_start <= constraint.line_start <= constraint.line_end
+            and constraint.line_end <= hunk.new_start + max(1, hunk.new_count) - 1
+            for hunk in hunks
+        ):
+            raise DatasetValidationError(
+                f"{case.case_id}: code semantics label must cite a changed Diff range"
             )
 
 

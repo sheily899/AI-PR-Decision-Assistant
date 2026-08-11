@@ -65,7 +65,24 @@
     "known_limitations": [
       "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
       "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
-    ]
+    ],
+    "code_semantics": {
+      "status": "blind_frozen",
+      "frozen_at": "2026-08-11",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": [
+        {
+          "constraint_id": "GT-CDC-001",
+          "statement": "StreamMixer finalization closes stderr, then stdout, then the shared output stream in that predictable order.",
+          "file_path": "src/click/testing.py",
+          "line_start": 99,
+          "line_end": 116,
+          "rationale": "The added destructor closes the embedded streams before the shared output object, matching the stated race-protection order."
+        }
+      ]
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",

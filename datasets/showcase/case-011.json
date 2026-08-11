@@ -77,7 +77,32 @@
       "The public PR body is empty; requirement detail is frozen from the title and initial patch before model execution.",
       "Review comments, the security advisory text, and generated model outputs were excluded from model input and Ground Truth.",
       "Repository code and exploit paths were not executed; security impact remains a conditional reviewer verification point."
-    ]
+    ],
+    "code_semantics": {
+      "status": "blind_frozen",
+      "frozen_at": "2026-08-11",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": [
+        {
+          "constraint_id": "GT-CDC-001",
+          "statement": "When follow_symlinks is enabled, static URL version lookup normalizes the unresolved path and verifies it remains relative to the static root before resolving it.",
+          "file_path": "aiohttp/web_urldispatcher.py",
+          "line_start": 573,
+          "line_end": 586,
+          "rationale": "The new follow-symlink branch calls normpath and relative_to on the unresolved path before resolve."
+        },
+        {
+          "constraint_id": "GT-CDC-002",
+          "statement": "Static request handling applies the same normalize-and-containment check before resolving a path when follow_symlinks is enabled.",
+          "file_path": "aiohttp/web_urldispatcher.py",
+          "line_start": 645,
+          "line_end": 657,
+          "rationale": "The request-path branch mirrors the containment check used by URL generation."
+        }
+      ]
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",

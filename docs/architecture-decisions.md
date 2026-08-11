@@ -473,6 +473,10 @@ case-001 的 bytes/print、case-002 的 custom equality、case-004 的 ExitStack
 - case-001、case-002、case-004 的已授权局部实测均产出受 schema 约束的独立结果，因此提供一个默认关闭的
   `includeCodeSemantics` opt-in：它新增一次模型调用，结果单独落盘为 `code-semantics.json`，只读地展示在 Detail
   API 的 `codeDerivedConstraints` 与 Brief 的实验小节中。该接入不改变 Risk 输入、Risk 输出或核心评估口径。
+- 为避免把已见模型输出反写为 Ground Truth，n=11 采用单独的 Diff-only `code_semantics` 标签契约和 validator。
+  当前 case-003、case-005–case-011 已完成 output-blind 冻结；case-001、case-002、case-004 因当前 agent 已见
+  实验输出，明确保持 `pending_blind_annotation`，等待未接触输出的独立标注者。完整协议见
+  `docs/code-semantics-labeling-protocol.md`。
 - 若后续真实工作台复验未达标或出现无关约束，停止该方向，不接入 Risk Synthesizer 或 n=11 评估；不得用增加样本量掩盖失败。
 
 #### 后果

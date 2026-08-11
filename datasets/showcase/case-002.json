@@ -61,7 +61,14 @@
     "known_limitations": [
       "The PR description only references issue #3298; detailed expected behavior is reconstructed from the initial patch and its regression test.",
       "Review comments and post-merge discussion are intentionally excluded from both input and Ground Truth."
-    ]
+    ],
+    "code_semantics": {
+      "status": "pending_blind_annotation",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": []
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",

@@ -65,7 +65,14 @@
     "known_limitations": [
       "The PR description is brief, so detailed compatibility expectations are inferred from the initial patch.",
       "No repository code or dataset files were executed; runtime binary compatibility remains a reviewer verification point."
-    ]
+    ],
+    "code_semantics": {
+      "status": "pending_blind_annotation",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": []
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",

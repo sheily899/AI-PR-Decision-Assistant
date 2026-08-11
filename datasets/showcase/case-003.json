@@ -65,7 +65,32 @@
     "known_limitations": [
       "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
       "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
-    ]
+    ],
+    "code_semantics": {
+      "status": "blind_frozen",
+      "frozen_at": "2026-08-11",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": [
+        {
+          "constraint_id": "GT-CDC-001",
+          "statement": "shutil is imported only inside code paths that need it, preserving lazy import behavior for progress rendering.",
+          "file_path": "src/click/_termui_impl.py",
+          "line_start": 247,
+          "line_end": 254,
+          "rationale": "The module-level import is removed and the import appears only under the autowidth branch before terminal-size use."
+        },
+        {
+          "constraint_id": "GT-CDC-002",
+          "statement": "Pager command lookup imports and calls shutil.which only after a non-empty command has been established.",
+          "file_path": "src/click/_termui_impl.py",
+          "line_start": 420,
+          "line_end": 432,
+          "rationale": "The hunk keeps the empty-command early return before the local import and changes the lookup to shutil.which."
+        }
+      ]
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",

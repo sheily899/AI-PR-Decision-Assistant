@@ -66,7 +66,24 @@
     "known_limitations": [
       "Ground Truth was frozen from the PR title, description, and initial patch before any model run.",
       "Review comments and generated model outputs were excluded; runtime behavior of the reviewed repository was not executed."
-    ]
+    ],
+    "code_semantics": {
+      "status": "blind_frozen",
+      "frozen_at": "2026-08-11",
+      "annotation_basis": ["initial_patch"],
+      "review_comments_used": false,
+      "generated_outputs_used": false,
+      "constraints": [
+        {
+          "constraint_id": "GT-CDC-001",
+          "statement": "Shell completion source and completion output are written as encoded bytes so Windows text streams do not translate LF to CRLF.",
+          "file_path": "src/click/shell_completion.py",
+          "line_start": 43,
+          "line_end": 55,
+          "rationale": "Both output paths encode the generated text before echoing it; the source path also disables an extra newline."
+        }
+      ]
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-09",
