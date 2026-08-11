@@ -8,9 +8,10 @@ It is deliberately separate from `datasets/showcase/`, the open-source-maintenan
 Neither manifest may be appended to the other during evaluation: they answer different questions
 and must report their metrics independently.
 
-The 11 cases here were frozen on 2026-08-12 before any model evaluation. Cases 001–007 are
+The 10 cases here were frozen on 2026-08-12 before any model evaluation. Cases 001–006 are
 L1 cases backed by the independently auditable source recorded in `input.requirement`; cases
-008–011 are L2 cases whose requirement input is the PR description. Every case excludes review
+007–010 are L2 cases whose requirement input is the PR description. Wagtail #13592 was excluded
+after the intake recheck found that its PR had closed without merging. Every case excludes review
 comments and generated outputs. Validate only this track with:
 
 ```powershell

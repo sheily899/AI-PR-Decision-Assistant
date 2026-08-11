@@ -3,37 +3,37 @@
   "case_id": "case-007",
   "source": {
     "repo_url": "https://github.com/wagtail/wagtail",
-    "pr_url": "https://github.com/wagtail/wagtail/pull/13592",
-    "base_sha": "3ae5870c81b332b6807d30d722bd0b8cf214dd26",
-    "head_sha": "7322f0b12d56653bb68555e5469427e7375a7011",
+    "pr_url": "https://github.com/wagtail/wagtail/pull/14460",
+    "base_sha": "84ef5ffd4af7e18b9876c98a32653b43c0f5c053",
+    "head_sha": "941677071c049890bc920ea47308e7f1edbe102d",
     "pr_state": "open",
     "license": {
       "spdx_id": "BSD-3-Clause",
       "name": "BSD 3-Clause License",
-      "url": "https://github.com/wagtail/wagtail/blob/7322f0b12d56653bb68555e5469427e7375a7011/LICENSE"
+      "url": "https://github.com/wagtail/wagtail/blob/941677071c049890bc920ea47308e7f1edbe102d/LICENSE"
     },
     "verified_at": "2026-08-12"
   },
-  "input_level": "L1",
+  "input_level": "L2",
   "size_bucket": "small",
   "scenario_tags": [
-    "approval_workflow",
-    "state_transition",
-    "revision_integrity"
+    "workflow_idempotency",
+    "concurrent_requests",
+    "state_transition"
   ],
   "input": {
     "requirement": {
-      "title": "Keep approval progress after saving an unchanged draft",
-      "description": "With reapproval-on-edit enabled, saving a draft with no content changes must not create a new revision that resets an in-progress approval workflow.",
-      "source_type": "github_issue",
-      "source_url": "https://github.com/wagtail/wagtail/issues/13563",
-      "source_content_verified": true
+      "title": "Guard concurrent workflow approval actions",
+      "description": "A duplicate approval POST or retry must not revert a just-published page to draft or crash after the workflow task has already completed.",
+      "source_type": "pr_description",
+      "source_url": null,
+      "source_content_verified": false
     },
-    "patch": "﻿diff --git a/wagtail/admin/views/pages/edit.py b/wagtail/admin/views/pages/edit.py\nindex 8766e1538a3d..6f23b0998936 100644\n--- a/wagtail/admin/views/pages/edit.py\n+++ b/wagtail/admin/views/pages/edit.py\n@@ -551,20 +551,21 @@ def save_action(self):\n         self.page = self.form.save(commit=not self.page.live)\n         self.subscription.save()\n \n-        # Save revision\n-        revision = self.page.save_revision(\n-            user=self.request.user,\n-            log_action=True,  # Always log the new revision on edit\n-            previous_revision=self.previous_revision,\n-            clean=False,\n-        )\n+        # Only save revision if there are content changes\n+        if self.has_content_changes:\n+            revision = self.page.save_revision(\n+                user=self.request.user,\n+                log_action=True,  # Always log the new revision on edit\n+                previous_revision=self.previous_revision,\n+                clean=False,\n+            )\n \n-        self.add_save_confirmation_message()\n+            if \"comments\" in self.form.formsets:\n+                changes = self.get_commenting_changes()\n+                self.log_commenting_changes(changes, revision)\n+                self.send_commenting_notifications(changes)\n \n-        if self.has_content_changes and \"comments\" in self.form.formsets:\n-            changes = self.get_commenting_changes()\n-            self.log_commenting_changes(changes, revision)\n-            self.send_commenting_notifications(changes)\n+        self.add_save_confirmation_message()\n \n         response = self.run_hook(\"after_edit_page\", self.request, self.page)\n         if response:\ndiff --git a/wagtail/tests/test_workflow.py b/wagtail/tests/test_workflow.py\nindex d5955dfaa400..965af91906c6 100644\n--- a/wagtail/tests/test_workflow.py\n+++ b/wagtail/tests/test_workflow.py\n@@ -319,6 +319,41 @@ def test_workflow_does_not_reset_when_new_revision_created_if_reapproval_turned_\n         self.assertNotEqual(task_state.task, task_1)\n         self.assertEqual(workflow_state.status, workflow_state.STATUS_APPROVED)\n \n+    @override_settings(WAGTAIL_WORKFLOW_REQUIRE_REAPPROVAL_ON_EDIT=True)\n+    def test_workflow_does_not_reset_when_saving_without_changes(self):\n+        \"\"\"\n+        Test that when WAGTAIL_WORKFLOW_REQUIRE_REAPPROVAL_ON_EDIT=True,\n+        the workflow does not reset if a user saves without making content changes.\n+        This simulates the bug scenario: approve to step 2, save draft (no changes),\n+        then approve - should complete workflow, not reset to step 1.\n+        \"\"\"\n+        data = self.start_workflow()\n+        workflow_state = data[\"workflow_state\"]\n+        task_2 = data[\"task_2\"]\n+        object = data[\"object\"]\n+\n+        # Approve first task to move to second task\n+        task_state = workflow_state.current_task_state\n+        task_state.task.on_action(task_state, user=None, action_name=\"approve\")\n+        workflow_state.refresh_from_db()\n+        self.assertEqual(workflow_state.current_task_state.task, task_2)\n+\n+        # Store the current revision - simulating \"Save draft\" without changes\n+        # In the actual bug scenario, a new revision would be created here\n+        # With the fix, no new revision should be created\n+        current_revision = object.get_latest_revision()\n+\n+        # Now approve the second task\n+        workflow_state.refresh_from_db()\n+        task_state = workflow_state.current_task_state\n+        task_state.task.on_action(task_state, user=None, action_name=\"approve\")\n+        workflow_state.refresh_from_db()\n+\n+        # Verify workflow completed successfully (not reset to task_1)\n+        self.assertEqual(workflow_state.status, WorkflowState.STATUS_APPROVED)\n+        object.refresh_from_db()\n+        self.assertEqual(object.live_revision, current_revision)\n+\n     def test_reject_workflow(self):\n         # test that TaskState is marked as rejected upon Task.on_action with action=reject\n         # and the WorkflowState as needs changes\n",
+    "patch": "﻿diff --git a/docs/releases/8.0.md b/docs/releases/8.0.md\nindex 2ae79540fad0..73efe525aa38 100644\n--- a/docs/releases/8.0.md\n+++ b/docs/releases/8.0.md\n@@ -39,6 +39,8 @@ Wagtail 8.0 introduces a new API transport layer at `/api/v3/`, built on [Django\n  * Use canonical URL for TED oEmbed provider (Marquis Nobles)\n  * Prevent stale content types from breaking audit log message formatting (Thibaud Colas)\n  * Prevent icons from capturing clicks inside buttons (Maciek Baron)\n+ * Prevent a crash and page revert when a workflow action POST arrives after the workflow was already completed by a concurrent request (Nick Moreton, Jakub Mastalerz)\n+ * Prevent duplicate workflow action POSTs from being submitted by adding a progress lock to direct-submit workflow buttons (Nick Moreton, Jakub Mastalerz)\n \n ### Documentation\n \ndiff --git a/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html b/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html\nindex de329f10b3b5..f64a90acad9c 100644\n--- a/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html\n+++ b/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html\n@@ -1,4 +1,18 @@\n-{% load wagtailadmin_tags %}\n-<button class=\"button\" data-workflow-action-name=\"{{ name }}\" {% if launch_modal %}data-workflow-action-modal-url=\"{% url 'wagtailadmin_pages:collect_workflow_action_data' page.id name current_task_state.id %}\"{% endif %}>\n-    {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n-</button>\n+{% load i18n wagtailadmin_tags %}\n+{% if launch_modal %}\n+    <button class=\"button\" data-workflow-action-name=\"{{ name }}\" data-workflow-action-modal-url=\"{% url 'wagtailadmin_pages:collect_workflow_action_data' page.id name current_task_state.id %}\">\n+        {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n+    </button>\n+{% else %}\n+    <button\n+        type=\"submit\"\n+        class=\"button button-longrunning\"\n+        data-workflow-action-name=\"{{ name }}\"\n+        data-controller=\"w-progress\"\n+        data-action=\"w-progress#activate\"\n+    >\n+        {% if icon_name %}{% icon name=icon_name classname=\"button-longrunning__icon\" %}{% endif %}\n+        {% icon name=\"spinner\" %}\n+        <em data-w-progress-target=\"label\">{{ label }}</em>\n+    </button>\n+{% endif %}\ndiff --git a/wagtail/admin/tests/test_workflows.py b/wagtail/admin/tests/test_workflows.py\nindex 734005fa2981..9a2908d6740c 100644\n--- a/wagtail/admin/tests/test_workflows.py\n+++ b/wagtail/admin/tests/test_workflows.py\n@@ -3184,6 +3184,38 @@ def test_workflow_action_valid_with_cancelled_workflow(self):\n             \"Edited Title\",\n         )\n \n+    def test_perform_workflow_action_race_condition_does_not_crash(self):\n+        \"\"\"\n+        https://github.com/wagtail/wagtail/issues/11235\n+\n+        When the workflow task disappears between workflow_action_is_valid()\n+        returning True and perform_workflow_action() executing (a duplicate-POST\n+        race), the view must redirect gracefully without raising AttributeError\n+        or reverting the just-published page to draft.\n+        \"\"\"\n+        workflow_state = self.object.current_workflow_state\n+        # Simulate the winning request: complete the task via the model API.\n+        workflow_state.current_task_state.approve(user=self.moderator)\n+        self.object.refresh_from_db()\n+        self.assertTrue(self.object.live)\n+        self.assertIsNone(self.object.current_workflow_task)\n+\n+        # Simulate the losing (duplicate) request. Mock workflow_action_is_valid\n+        # to return True, as it would have before the task was cleared.\n+        with mock.patch(\n+            \"wagtail.admin.views.pages.edit.EditView.workflow_action_is_valid\",\n+            return_value=True,\n+        ):\n+            response = self.post(\n+                \"workflow-action\",\n+                {\"workflow-action-name\": \"approve\"},\n+            )\n+\n+        self.assertEqual(response.status_code, 302)\n+        # The page must remain live — not reverted to draft by a stale form.save().\n+        self.object.refresh_from_db()\n+        self.assertTrue(self.object.live)\n+\n \n class TestApproveRejectSnippetWorkflow(\n     TestApproveRejectPageWorkflow, BaseSnippetWorkflowTests\ndiff --git a/wagtail/admin/views/generic/mixins.py b/wagtail/admin/views/generic/mixins.py\nindex b0bacf2b1e11..43d7b4cd32cf 100644\n--- a/wagtail/admin/views/generic/mixins.py\n+++ b/wagtail/admin/views/generic/mixins.py\n@@ -590,6 +590,11 @@ def cancel_workflow_action(self):\n         return None\n \n     def workflow_action_action(self):\n+        # Guard against duplicate POSTs racing the view: if the workflow task\n+        # has been completed by a concurrent request, skip gracefully.\n+        if not self.current_workflow_task:\n+            return None\n+\n         extra_workflow_data_json = self.request.POST.get(\n             \"workflow-action-extra-data\", \"{}\"\n         )\ndiff --git a/wagtail/admin/views/pages/edit.py b/wagtail/admin/views/pages/edit.py\nindex 4be6caac4b25..7556174bca52 100644\n--- a/wagtail/admin/views/pages/edit.py\n+++ b/wagtail/admin/views/pages/edit.py\n@@ -867,6 +867,17 @@ def restart_workflow_action(self):\n         return self.redirect_away()\n \n     def perform_workflow_action(self):\n+        # Guard against duplicate POSTs racing EditView: if the workflow task\n+        # is already gone (the concurrent winning request already completed the\n+        # workflow), redirect gracefully rather than reverting the just-published\n+        # page to draft or raising AttributeError on current_workflow_task.\n+        if not self.page.current_workflow_task:\n+            messages.info(\n+                self.request,\n+                _(\"This page has already been moderated.\"),\n+            )\n+            return self.redirect_away()\n+\n         self.page = self.form.save(commit=not self.page.live)\n         self.subscription.save()\n \ndiff --git a/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html b/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html\nindex 5a7f1c51510a..c079c544bf5e 100644\n--- a/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html\n+++ b/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html\n@@ -1,4 +1,18 @@\n-{% load wagtailadmin_tags %}\n-<button class=\"button\" data-workflow-action-name=\"{{ name }}\" {% if launch_modal %}data-workflow-action-modal-url=\"{{ url }}\"{% endif %}>\n-    {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n-</button>\n+{% load i18n wagtailadmin_tags %}\n+{% if launch_modal %}\n+    <button class=\"button\" data-workflow-action-name=\"{{ name }}\" data-workflow-action-modal-url=\"{{ url }}\">\n+        {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n+    </button>\n+{% else %}\n+    <button\n+        type=\"submit\"\n+        class=\"button button-longrunning\"\n+        data-workflow-action-name=\"{{ name }}\"\n+        data-controller=\"w-progress\"\n+        data-action=\"w-progress#activate\"\n+    >\n+        {% if icon_name %}{% icon name=icon_name classname=\"button-longrunning__icon\" %}{% endif %}\n+        {% icon name=\"spinner\" %}\n+        <em data-w-progress-target=\"label\">{{ label }}</em>\n+    </button>\n+{% endif %}\n",
     "input_sources": [
       "pr_title",
       "initial_patch",
-      "github_issue"
+      "pr_description"
     ],
     "review_comments_included": false,
     "generated_outputs_included": false
@@ -42,24 +42,24 @@
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "With reapproval-on-edit enabled, saving a draft with no content changes must not create a new revision that resets an in-progress approval workflow."
+        "statement": "A duplicate approval POST or retry must not revert a just-published page to draft or crash after the workflow task has already completed."
       }
     ],
     "mapping": [
       {
         "evidence_id": "GT-CODE-001",
         "file_path": "wagtail/admin/views/pages/edit.py",
-        "line_start": 551,
-        "line_end": 562,
+        "line_start": 867,
+        "line_end": 878,
         "requirement_evidence_ids": [
           "GT-REQ-001"
         ],
-        "summary": "Changes the page save flow to avoid creating a revision when the form has no content changes."
+        "summary": "Adds a workflow-task existence guard before saving or dispatching a page workflow action."
       }
     ],
     "review_focus": [
       {
-        "question": "Does the no-change guard preserve normal revision creation for genuine edits while keeping the current workflow task and approval history intact?",
+        "question": "Can two concurrent workflow actions still interleave between task completion and form save, producing a stale revision or an HTTP 500?",
         "evidence_ids": [
           "GT-REQ-001",
           "GT-CODE-001"
@@ -79,7 +79,7 @@
     "basis": [
       "pr_title",
       "initial_patch",
-      "github_issue"
+      "pr_description"
     ]
   }
 }

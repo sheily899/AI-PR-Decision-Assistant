@@ -32,7 +32,7 @@ SHA 均为 GitHub REST API 在 2026-08-12 返回的 PR `base.sha` 与 `head.sha`
 | B04 | Saleor / Python | 退款状态、数据完整性、API | L1 候选 | open | BSD-3-Clause |
 | B05 | NetBox / Python | 对象权限、API 写入安全 | L1 候选 | merged | Apache-2.0 |
 | B06 | Zulip / Python/TypeScript | 频道隐私、权限、安全 | L1 候选 | open | Apache-2.0 |
-| B07 | Wagtail / Python | 审批工作流、状态流转 | L1 候选 | open | BSD-3-Clause |
+| B07 | Wagtail / Python | 审批工作流、状态流转 | L1 候选，已剔除 | closed / unmerged | BSD-3-Clause |
 | B08 | Wagtail / Python | 审批幂等性、并发状态流转 | L2 | open | BSD-3-Clause |
 | B09 | pretix / Python | 部分付款与退款、状态流转 | L2 | merged | AGPL-3.0 + 附加条款 |
 | B10 | OpenProject / Ruby | 对象权限、可见性一致性 | 待核验（外部工单） | open | GPL-3.0 |
@@ -105,13 +105,13 @@ Click 的仓库偏倚。
 
 ### B07 — Wagtail：无内容改动的保存不应重置审批工作流
 
-- PR：[wagtail/wagtail#13592](https://github.com/wagtail/wagtail/pull/13592) — “Fix workflow reset when saving without changes”；open。
+- PR：[wagtail/wagtail#13592](https://github.com/wagtail/wagtail/pull/13592) — “Fix workflow reset when saving without changes”；在 2026-08-12 入库复核时为 closed 且未合并。
 - `base_sha`: `3ae5870c81b332b6807d30d722bd0b8cf214dd26`
 - `head_sha`: `7322f0b12d56653bb68555e5469427e7375a7011`
 - License：BSD-3-Clause。
 - 语义：**审批工作流 + 状态流转**。
 - 独立来源：[Wagtail Issue #13563](https://github.com/wagtail/wagtail/issues/13563)。它列出三步审批、保存未改动 draft 后再 approve 的复现，并明确期望是发布/进入下一步而非回到第一步；同时解释“无用户可见内容变化不应产生新 revision”的业务直觉。
-- L1 判断：**L1 候选**。适合评估精细状态语义，而非一般 UI 崩溃修复。
+- L1 判断：**L1 候选，但本轮已剔除**。其来源仍适合评估精细状态语义；但由于 PR 已关闭且未合并，不将其作为当前可复现 Benchmark case。
 
 ### B08 — Wagtail：重复审批请求的并发/幂等保护
 
