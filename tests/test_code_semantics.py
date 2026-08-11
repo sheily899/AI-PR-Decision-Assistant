@@ -1,3 +1,8 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from pr_decision.agents.change_mapper import ChangeMapper
 from pr_decision.agents.code_semantics import CodeSemanticReconciler
 from pr_decision.model_provider import FakeProvider
@@ -109,3 +114,37 @@ def test_reconciler_rejects_a_requirement_source_as_code_constraint_evidence() -
     assert result.constraints[0].statement.evidence_ids == ["EV-HUNK-001"]
     assert result.metrics.repair_retries == 1
     assert result.trace[0].failure_category == "final_output_contract"
+
+
+def test_cli_requires_explicit_consent_before_loading_the_remote_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from pr_decision import cli
+
+    case_path = tmp_path / "case.json"
+    case_path.write_text(json.dumps({"input": {"patch": PATCH}}), encoding="utf-8")
+    mapping_path = tmp_path / "mapping.json"
+    mapping = ChangeMapper(provider=FakeProvider([_mapping_action()])).run(
+        requirements=_requirements(), patch=PATCH, input_level="L2", max_tokens=100
+    ).mapping
+    assert mapping is not None
+    mapping_path.write_text(mapping.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        cli,
+        "DeepSeekProvider",
+        lambda **_: pytest.fail("provider must not be created without consent"),
+    )
+
+    with pytest.raises(SystemExit):
+        cli.main(
+            [
+                "reconcile-code-semantics",
+                "--case",
+                str(case_path),
+                "--mapping",
+                str(mapping_path),
+                "--output",
+                str(tmp_path / "output"),
+            ]
+        )
+    assert "--remote-consent" in capsys.readouterr().err
