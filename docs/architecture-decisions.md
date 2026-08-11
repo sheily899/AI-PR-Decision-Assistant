@@ -320,6 +320,37 @@ Brief 必须控制在一屏到两屏，固定顺序：
 
 ## 13. Architecture Decision Records
 
+### ADR-008：区分评估 case 的来源等级与运行有效等级
+
+**状态：** Accepted
+**日期：** 2026-08-11
+
+#### 背景与决策
+
+n=11 冻结公开 case 的来源 provenance 都是 L2：它们携带 PR 标题/描述形式的需求文本与
+Diff。核心消融从同一 case 生成 Requirement+Diff 和 Diff-only 两个 session。此前
+Diff-only 虽移除了作者 requirement 文本，却仍把来源 L2 传给 Change Mapper 和 session
+manifest，混淆了“原始 case 来自 L2”与“本次运行拥有 L2 上下文”。
+
+有效 Diff 且无未解决冲突不是 L0；没有作者 requirement 的 Diff-only 运行应为 L3。
+因此 `input_level` 记录 session 的有效运行等级，新增可选 `source_input_level` 保留冻结
+case 的来源等级：Diff-only 为 L3/L2，Requirement+Diff 为 L2/L2。数据集 case 的 L2
+标注不改写，11 个配对 case 也不被误计为 22 个独立样本。
+
+#### 重跑结果与边界
+
+修复后重新生成 22 个 session。聚合指标为：
+
+| 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity |
+|---|---:|---:|---:|---:|
+| Diff-only（L3） | 0.025 | 0.388 | 0.019 | 1.000 |
+| Requirement+Diff（L2） | 0.245 | 0.662 | 0.167 | 1.000 |
+
+本轮记录 7 次 accepted Change Mapper 工具调用，包含 1 次 `find_callers`。这证明工具可参与
+正确的 L3/L2 基线，但不是 no-tools 对照；Provider 未固定 seed/模型版本，不能把与旧重跑
+的数值差异归因于工具或标签修正本身。核心结论仍为 `not_supported`，n=11 仍只构成方向性
+证据。旧的错误 L2 标注重跑保留作审计，不再作为最终 L3 基线。
+
 ### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
 
 **状态：** Accepted
