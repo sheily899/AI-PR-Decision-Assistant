@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "case_id": "case-008",
+  "source": {
+    "repo_url": "https://github.com/wagtail/wagtail",
+    "pr_url": "https://github.com/wagtail/wagtail/pull/14460",
+    "base_sha": "84ef5ffd4af7e18b9876c98a32653b43c0f5c053",
+    "head_sha": "941677071c049890bc920ea47308e7f1edbe102d",
+    "pr_state": "open",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/wagtail/wagtail/blob/941677071c049890bc920ea47308e7f1edbe102d/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "workflow_idempotency",
+    "concurrent_requests",
+    "state_transition"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Guard concurrent workflow approval actions",
+      "description": "A duplicate approval POST or retry must not revert a just-published page to draft or crash after the workflow task has already completed.",
+      "source_type": "pr_description",
+      "source_url": null,
+      "source_content_verified": false
+    },
+    "patch": "﻿diff --git a/docs/releases/8.0.md b/docs/releases/8.0.md\nindex 2ae79540fad0..73efe525aa38 100644\n--- a/docs/releases/8.0.md\n+++ b/docs/releases/8.0.md\n@@ -39,6 +39,8 @@ Wagtail 8.0 introduces a new API transport layer at `/api/v3/`, built on [Django\n  * Use canonical URL for TED oEmbed provider (Marquis Nobles)\n  * Prevent stale content types from breaking audit log message formatting (Thibaud Colas)\n  * Prevent icons from capturing clicks inside buttons (Maciek Baron)\n+ * Prevent a crash and page revert when a workflow action POST arrives after the workflow was already completed by a concurrent request (Nick Moreton, Jakub Mastalerz)\n+ * Prevent duplicate workflow action POSTs from being submitted by adding a progress lock to direct-submit workflow buttons (Nick Moreton, Jakub Mastalerz)\n \n ### Documentation\n \ndiff --git a/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html b/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html\nindex de329f10b3b5..f64a90acad9c 100644\n--- a/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html\n+++ b/wagtail/admin/templates/wagtailadmin/pages/action_menu/workflow_menu_item.html\n@@ -1,4 +1,18 @@\n-{% load wagtailadmin_tags %}\n-<button class=\"button\" data-workflow-action-name=\"{{ name }}\" {% if launch_modal %}data-workflow-action-modal-url=\"{% url 'wagtailadmin_pages:collect_workflow_action_data' page.id name current_task_state.id %}\"{% endif %}>\n-    {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n-</button>\n+{% load i18n wagtailadmin_tags %}\n+{% if launch_modal %}\n+    <button class=\"button\" data-workflow-action-name=\"{{ name }}\" data-workflow-action-modal-url=\"{% url 'wagtailadmin_pages:collect_workflow_action_data' page.id name current_task_state.id %}\">\n+        {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n+    </button>\n+{% else %}\n+    <button\n+        type=\"submit\"\n+        class=\"button button-longrunning\"\n+        data-workflow-action-name=\"{{ name }}\"\n+        data-controller=\"w-progress\"\n+        data-action=\"w-progress#activate\"\n+    >\n+        {% if icon_name %}{% icon name=icon_name classname=\"button-longrunning__icon\" %}{% endif %}\n+        {% icon name=\"spinner\" %}\n+        <em data-w-progress-target=\"label\">{{ label }}</em>\n+    </button>\n+{% endif %}\ndiff --git a/wagtail/admin/tests/test_workflows.py b/wagtail/admin/tests/test_workflows.py\nindex 734005fa2981..9a2908d6740c 100644\n--- a/wagtail/admin/tests/test_workflows.py\n+++ b/wagtail/admin/tests/test_workflows.py\n@@ -3184,6 +3184,38 @@ def test_workflow_action_valid_with_cancelled_workflow(self):\n             \"Edited Title\",\n         )\n \n+    def test_perform_workflow_action_race_condition_does_not_crash(self):\n+        \"\"\"\n+        https://github.com/wagtail/wagtail/issues/11235\n+\n+        When the workflow task disappears between workflow_action_is_valid()\n+        returning True and perform_workflow_action() executing (a duplicate-POST\n+        race), the view must redirect gracefully without raising AttributeError\n+        or reverting the just-published page to draft.\n+        \"\"\"\n+        workflow_state = self.object.current_workflow_state\n+        # Simulate the winning request: complete the task via the model API.\n+        workflow_state.current_task_state.approve(user=self.moderator)\n+        self.object.refresh_from_db()\n+        self.assertTrue(self.object.live)\n+        self.assertIsNone(self.object.current_workflow_task)\n+\n+        # Simulate the losing (duplicate) request. Mock workflow_action_is_valid\n+        # to return True, as it would have before the task was cleared.\n+        with mock.patch(\n+            \"wagtail.admin.views.pages.edit.EditView.workflow_action_is_valid\",\n+            return_value=True,\n+        ):\n+            response = self.post(\n+                \"workflow-action\",\n+                {\"workflow-action-name\": \"approve\"},\n+            )\n+\n+        self.assertEqual(response.status_code, 302)\n+        # The page must remain live — not reverted to draft by a stale form.save().\n+        self.object.refresh_from_db()\n+        self.assertTrue(self.object.live)\n+\n \n class TestApproveRejectSnippetWorkflow(\n     TestApproveRejectPageWorkflow, BaseSnippetWorkflowTests\ndiff --git a/wagtail/admin/views/generic/mixins.py b/wagtail/admin/views/generic/mixins.py\nindex b0bacf2b1e11..43d7b4cd32cf 100644\n--- a/wagtail/admin/views/generic/mixins.py\n+++ b/wagtail/admin/views/generic/mixins.py\n@@ -590,6 +590,11 @@ def cancel_workflow_action(self):\n         return None\n \n     def workflow_action_action(self):\n+        # Guard against duplicate POSTs racing the view: if the workflow task\n+        # has been completed by a concurrent request, skip gracefully.\n+        if not self.current_workflow_task:\n+            return None\n+\n         extra_workflow_data_json = self.request.POST.get(\n             \"workflow-action-extra-data\", \"{}\"\n         )\ndiff --git a/wagtail/admin/views/pages/edit.py b/wagtail/admin/views/pages/edit.py\nindex 4be6caac4b25..7556174bca52 100644\n--- a/wagtail/admin/views/pages/edit.py\n+++ b/wagtail/admin/views/pages/edit.py\n@@ -867,6 +867,17 @@ def restart_workflow_action(self):\n         return self.redirect_away()\n \n     def perform_workflow_action(self):\n+        # Guard against duplicate POSTs racing EditView: if the workflow task\n+        # is already gone (the concurrent winning request already completed the\n+        # workflow), redirect gracefully rather than reverting the just-published\n+        # page to draft or raising AttributeError on current_workflow_task.\n+        if not self.page.current_workflow_task:\n+            messages.info(\n+                self.request,\n+                _(\"This page has already been moderated.\"),\n+            )\n+            return self.redirect_away()\n+\n         self.page = self.form.save(commit=not self.page.live)\n         self.subscription.save()\n \ndiff --git a/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html b/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html\nindex 5a7f1c51510a..c079c544bf5e 100644\n--- a/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html\n+++ b/wagtail/snippets/templates/wagtailsnippets/snippets/action_menu/workflow_menu_item.html\n@@ -1,4 +1,18 @@\n-{% load wagtailadmin_tags %}\n-<button class=\"button\" data-workflow-action-name=\"{{ name }}\" {% if launch_modal %}data-workflow-action-modal-url=\"{{ url }}\"{% endif %}>\n-    {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n-</button>\n+{% load i18n wagtailadmin_tags %}\n+{% if launch_modal %}\n+    <button class=\"button\" data-workflow-action-name=\"{{ name }}\" data-workflow-action-modal-url=\"{{ url }}\">\n+        {% if icon_name %}{% icon name=icon_name %}{% endif %}{{ label }}\n+    </button>\n+{% else %}\n+    <button\n+        type=\"submit\"\n+        class=\"button button-longrunning\"\n+        data-workflow-action-name=\"{{ name }}\"\n+        data-controller=\"w-progress\"\n+        data-action=\"w-progress#activate\"\n+    >\n+        {% if icon_name %}{% icon name=icon_name classname=\"button-longrunning__icon\" %}{% endif %}\n+        {% icon name=\"spinner\" %}\n+        <em data-w-progress-target=\"label\">{{ label }}</em>\n+    </button>\n+{% endif %}\n",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "A duplicate approval POST or retry must not revert a just-published page to draft or crash after the workflow task has already completed."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "wagtail/admin/views/pages/edit.py",
+        "line_start": 867,
+        "line_end": 878,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Adds a workflow-task existence guard before saving or dispatching a page workflow action."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Can two concurrent workflow actions still interleave between task completion and form save, producing a stale revision or an HTTP 500?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ]
+  }
+}

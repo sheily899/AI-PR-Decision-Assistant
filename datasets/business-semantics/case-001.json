@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "case_id": "case-001",
+  "source": {
+    "repo_url": "https://github.com/django/django",
+    "pr_url": "https://github.com/django/django/pull/19405",
+    "base_sha": "5e06b970956af4854e970e74990cb971ba31c96b",
+    "head_sha": "538c5564e21d02fa76046f75b1f8dac58241c4f1",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/django/django/blob/538c5564e21d02fa76046f75b1f8dac58241c4f1/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L1",
+  "size_bucket": "medium",
+  "scenario_tags": [
+    "permission_consistency",
+    "model_rename",
+    "data_integrity"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Rename model permissions with a renamed model",
+      "description": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity.",
+      "source_type": "design_doc",
+      "source_url": "https://code.djangoproject.com/ticket/27489",
+      "source_content_verified": true
+    },
+    "patch": "﻿diff --git a/django/contrib/auth/apps.py b/django/contrib/auth/apps.py\nindex ad6f81680909..eeba5b7e138b 100644\n--- a/django/contrib/auth/apps.py\n+++ b/django/contrib/auth/apps.py\n@@ -1,12 +1,12 @@\n from django.apps import AppConfig\n from django.core import checks\n from django.db.models.query_utils import DeferredAttribute\n-from django.db.models.signals import post_migrate\n+from django.db.models.signals import post_migrate, pre_migrate\n from django.utils.translation import gettext_lazy as _\n \n from . import get_user_model\n from .checks import check_middleware, check_models_permissions, check_user_model\n-from .management import create_permissions\n+from .management import create_permissions, rename_permissions\n from .signals import user_logged_in\n \n \n@@ -20,6 +20,11 @@ def ready(self):\n             create_permissions,\n             dispatch_uid=\"django.contrib.auth.management.create_permissions\",\n         )\n+        pre_migrate.connect(\n+            rename_permissions,\n+            dispatch_uid=\"django.contrib.auth.management.rename_permissions\",\n+        )\n+\n         last_login_field = getattr(get_user_model(), \"last_login\", None)\n         # Register the handler only if UserModel.last_login is a field.\n         if isinstance(last_login_field, DeferredAttribute):\ndiff --git a/django/contrib/auth/management/__init__.py b/django/contrib/auth/management/__init__.py\nindex e816357b2b06..40ada52e29df 100644\n--- a/django/contrib/auth/management/__init__.py\n+++ b/django/contrib/auth/management/__init__.py\n@@ -9,7 +9,9 @@\n from django.contrib.auth import get_permission_codename\n from django.contrib.contenttypes.management import create_contenttypes\n from django.core import exceptions\n-from django.db import DEFAULT_DB_ALIAS, router\n+from django.db import DEFAULT_DB_ALIAS, migrations, router, transaction\n+from django.db.utils import IntegrityError\n+from django.utils.text import camel_case_to_spaces\n \n \n def _get_all_permissions(opts):\n@@ -108,6 +110,84 @@ def create_permissions(\n             print(\"Adding permission '%s'\" % perm)\n \n \n+class RenamePermission(migrations.RunPython):\n+    def __init__(self, app_label, old_model, new_model):\n+        self.app_label = app_label\n+        self.old_model = old_model\n+        self.new_model = new_model\n+        super(RenamePermission, self).__init__(\n+            self.rename_forward, self.rename_backward\n+        )\n+\n+    def _rename(self, apps, schema_editor, old_model, new_model):\n+        ContentType = apps.get_model(\"contenttypes\", \"ContentType\")\n+        # Use the live Permission model instead of the frozen one, since frozen\n+        # models do not retain foreign key constraints.\n+        from django.contrib.auth.models import Permission\n+\n+        db = schema_editor.connection.alias\n+        ctypes = ContentType.objects.filter(\n+            app_label=self.app_label, model__icontains=old_model.lower()\n+        )\n+        for permission in Permission.objects.filter(\n+            content_type_id__in=ctypes.values(\"id\")\n+        ):\n+            prefix = permission.codename.split(\"_\")[0]\n+            default_verbose_name = camel_case_to_spaces(new_model)\n+\n+            new_codename = f\"{prefix}_{new_model.lower()}\"\n+            new_name = f\"Can {prefix} {default_verbose_name}\"\n+\n+            if permission.codename != new_codename or permission.name != new_name:\n+                permission.codename = new_codename\n+                permission.name = new_name\n+                try:\n+                    with transaction.atomic(using=db):\n+                        permission.save(update_fields={\"name\", \"codename\"})\n+                except IntegrityError:\n+                    pass\n+\n+    def rename_forward(self, apps, schema_editor):\n+        self._rename(apps, schema_editor, self.old_model, self.new_model)\n+\n+    def rename_backward(self, apps, schema_editor):\n+        self._rename(apps, schema_editor, self.new_model, self.old_model)\n+\n+\n+def rename_permissions(\n+    plan,\n+    verbosity=2,\n+    interactive=True,\n+    using=DEFAULT_DB_ALIAS,\n+    apps=global_apps,\n+    **kwargs,\n+):\n+    \"\"\"\n+    Insert a `RenamePermissionType` operation after every planned `RenameModel`\n+    operation.\n+    \"\"\"\n+    try:\n+        Permission = apps.get_model(\"auth\", \"Permission\")\n+    except LookupError:\n+        return\n+    else:\n+        if not router.allow_migrate_model(using, Permission):\n+            return\n+\n+    for migration, backward in plan:\n+        inserts = []\n+        for index, operation in enumerate(migration.operations):\n+            if isinstance(operation, migrations.RenameModel):\n+                operation = RenamePermission(\n+                    migration.app_label,\n+                    operation.old_name,\n+                    operation.new_name,\n+                )\n+                inserts.append((index + 1, operation))\n+        for inserted, (index, operation) in enumerate(inserts):\n+            migration.operations.insert(inserted + index, operation)\n+\n+\n def get_system_username():\n     \"\"\"\n     Return the current system user's username, or an empty string if the\ndiff --git a/tests/auth_tests/operations_migrations/0001_initial.py b/tests/auth_tests/operations_migrations/0001_initial.py\nnew file mode 100644\nindex 000000000000..49a475653c1c\n--- /dev/null\n+++ b/tests/auth_tests/operations_migrations/0001_initial.py\n@@ -0,0 +1,14 @@\n+from django.db import migrations, models\n+\n+\n+class Migration(migrations.Migration):\n+    initial = True\n+\n+    operations = [\n+        migrations.CreateModel(\n+            name=\"OldModel\",\n+            fields=[\n+                (\"id\", models.AutoField(primary_key=True)),\n+            ],\n+        ),\n+    ]\ndiff --git a/tests/auth_tests/operations_migrations/0002_rename_oldmodel_to_newmodel.py b/tests/auth_tests/operations_migrations/0002_rename_oldmodel_to_newmodel.py\nnew file mode 100644\nindex 000000000000..a23761e8fdeb\n--- /dev/null\n+++ b/tests/auth_tests/operations_migrations/0002_rename_oldmodel_to_newmodel.py\n@@ -0,0 +1,14 @@\n+from django.db import migrations\n+\n+\n+class Migration(migrations.Migration):\n+    dependencies = [\n+        (\"auth_tests\", \"0001_initial\"),\n+    ]\n+\n+    operations = [\n+        migrations.RenameModel(\n+            old_name=\"OldModel\",\n+            new_name=\"NewModel\",\n+        ),\n+    ]\ndiff --git a/tests/auth_tests/operations_migrations/__init__.py b/tests/auth_tests/operations_migrations/__init__.py\nnew file mode 100644\nindex 000000000000..e69de29bb2d1\ndiff --git a/tests/auth_tests/test_management.py b/tests/auth_tests/test_management.py\nindex 0701ac2d68ed..7e8d01cbce12 100644\n--- a/tests/auth_tests/test_management.py\n+++ b/tests/auth_tests/test_management.py\n@@ -7,15 +7,21 @@\n from unittest import mock\n \n from django.apps import apps\n+from django.conf import settings\n from django.contrib.auth import get_permission_codename, management\n-from django.contrib.auth.management import create_permissions, get_default_username\n+from django.contrib.auth.management import (\n+    RenamePermission,\n+    create_permissions,\n+    get_default_username,\n+)\n from django.contrib.auth.management.commands import changepassword, createsuperuser\n from django.contrib.auth.models import Group, Permission, User\n from django.contrib.contenttypes.models import ContentType\n from django.core.management import call_command\n from django.core.management.base import CommandError\n-from django.db import migrations\n+from django.db import migrations, models\n from django.test import TestCase, override_settings\n+from django.test.testcases import TransactionTestCase\n from django.utils.translation import gettext_lazy as _\n \n from .models import (\n@@ -1528,6 +1534,174 @@ def test_permission_with_proxy_content_type_created(self):\n         )\n \n \n+@override_settings(\n+    MIGRATION_MODULES=dict(\n+        settings.MIGRATION_MODULES,\n+        auth_tests=\"auth_tests.operations_migrations\",\n+    ),\n+)\n+class PermissionRenameOperationsTests(TransactionTestCase):\n+    available_apps = [\n+        \"django.contrib.contenttypes\",\n+        \"django.contrib.auth\",\n+        \"auth_tests\",\n+    ]\n+\n+    def setUp(self):\n+        app_config = apps.get_app_config(\"auth_tests\")\n+        models.signals.post_migrate.connect(\n+            self.assertOperationsInjected, sender=app_config\n+        )\n+        self.addCleanup(\n+            models.signals.post_migrate.disconnect,\n+            self.assertOperationsInjected,\n+            sender=app_config,\n+        )\n+\n+    def assertOperationsInjected(self, plan, **kwargs):\n+        for migration, _backward in plan:\n+            operations = iter(migration.operations)\n+            for operation in operations:\n+                if isinstance(operation, migrations.RenameModel):\n+                    next_operation = next(operations)\n+                    self.assertIsInstance(next_operation, RenamePermission)\n+                    self.assertEqual(next_operation.app_label, migration.app_label)\n+                    self.assertEqual(next_operation.old_model, operation.old_name)\n+                    self.assertEqual(next_operation.new_model, operation.new_name)\n+\n+    def test_permission_rename(self):\n+        ct = ContentType.objects.create(app_label=\"auth_tests\", model=\"oldmodel\")\n+        actions = [\"add\", \"change\", \"delete\", \"view\"]\n+        for action in actions:\n+            Permission.objects.create(\n+                codename=f\"{action}_oldmodel\",\n+                name=f\"Can {action} old model\",\n+                content_type=ct,\n+            )\n+\n+        call_command(\"migrate\", \"auth_tests\", verbosity=0)\n+        for action in actions:\n+            self.assertFalse(\n+                Permission.objects.filter(codename=f\"{action}_oldmodel\").exists()\n+            )\n+            self.assertTrue(\n+                Permission.objects.filter(codename=f\"{action}_newmodel\").exists()\n+            )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+\n+        for action in actions:\n+            self.assertTrue(\n+                Permission.objects.filter(codename=f\"{action}_oldmodel\").exists()\n+            )\n+            self.assertFalse(\n+                Permission.objects.filter(codename=f\"{action}_newmodel\").exists()\n+            )\n+\n+    @mock.patch(\n+        \"django.db.router.allow_migrate_model\",\n+        return_value=False,\n+    )\n+    def test_rename_skipped_if_router_disallows(self, _):\n+        ct = ContentType.objects.create(app_label=\"auth_tests\", model=\"oldmodel\")\n+        Permission.objects.create(\n+            codename=\"change_oldmodel\",\n+            name=\"Can change old model\",\n+            content_type=ct,\n+        )\n+        # The rename operation should not be there when disallowed by router.\n+        app_config = apps.get_app_config(\"auth_tests\")\n+        models.signals.post_migrate.disconnect(\n+            self.assertOperationsInjected, sender=app_config\n+        )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+        self.assertTrue(Permission.objects.filter(codename=\"change_oldmodel\").exists())\n+        self.assertFalse(Permission.objects.filter(codename=\"change_newmodel\").exists())\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+\n+    def test_rename_backward_does_nothing_if_no_permissions(self):\n+        Permission.objects.filter(content_type__app_label=\"auth_tests\").delete()\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+        self.assertFalse(\n+            Permission.objects.filter(\n+                codename__in=[\"change_oldmodel\", \"change_newmodel\"]\n+            ).exists()\n+        )\n+\n+    def test_rename_permission_conflict(self):\n+        ct = ContentType.objects.create(app_label=\"auth_tests\", model=\"oldmodel\")\n+        Permission.objects.create(\n+            codename=\"change_newmodel\",\n+            name=\"Can change new model\",\n+            content_type=ct,\n+        )\n+        Permission.objects.create(\n+            codename=\"change_oldmodel\",\n+            name=\"Can change old model\",\n+            content_type=ct,\n+        )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+        self.assertTrue(\n+            Permission.objects.filter(\n+                codename=\"change_oldmodel\",\n+                name=\"Can change old model\",\n+            ).exists()\n+        )\n+        self.assertEqual(\n+            Permission.objects.filter(\n+                codename=\"change_newmodel\",\n+                name=\"Can change new model\",\n+            ).count(),\n+            1,\n+        )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+\n+\n class DefaultDBRouter:\n     \"\"\"Route all writes to default.\"\"\"\n \n",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "design_doc"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "django/contrib/auth/management/__init__.py",
+        "line_start": 9,
+        "line_end": 17,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Adds a migration operation and pre-migrate planning hook that rename permission names and codenames in both forward and backward migration directions."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Does the permission rename preserve every default action and safely handle an existing target codename?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "design_doc"
+    ]
+  }
+}

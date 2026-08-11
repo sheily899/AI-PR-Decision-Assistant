@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "case_id": "case-011",
+  "source": {
+    "repo_url": "https://github.com/frappe/frappe",
+    "pr_url": "https://github.com/frappe/frappe/pull/41691",
+    "base_sha": "2844ebeca32946fa89bb4d17a6c1a427adfe9614",
+    "head_sha": "67feb6bb9d0755f99bba11f237c8417498dc331b",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "MIT",
+      "name": "MIT License",
+      "url": "https://github.com/frappe/frappe/blob/67feb6bb9d0755f99bba11f237c8417498dc331b/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "approval_workflow",
+    "state_reentry",
+    "notification_integrity"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Send a workflow email when a document re-enters approval",
+      "description": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification.",
+      "source_type": "pr_description",
+      "source_url": null,
+      "source_content_verified": false
+    },
+    "patch": "﻿diff --git a/frappe/workflow/doctype/workflow/test_workflow.py b/frappe/workflow/doctype/workflow/test_workflow.py\nindex 43f3c03e682b..bc317913a4d6 100644\n--- a/frappe/workflow/doctype/workflow/test_workflow.py\n+++ b/frappe/workflow/doctype/workflow/test_workflow.py\n@@ -115,6 +115,62 @@ def test_if_workflow_actions_were_processed_using_role(self):\n \t\tself.assertEqual(len(workflow_actions), 1)\n \t\tself.assertEqual(workflow_actions[0].status, \"Completed\")\n \n+\tdef add_approver(self):\n+\t\t\"\"\"Give the workflow a mail recipient other than the document owner.\"\"\"\n+\t\tuser = frappe.get_doc(\"User\", \"test2@example.com\")\n+\t\tuser.add_roles(\"Test Approver\", \"System Manager\")\n+\t\tself.addCleanup(user.remove_roles, \"Test Approver\", \"System Manager\")\n+\n+\tdef test_workflow_action_recreated_when_state_is_re_entered(self):\n+\t\t\"\"\"A document coming back to a state it already left needs a fresh action and notification.\"\"\"\n+\t\tself.add_approver()\n+\n+\t\tdef open_states():\n+\t\t\treturn frappe.get_all(\n+\t\t\t\t\"Workflow Action\",\n+\t\t\t\tfilters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name, \"status\": \"Open\"},\n+\t\t\t\tpluck=\"workflow_state\",\n+\t\t\t)\n+\n+\t\twith patch(\"frappe.sendmail\") as sendmail:\n+\t\t\ttodo = create_new_todo()\n+\t\t\tself.assertEqual(open_states(), [\"Pending\"])\n+\t\t\tself.assertTrue(sendmail.called)\n+\n+\t\t\tapply_workflow(todo, \"Reject\")\n+\t\t\tself.assertEqual(open_states(), [\"Rejected\"])\n+\n+\t\t\tsendmail.reset_mock()\n+\t\t\tapply_workflow(todo, \"Review\")\n+\t\t\tself.assertEqual(open_states(), [\"Pending\"])\n+\t\t\tself.assertTrue(sendmail.called)\n+\n+\t\tactions = frappe.get_all(\n+\t\t\t\"Workflow Action\",\n+\t\t\tfilters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name, \"workflow_state\": \"Pending\"},\n+\t\t\tpluck=\"status\",\n+\t\t\torder_by=\"creation asc\",\n+\t\t)\n+\t\tself.assertEqual(actions, [\"Completed\", \"Open\"])\n+\n+\tdef test_workflow_action_not_duplicated_on_resave(self):\n+\t\t\"\"\"Saving without leaving the state must not create another action or resend the email.\"\"\"\n+\t\tself.add_approver()\n+\n+\t\twith patch(\"frappe.sendmail\") as sendmail:\n+\t\t\ttodo = create_new_todo()\n+\t\t\tsendmail.reset_mock()\n+\n+\t\t\ttodo.description = \"edited \" + random_string(10)\n+\t\t\ttodo.save()\n+\n+\t\t\tself.assertFalse(sendmail.called)\n+\n+\t\tactions = frappe.get_all(\n+\t\t\t\"Workflow Action\", filters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name}\n+\t\t)\n+\t\tself.assertEqual(len(actions), 1)\n+\n \tdef test_if_workflow_set_on_action(self):\n \t\tdt = create_new_submittable_doctype()\n \t\tworkflow = create_submittable_workflow(dt.name)\ndiff --git a/frappe/workflow/doctype/workflow_action/workflow_action.py b/frappe/workflow/doctype/workflow_action/workflow_action.py\nindex 8b472a906bf5..c81ff2b3b1f2 100644\n--- a/frappe/workflow/doctype/workflow_action/workflow_action.py\n+++ b/frappe/workflow/doctype/workflow_action/workflow_action.py\n@@ -452,12 +452,15 @@ def get_confirm_workflow_action_url(doc, action, user):\n \n \n def is_workflow_action_already_created(doc):\n+\t# Only an open action means the current state is already being acted upon. Completed ones must not\n+\t# block, or a document re-entering a state it has left gets no new action and no notification.\n \treturn frappe.db.exists(\n \t\t{\n \t\t\t\"doctype\": \"Workflow Action\",\n \t\t\t\"reference_name\": doc.get(\"name\"),\n \t\t\t\"reference_doctype\": doc.get(\"doctype\"),\n \t\t\t\"workflow_state\": get_doc_workflow_state(doc),\n+\t\t\t\"status\": \"Open\",\n \t\t}\n \t)\n \n",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "frappe/workflow/doctype/workflow_action/workflow_action.py",
+        "line_start": 452,
+        "line_end": 463,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Limits duplicate-action detection to open actions so a completed prior action does not block a new notification after state re-entry."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Does the open-status filter prevent duplicate active actions while reliably creating a fresh action and email whenever the document re-enters the state?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ]
+  }
+}

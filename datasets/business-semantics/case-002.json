@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "case_id": "case-002",
+  "source": {
+    "repo_url": "https://github.com/django/django",
+    "pr_url": "https://github.com/django/django/pull/3562",
+    "base_sha": "e7b9a58b081299b30f807d5c66f7a5d1940efe4c",
+    "head_sha": "ab2819aa7b09d36d9ff24830a9825aa52b87fdb4",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/django/django/blob/ab2819aa7b09d36d9ff24830a9825aa52b87fdb4/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L1",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "migration_state",
+    "rollback_scope",
+    "data_integrity"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Avoid unrelated app rollbacks during backward migration",
+      "description": "Migrating an app to a named migration must unapply later migrations in that app without unnecessarily rolling back dependent migrations in other apps.",
+      "source_type": "design_doc",
+      "source_url": "https://code.djangoproject.com/ticket/23410",
+      "source_content_verified": true
+    },
+    "patch": "﻿diff --git a/django/db/migrations/executor.py b/django/db/migrations/executor.py\nindex 32aa82b82c74..f5811bb7956d 100644\n--- a/django/db/migrations/executor.py\n+++ b/django/db/migrations/executor.py\n@@ -36,12 +36,17 @@ def migration_plan(self, targets):\n             # If the migration is already applied, do backwards mode,\n             # otherwise do forwards mode.\n             elif target in applied:\n-                backwards_plan = self.loader.graph.backwards_plan(target)[:-1]\n-                # We only do this if the migration is not the most recent one\n-                # in its app - that is, another migration with the same app\n-                # label is in the backwards plan\n-                if any(node[0] == target[0] for node in backwards_plan):\n-                    for migration in backwards_plan:\n+                # Don't migrate backwards all the way to the target node (that\n+                # may roll back dependencies in other apps that don't need to\n+                # be rolled back); instead roll back through target's immediate\n+                # child(ren) in the same app, and no further.\n+                next_in_app = sorted(\n+                    n for n in\n+                    self.loader.graph.dependents.get(target, set())\n+                    if n[0] == target[0]\n+                )\n+                for node in next_in_app:\n+                    for migration in self.loader.graph.backwards_plan(node):\n                         if migration in applied:\n                             plan.append((self.loader.graph.nodes[migration], True))\n                             applied.remove(migration)\ndiff --git a/docs/ref/django-admin.txt b/docs/ref/django-admin.txt\nindex 66c721574bf0..b0393e35c2db 100644\n--- a/docs/ref/django-admin.txt\n+++ b/docs/ref/django-admin.txt\n@@ -737,10 +737,11 @@ The behavior of this command changes depending on the arguments provided:\n * ``<app_label>``: The specified app has its migrations run, up to the most\n   recent migration. This may involve running other apps' migrations too, due\n   to dependencies.\n-* ``<app_label> <migrationname>``: Brings the database schema to a state where it\n-  would have just run the given migration, but no further - this may involve\n-  unapplying migrations if you have previously migrated past the named\n-  migration. Use the name ``zero`` to unapply all migrations for an app.\n+* ``<app_label> <migrationname>``: Brings the database schema to a state where\n+  the named migration is applied, but no later migrations in the same app are\n+  applied. This may involve unapplying migrations if you have previously\n+  migrated past the named migration. Use the name ``zero`` to unapply all\n+  migrations for an app.\n \n Unlike ``syncdb``, this command does not prompt you to create a superuser if\n one doesn't exist (assuming you are using :mod:`django.contrib.auth`). Use\ndiff --git a/docs/releases/1.7.2.txt b/docs/releases/1.7.2.txt\nindex 4955f30946a2..8af832d1a564 100644\n--- a/docs/releases/1.7.2.txt\n+++ b/docs/releases/1.7.2.txt\n@@ -68,3 +68,6 @@ Bugfixes\n \n * Made :class:`~django.db.migrations.operations.RenameModel` reversible\n   (:ticket:`22248`)\n+\n+* Avoided unnecessary rollbacks of migrations from other apps when migrating\n+  backwards (:ticket:`23410`).\ndiff --git a/tests/migrations/test_executor.py b/tests/migrations/test_executor.py\nindex b8eddc6f9727..61da17b3410b 100644\n--- a/tests/migrations/test_executor.py\n+++ b/tests/migrations/test_executor.py\n@@ -1,6 +1,7 @@\n from django.db import connection\n from django.db.migrations.executor import MigrationExecutor\n-from django.test import modify_settings, override_settings\n+from django.db.migrations.graph import MigrationGraph\n+from django.test import modify_settings, override_settings, TestCase\n from django.apps.registry import apps as global_apps\n \n from .test_base import MigrationTestBase\n@@ -231,3 +232,96 @@ def test_custom_user(self):\n         executor.migrate([(\"migrations\", None)])\n         self.assertTableNotExists(\"migrations_author\")\n         self.assertTableNotExists(\"migrations_tribble\")\n+\n+\n+class FakeLoader(object):\n+    def __init__(self, graph, applied):\n+        self.graph = graph\n+        self.applied_migrations = applied\n+\n+\n+class FakeMigration(object):\n+    \"\"\"Really all we need is any object with a debug-useful repr.\"\"\"\n+    def __init__(self, name):\n+        self.name = name\n+\n+    def __repr__(self):\n+        return 'M<%s>' % self.name\n+\n+\n+class ExecutorUnitTests(TestCase):\n+    \"\"\"(More) isolated unit tests for executor methods.\"\"\"\n+    def test_minimize_rollbacks(self):\n+        \"\"\"\n+        Minimize unnecessary rollbacks in connected apps.\n+\n+        When you say \"./manage.py migrate appA 0001\", rather than migrating to\n+        just after appA-0001 in the linearized migration plan (which could roll\n+        back migrations in other apps that depend on appA 0001, but don't need\n+        to be rolled back since we're not rolling back appA 0001), we migrate\n+        to just before appA-0002.\n+        \"\"\"\n+        a1_impl = FakeMigration('a1')\n+        a1 = ('a', '1')\n+        a2_impl = FakeMigration('a2')\n+        a2 = ('a', '2')\n+        b1_impl = FakeMigration('b1')\n+        b1 = ('b', '1')\n+        graph = MigrationGraph()\n+        graph.add_node(a1, a1_impl)\n+        graph.add_node(a2, a2_impl)\n+        graph.add_node(b1, b1_impl)\n+        graph.add_dependency(None, b1, a1)\n+        graph.add_dependency(None, a2, a1)\n+\n+        executor = MigrationExecutor(None)\n+        executor.loader = FakeLoader(graph, {a1, b1, a2})\n+\n+        plan = executor.migration_plan({a1})\n+\n+        self.assertEqual(plan, [(a2_impl, True)])\n+\n+    def test_minimize_rollbacks_branchy(self):\n+        \"\"\"\n+        Minimize rollbacks when target has multiple in-app children.\n+\n+        a: 1 <---- 3 <--\\\n+              \\ \\- 2 <--- 4\n+               \\       \\\n+        b:      \\- 1 <--- 2\n+        \"\"\"\n+        a1_impl = FakeMigration('a1')\n+        a1 = ('a', '1')\n+        a2_impl = FakeMigration('a2')\n+        a2 = ('a', '2')\n+        a3_impl = FakeMigration('a3')\n+        a3 = ('a', '3')\n+        a4_impl = FakeMigration('a4')\n+        a4 = ('a', '4')\n+        b1_impl = FakeMigration('b1')\n+        b1 = ('b', '1')\n+        b2_impl = FakeMigration('b2')\n+        b2 = ('b', '2')\n+        graph = MigrationGraph()\n+        graph.add_node(a1, a1_impl)\n+        graph.add_node(a2, a2_impl)\n+        graph.add_node(a3, a3_impl)\n+        graph.add_node(a4, a4_impl)\n+        graph.add_node(b1, b1_impl)\n+        graph.add_node(b2, b2_impl)\n+        graph.add_dependency(None, a2, a1)\n+        graph.add_dependency(None, a3, a1)\n+        graph.add_dependency(None, a4, a2)\n+        graph.add_dependency(None, a4, a3)\n+        graph.add_dependency(None, b2, b1)\n+        graph.add_dependency(None, b1, a1)\n+        graph.add_dependency(None, b2, a2)\n+\n+        executor = MigrationExecutor(None)\n+        executor.loader = FakeLoader(graph, {a1, b1, a2, b2, a3, a4})\n+\n+        plan = executor.migration_plan({a1})\n+\n+        should_be_rolled_back = [b2_impl, a4_impl, a2_impl, a3_impl]\n+        exp = [(m, True) for m in should_be_rolled_back]\n+        self.assertEqual(plan, exp)\n",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "design_doc"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Migrating an app to a named migration must unapply later migrations in that app without unnecessarily rolling back dependent migrations in other apps."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "django/db/migrations/executor.py",
+        "line_start": 36,
+        "line_end": 47,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Narrows the backward plan to immediate children in the requested app instead of traversing unrelated dependency branches."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Does the revised rollback plan keep required cross-app dependency state intact while removing every later migration of the requested app?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "design_doc"
+    ]
+  }
+}

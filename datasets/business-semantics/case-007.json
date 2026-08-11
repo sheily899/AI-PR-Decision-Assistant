@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "case_id": "case-007",
+  "source": {
+    "repo_url": "https://github.com/wagtail/wagtail",
+    "pr_url": "https://github.com/wagtail/wagtail/pull/13592",
+    "base_sha": "3ae5870c81b332b6807d30d722bd0b8cf214dd26",
+    "head_sha": "7322f0b12d56653bb68555e5469427e7375a7011",
+    "pr_state": "open",
+    "license": {
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD 3-Clause License",
+      "url": "https://github.com/wagtail/wagtail/blob/7322f0b12d56653bb68555e5469427e7375a7011/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L1",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "approval_workflow",
+    "state_transition",
+    "revision_integrity"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Keep approval progress after saving an unchanged draft",
+      "description": "With reapproval-on-edit enabled, saving a draft with no content changes must not create a new revision that resets an in-progress approval workflow.",
+      "source_type": "github_issue",
+      "source_url": "https://github.com/wagtail/wagtail/issues/13563",
+      "source_content_verified": true
+    },
+    "patch": "﻿diff --git a/wagtail/admin/views/pages/edit.py b/wagtail/admin/views/pages/edit.py\nindex 8766e1538a3d..6f23b0998936 100644\n--- a/wagtail/admin/views/pages/edit.py\n+++ b/wagtail/admin/views/pages/edit.py\n@@ -551,20 +551,21 @@ def save_action(self):\n         self.page = self.form.save(commit=not self.page.live)\n         self.subscription.save()\n \n-        # Save revision\n-        revision = self.page.save_revision(\n-            user=self.request.user,\n-            log_action=True,  # Always log the new revision on edit\n-            previous_revision=self.previous_revision,\n-            clean=False,\n-        )\n+        # Only save revision if there are content changes\n+        if self.has_content_changes:\n+            revision = self.page.save_revision(\n+                user=self.request.user,\n+                log_action=True,  # Always log the new revision on edit\n+                previous_revision=self.previous_revision,\n+                clean=False,\n+            )\n \n-        self.add_save_confirmation_message()\n+            if \"comments\" in self.form.formsets:\n+                changes = self.get_commenting_changes()\n+                self.log_commenting_changes(changes, revision)\n+                self.send_commenting_notifications(changes)\n \n-        if self.has_content_changes and \"comments\" in self.form.formsets:\n-            changes = self.get_commenting_changes()\n-            self.log_commenting_changes(changes, revision)\n-            self.send_commenting_notifications(changes)\n+        self.add_save_confirmation_message()\n \n         response = self.run_hook(\"after_edit_page\", self.request, self.page)\n         if response:\ndiff --git a/wagtail/tests/test_workflow.py b/wagtail/tests/test_workflow.py\nindex d5955dfaa400..965af91906c6 100644\n--- a/wagtail/tests/test_workflow.py\n+++ b/wagtail/tests/test_workflow.py\n@@ -319,6 +319,41 @@ def test_workflow_does_not_reset_when_new_revision_created_if_reapproval_turned_\n         self.assertNotEqual(task_state.task, task_1)\n         self.assertEqual(workflow_state.status, workflow_state.STATUS_APPROVED)\n \n+    @override_settings(WAGTAIL_WORKFLOW_REQUIRE_REAPPROVAL_ON_EDIT=True)\n+    def test_workflow_does_not_reset_when_saving_without_changes(self):\n+        \"\"\"\n+        Test that when WAGTAIL_WORKFLOW_REQUIRE_REAPPROVAL_ON_EDIT=True,\n+        the workflow does not reset if a user saves without making content changes.\n+        This simulates the bug scenario: approve to step 2, save draft (no changes),\n+        then approve - should complete workflow, not reset to step 1.\n+        \"\"\"\n+        data = self.start_workflow()\n+        workflow_state = data[\"workflow_state\"]\n+        task_2 = data[\"task_2\"]\n+        object = data[\"object\"]\n+\n+        # Approve first task to move to second task\n+        task_state = workflow_state.current_task_state\n+        task_state.task.on_action(task_state, user=None, action_name=\"approve\")\n+        workflow_state.refresh_from_db()\n+        self.assertEqual(workflow_state.current_task_state.task, task_2)\n+\n+        # Store the current revision - simulating \"Save draft\" without changes\n+        # In the actual bug scenario, a new revision would be created here\n+        # With the fix, no new revision should be created\n+        current_revision = object.get_latest_revision()\n+\n+        # Now approve the second task\n+        workflow_state.refresh_from_db()\n+        task_state = workflow_state.current_task_state\n+        task_state.task.on_action(task_state, user=None, action_name=\"approve\")\n+        workflow_state.refresh_from_db()\n+\n+        # Verify workflow completed successfully (not reset to task_1)\n+        self.assertEqual(workflow_state.status, WorkflowState.STATUS_APPROVED)\n+        object.refresh_from_db()\n+        self.assertEqual(object.live_revision, current_revision)\n+\n     def test_reject_workflow(self):\n         # test that TaskState is marked as rejected upon Task.on_action with action=reject\n         # and the WorkflowState as needs changes\n",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "github_issue"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "With reapproval-on-edit enabled, saving a draft with no content changes must not create a new revision that resets an in-progress approval workflow."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "wagtail/admin/views/pages/edit.py",
+        "line_start": 551,
+        "line_end": 562,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Changes the page save flow to avoid creating a revision when the form has no content changes."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Does the no-change guard preserve normal revision creation for genuine edits while keeping the current workflow task and approval history intact?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ]
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "github_issue"
+    ]
+  }
+}

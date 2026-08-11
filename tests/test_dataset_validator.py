@@ -7,6 +7,9 @@ from pr_decision.evaluation.dataset import DatasetValidationError, validate_mani
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = PROJECT_ROOT / "datasets" / "showcase" / "manifest.jsonl"
+BUSINESS_SEMANTICS_MANIFEST = (
+    PROJECT_ROOT / "datasets" / "business-semantics" / "manifest.jsonl"
+)
 
 
 def test_showcase_manifest_freezes_eleven_complete_public_cases() -> None:
@@ -18,6 +21,15 @@ def test_showcase_manifest_freezes_eleven_complete_public_cases() -> None:
     assert report.review_comments_in_inputs == 0
     assert report.code_semantics_frozen_cases == 11
     assert report.code_semantics_pending_cases == 0
+
+
+def test_business_semantics_manifest_freezes_eleven_separate_public_cases() -> None:
+    report = validate_manifest(BUSINESS_SEMANTICS_MANIFEST)
+
+    assert report.case_count == 11
+    assert report.case_ids == [f"case-{number:03d}" for number in range(1, 12)]
+    assert report.distinct_repositories == 8
+    assert report.review_comments_in_inputs == 0
 
 
 def test_validator_rejects_review_comment_leakage(tmp_path: Path) -> None:
