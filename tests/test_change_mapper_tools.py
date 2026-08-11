@@ -148,6 +148,49 @@ def test_change_mapper_prompt_documents_find_callers_symbol_contract() -> None:
     assert '{"symbol": "PaymentService.refund()"}' in prompt
 
 
+def test_change_mapper_preflight_rejects_symbol_absent_from_selected_diff_before_tool_call() -> None:
+    provider = FakeProvider(
+        [
+            {
+                "action": "call_tool",
+                "tool_name": "find_callers",
+                "arguments": {"symbol": "invented_symbol"},
+                "reason": "Inspect callers for the changed function.",
+            },
+            {
+                "action": "call_tool",
+                "tool_name": "find_callers",
+                "arguments": {"symbol": "refund"},
+                "reason": "Retry with the function name present in the Diff.",
+            },
+            final_action(),
+        ]
+    )
+
+    result = ChangeMapper(provider=provider, repo_root=FIXTURE_REPO).run(
+        requirements=requirements(),
+        patch=PATCH,
+        input_level="L1",
+        max_tokens=100,
+    )
+
+    assert result.status == "completed"
+    assert result.metrics.tool_calls == 1
+    assert result.metrics.tool_argument_repairs == 1
+    assert result.metrics.tool_preflight_rejections == 1
+    assert result.trace[0].policy_result == "rejected"
+    assert result.trace[0].tool_result_summary is not None
+    assert "invented_symbol" in result.trace[0].tool_result_summary
+    assert "EV-HUNK-001" in result.trace[0].tool_result_summary
+    assert result.trace[1].tool_name == "find_callers"
+    assert result.trace[1].arguments == {"symbol": "refund"}
+    assert result.trace[1].policy_result == "accepted"
+    repair_context = provider.contexts[1][-1]
+    assert repair_context["type"] == "tool_result"
+    assert repair_context["status"] == "rejected"
+    assert "invented_symbol" in repair_context["summary"]
+
+
 def test_change_mapper_exposes_registered_tool_contracts_to_the_model() -> None:
     provider = FakeProvider([final_action()])
 

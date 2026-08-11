@@ -576,24 +576,26 @@ custom object 兼容”等宽泛需求，却遗漏 bytes/print 具体语义、cu
 
 #### 决策与后果
 
-- 不将“工具已注册”“模型选择了工具”或 `degraded` trace 报告为 bounded-tools 的有效证据，也不将其用于 D4 的 no-tools vs bounded-tools 比较。
-- 不在本 ADR 中授权继续修改 prompt、工具或现有 session；参数契约修复与复验必须作为下一轮独立工作，先证明至少一个 accepted、有效的 `check_control_nearby` trace。
-- 当前不建议把此状态作为本轮 MVP 的最终版本，也不建议立即全量重跑 22 组 session 并出最终报告。已有直接证据表明 bounded-tools 基线尚未实际包含可用的 nearby-control 观察；应先完成一轮有界的参数契约改进与小范围复验，再由用户决定是否值得全量重生 session 与更新报告。
+- 不将“工具已注册”“模型选择了工具”或 `degraded` trace 报告为 bounded-tools 的有效证据。
+- 已获得 targeted、accepted 的 `check_control_nearby` trace，因此“工具不能被有效调用”的机制性限制已关闭；但这不等同于工具对 Mapping Precision 或 Requirement Recall 有已验证的增量价值。
+- 是否重跑 22 组 session 和执行 D4 的 no-tools vs bounded-tools 消融，仍须由用户单独确认。新的 bounded-tools 基线已具备机制验证，但效果评估需要独立、可复现的实验计划。
 
 #### Phase 2 路线图
 
 以下三项作为一组保留，均不在当前收尾任务中实施：
 
-1. 进一步验证并在需要时改进 `check_control_nearby` 的触发与参数构造机制；任何工具消融前先证明 accepted 的有效 trace。
+1. 在保持当前参数契约与预检查不变的前提下，评估已验证工具调用对 mapping 和 review 结果的增量价值；任何工具消融都应保留 accepted、rejected 与 preflight trace。
 2. 提升 Requirement Interpreter 对细粒度验收语义的识别能力，例如 bytes/print 语义与 custom equality 约束。
 3. 为 Focus Recall@3 引入经人工基线验证的语义匹配评估（embedding 或带 rubric 的 LLM-as-judge），并与现有词法指标并列报告过渡期结果。
 
-#### 最终参数契约修复结果
+#### 最终参数契约与自纠正闭环结果（2026-08-11）
 
-作为本线索允许的最后一次实现，ToolLoop 为每个已注册工具增加了统一的参数 contract：Pydantic 参数 Schema、自然语言格式说明、正确/错误示例会随 `tool_contracts` 注入模型上下文；工具执行前由 ToolLoop 本地校验。针对 `find_callers`，带类名前缀和带括号调用表达式现在会记录包含实际参数、裸标识符要求和正确示例的具体 rejected trace，而不是笼统 `invalid_symbol`。`check_control_nearby` 同样获得 `file_path`、`line_start`、`line_end` 和可选 `window` 的明确 contract。自动化测试证明两类 contract 会注入 Change Mapper，且错误参数不会到达工具 handler。
+作为本线索允许的最后一次实现，ToolLoop 采用与 Pydantic AI `ModelRetry` 同一行为目标的本地等价机制：注册工具的 Pydantic 参数 contract 在执行前运行；失败时不终止 loop，而是把包含错误参数、违反规则和正确形式的具体错误作为 `status: rejected` 的 `tool_result` 交回下一轮。`tool_argument_repairs` 是独立于 StructuredAction/final-output `repair_retries` 的一次性预算；失败的格式或预检查不计入 `tool_calls`，只有 handler 实际成功执行才消耗工具调用预算。
 
-本 ADR 所允许的两次真实验证均已执行一次，不进行第二轮 prompt 或工具调整。合成 control-missing fixture 的 Change Mapper 直接返回 `final`，reason 错误地称 path-resolution hunk 不构成 caller 或 nearby-control 的 material uncertainty，因此没有调用任何工具。case-011 的验证在模型调用前因只读 base-SHA snapshot 的 `git fetch` 失败而中止；这是一项外部 snapshot 获取失败，不可解释为模型或参数 contract 成功/失败。两次验证合计仍没有产生 accepted 且有效的 `find_callers` 或 `check_control_nearby` trace。
+此外，`find_callers` 增加确定性的 pre-execution refinement：裸 `symbol` 虽通过格式 Schema、但未在 selected Diff evidence 中出现时，本地拒绝它并列出可核对的 evidence IDs。当前 StructuredAction 没有“本 action 引用的 evidence ID”字段，因此该检查针对全部 selected Diff evidence，而非声称能识别模型心中引用的单一 hunk；这是一项明确的边界。
 
-现有一次修复重试只覆盖 StructuredAction 解析与 final output 校验，不覆盖工具参数校验：contract 不匹配会写入具体 rejected trace 和 limitation 后结束该 run，不会在同一次 run 自动要求模型修正参数。通用参数 Schema 修复改善了可见性和可诊断性，但未证明工具调用链在当前 MVP 中可用。该问题判定为超出当前 MVP 阶段可解决范围；本线索至此关闭。
+自动化测试覆盖了完整序列：`invented_symbol` 在执行前被拒绝，rejected `tool_result` 进入下一轮，模型修正为 Diff 中的 `refund` 后工具才 accepted；断言显示前一轮不消耗 `tool_calls`。全量测试 107 passed，ruff 通过。
 
-**最终建议：** 不全量重跑 22 组 session，也不以当前 bounded-tools 数据出最终工具价值报告。若未来获得 Phase 2 授权并先证明至少一条 accepted、有效的工具 trace，再运行 `python -m pr_decision.evaluation generate-sessions --manifest datasets/showcase/manifest.jsonl --sessions-root storage/evaluation/sessions-pro --model deepseek-v4-pro` 重新生成 11 个 case × 2 modes 的 22 组 session，随后运行 `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement --sessions-root storage/evaluation/sessions-pro --json-output storage/evaluation/evaluation-report.json --markdown-output docs/evaluation-report.md` 重写聚合报告。该操作会覆盖 `storage/evaluation/sessions-pro` 下的 22 个 session 产物并改变评估报告输入，必须在执行前由用户确认。
+最终受控 DeepSeek 验证使用 case-011 与合成 control-missing fixture：两个场景的首轮都注入不在 selected Diff evidence 中的 `invented_symbol`。两次均记录 `tool_preflight_rejections=1`、`tool_argument_repairs=1` 且没有让该错误执行 handler。case-011 的下一轮基于 Diff 直接 `final`，这是模型在完整 Diff 已足够时作出的可审计选择；合成 fixture 的下一轮正确转向 `check_control_nearby`，参数 accepted，并返回 nearby control 的受限观察。另一次未注入错误的 case-011 真实 run 也得到 accepted 的 `check_control_nearby` trace。故本线索已获得“错误反馈可进入下一轮、模型可利用反馈作出有效后续 action、工具可返回有效观察”的证据。
+
+**最终建议：** 本线索在 MVP 阶段正式收尾；不再调整 Prompt 或工具参数逻辑。可以在用户确认后执行 `python -m pr_decision.evaluation generate-sessions --manifest datasets/showcase/manifest.jsonl --sessions-root storage/evaluation/sessions-pro --model deepseek-v4-pro` 重新生成 11 个 case × 2 modes 的 22 组 session，随后运行 `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement --sessions-root storage/evaluation/sessions-pro --json-output storage/evaluation/evaluation-report.json --markdown-output docs/evaluation-report.md` 重写聚合报告。该操作会覆盖 `storage/evaluation/sessions-pro` 下的 22 个 session 产物并改变评估报告输入，必须在执行前由用户确认。

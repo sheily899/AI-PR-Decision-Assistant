@@ -13,10 +13,15 @@ from pr_decision.structured_action import CallToolAction, FinalAction, parse_act
 from pr_decision.tool_trace import TraceEvent
 
 ToolHandler = Callable[[dict[str, Any]], Any]
+ToolPreflight = Callable[[dict[str, Any]], None]
 
 
 class ToolArgumentValidationError(ValueError):
     """Raised when a model action does not satisfy a registered tool contract."""
+
+
+class ToolPreflightError(ToolArgumentValidationError):
+    """Raised when deterministic evidence checks reject a valid-format tool request."""
 
 
 @dataclass(frozen=True)
@@ -43,11 +48,17 @@ class ToolArgumentContract:
 class RegisteredTool:
     handler: ToolHandler
     contract: ToolArgumentContract | None = None
+    preflight: ToolPreflight | None = None
 
     def validate_arguments(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        if self.contract is None:
-            return arguments
-        return self.contract.validate(tool_name, arguments)
+        validated_arguments = (
+            arguments
+            if self.contract is None
+            else self.contract.validate(tool_name, arguments)
+        )
+        if self.preflight is not None:
+            self.preflight(validated_arguments)
+        return validated_arguments
 
 
 class ToolLoopMetrics(BaseModel):
@@ -60,6 +71,7 @@ class ToolLoopMetrics(BaseModel):
     repair_retry_rate: float = Field(ge=0.0, le=1.0)
     tool_argument_repairs: int = Field(default=0, ge=0)
     tool_argument_repair_rate: float = Field(default=0.0, ge=0.0, le=1.0)
+    tool_preflight_rejections: int = Field(default=0, ge=0)
     tool_calls: int = Field(ge=0)
 
 
@@ -102,7 +114,7 @@ class ToolLoop:
     ) -> ToolLoopResult:
         context = [{"type": "input", "content": _with_tool_contracts(initial_context, self.tools)}]
         trace: list[TraceEvent] = []
-        attempts = failures = retries = tool_argument_repairs = tool_calls = 0
+        attempts = failures = retries = tool_argument_repairs = tool_preflight_rejections = tool_calls = 0
         next_attempt_is_repair = False
 
         while True:
@@ -135,7 +147,7 @@ class ToolLoop:
                         }
                     )
                     continue
-                return _result("degraded", None, "StructuredAction Schema repair failed.", trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
+                return _result("degraded", None, "StructuredAction Schema repair failed.", trace, attempts, failures, retries, tool_argument_repairs, tool_preflight_rejections, tool_calls)
 
             repair_retry = next_attempt_is_repair
             next_attempt_is_repair = False
@@ -186,17 +198,18 @@ class ToolLoop:
                             failures,
                             retries,
                             tool_argument_repairs,
+                            tool_preflight_rejections,
                             tool_calls,
                         )
                 else:
                     final_result = action.result
                 trace.append(_trace_for_final(action, len(trace) + 1, repair_retry, started))
-                return _result("completed", final_result, None, trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
+                return _result("completed", final_result, None, trace, attempts, failures, retries, tool_argument_repairs, tool_preflight_rejections, tool_calls)
 
             rejection = self._policy_rejection(action, tool_calls)
             if rejection:
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
-                return _result("degraded", None, rejection, trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
+                return _result("degraded", None, rejection, trace, attempts, failures, retries, tool_argument_repairs, tool_preflight_rejections, tool_calls)
 
             try:
                 registered_tool = self.tools[action.tool_name]
@@ -205,6 +218,8 @@ class ToolLoop:
                 )
             except ToolArgumentValidationError as error:
                 detail = str(error)
+                if isinstance(error, ToolPreflightError):
+                    tool_preflight_rejections += 1
                 trace.append(
                     _trace_for_call(
                         action,
@@ -220,9 +235,10 @@ class ToolLoop:
                     next_attempt_is_repair = True
                     context.append(
                         {
-                            "type": "tool_argument_repair",
+                            "type": "tool_result",
                             "tool_name": action.tool_name,
-                            "content": (
+                            "status": "rejected",
+                            "summary": (
                                 "Your previous tool arguments were rejected. Correct the "
                                 "arguments using this feedback, then return one valid "
                                 "project-defined StructuredAction. Validation error: " + detail
@@ -239,18 +255,19 @@ class ToolLoop:
                     failures,
                     retries,
                     tool_argument_repairs,
+                    tool_preflight_rejections,
                     tool_calls,
                 )
             # Registered tools are boundary code; contain their failures as a safe degradation.
             except Exception as error:  # noqa: BLE001
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
-                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
+                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_argument_repairs, tool_preflight_rejections, tool_calls)
             try:
                 tool_result = registered_tool.handler(validated_arguments)
             # Registered tools are boundary code; contain their failures as a safe degradation.
             except Exception as error:  # noqa: BLE001
                 trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "rejected"))
-                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_argument_repairs, tool_calls)
+                return _result("degraded", None, f"Tool execution failed: {type(error).__name__}.", trace, attempts, failures, retries, tool_argument_repairs, tool_preflight_rejections, tool_calls)
             tool_calls += 1
             summary = _summarize(tool_result)
             trace.append(_trace_for_call(action, len(trace) + 1, repair_retry, started, "accepted", summary))
@@ -291,8 +308,8 @@ def _trace_for_call(action: CallToolAction, sequence: int, repair_retry: bool, s
     return TraceEvent(sequence=sequence, action="call_tool", tool_name=action.tool_name, arguments=action.arguments, reason=action.reason, schema_valid=True, repair_retry=repair_retry, policy_result=policy_result, tool_result_summary=summary, elapsed_ms=_elapsed_ms(started))
 
 
-def _result(status: Literal["completed", "degraded"], final_result: dict[str, Any] | None, limitation: str | None, trace: list[TraceEvent], attempts: int, failures: int, retries: int, tool_argument_repairs: int, tool_calls: int) -> ToolLoopResult:
-    return ToolLoopResult(status=status, final_result=final_result, limitation=limitation, trace=trace, metrics=ToolLoopMetrics(structured_action_attempts=attempts, schema_validation_failures=failures, schema_validation_failure_rate=_rate(failures, attempts), repair_retries=retries, repair_retry_rate=_rate(retries, attempts), tool_argument_repairs=tool_argument_repairs, tool_argument_repair_rate=_rate(tool_argument_repairs, attempts), tool_calls=tool_calls))
+def _result(status: Literal["completed", "degraded"], final_result: dict[str, Any] | None, limitation: str | None, trace: list[TraceEvent], attempts: int, failures: int, retries: int, tool_argument_repairs: int, tool_preflight_rejections: int, tool_calls: int) -> ToolLoopResult:
+    return ToolLoopResult(status=status, final_result=final_result, limitation=limitation, trace=trace, metrics=ToolLoopMetrics(structured_action_attempts=attempts, schema_validation_failures=failures, schema_validation_failure_rate=_rate(failures, attempts), repair_retries=retries, repair_retry_rate=_rate(retries, attempts), tool_argument_repairs=tool_argument_repairs, tool_argument_repair_rate=_rate(tool_argument_repairs, attempts), tool_preflight_rejections=tool_preflight_rejections, tool_calls=tool_calls))
 
 
 def _summarize(value: Any) -> str:

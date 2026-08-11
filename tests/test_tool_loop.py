@@ -81,6 +81,7 @@ def test_fake_provider_calls_a_tool_then_returns_final_result() -> None:
         "repair_retry_rate": 0.0,
         "tool_argument_repairs": 0,
         "tool_argument_repair_rate": 0.0,
+        "tool_preflight_rejections": 0,
         "tool_calls": 1,
     }
     assert [event.action for event in result.trace] == ["call_tool", "final"]
@@ -328,9 +329,10 @@ def test_retries_invalid_tool_arguments_without_consuming_tool_call_budget() -> 
     ]
     assert result.trace[1].repair_retry is True
     repair_context = provider.contexts[1][-1]
-    assert repair_context["type"] == "tool_argument_repair"
-    assert "StaticResource.url_for" in repair_context["content"]
-    assert '{"symbol": "url_for"}' in repair_context["content"]
+    assert repair_context["type"] == "tool_result"
+    assert repair_context["status"] == "rejected"
+    assert "StaticResource.url_for" in repair_context["summary"]
+    assert '{"symbol": "url_for"}' in repair_context["summary"]
 
 
 def test_degrades_after_one_invalid_tool_argument_repair_attempt() -> None:

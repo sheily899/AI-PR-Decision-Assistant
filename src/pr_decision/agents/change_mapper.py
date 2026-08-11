@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -11,7 +12,7 @@ from pr_decision.diff_parser import ParsedHunk, parse_unified_diff
 from pr_decision.diff_selector import select_hunks
 from pr_decision.model_provider import ModelProvider
 from pr_decision.models import Claim, CodeEvidence, MappingResult, RequirementSet, StrictModel
-from pr_decision.tool_loop import RegisteredTool, ToolLoop, ToolLoopMetrics
+from pr_decision.tool_loop import RegisteredTool, ToolLoop, ToolLoopMetrics, ToolPreflightError
 from pr_decision.tool_trace import TraceEvent
 from pr_decision.tools.control_nearby import NEARBY_CONTROL_CONTRACT, NearbyControlTool
 from pr_decision.tools.python_callers import FIND_CALLERS_CONTRACT, PythonCallersTool
@@ -72,7 +73,14 @@ class ChangeMapper:
         diff_evidence = _build_evidence(selection.selected_hunks)
         repo_evidence: list[CodeEvidence] = []
         tool_limitations: list[str] = []
-        tools = self._tools(repo_evidence, tool_limitations)
+        tools = self._tools(
+            repo_evidence,
+            tool_limitations,
+            [
+                (evidence.evidence_id, hunk.excerpt)
+                for evidence, hunk in zip(diff_evidence, selection.selected_hunks, strict=True)
+            ],
+        )
 
         def validate_final(payload: dict[str, Any]) -> dict[str, Any]:
             output = MappingFinalOutput.model_validate(payload)
@@ -141,6 +149,7 @@ class ChangeMapper:
         self,
         evidence: list[CodeEvidence],
         limitations: list[str],
+        selected_hunks: list[tuple[str, str]],
     ) -> dict[str, RegisteredTool]:
         if self._repo_root is None:
             return {}
@@ -150,6 +159,7 @@ class ChangeMapper:
                     PythonCallersTool(self._repo_root), evidence, limitations
                 ),
                 contract=FIND_CALLERS_CONTRACT,
+                preflight=_symbol_must_appear_in_selected_hunks(selected_hunks),
             ),
             "check_control_nearby": RegisteredTool(
                 handler=_recording_tool(
@@ -217,6 +227,25 @@ def _recording_tool(
         return result
 
     return invoke
+
+
+def _symbol_must_appear_in_selected_hunks(
+    selected_hunks: list[tuple[str, str]],
+) -> Callable[[dict[str, Any]], None]:
+    evidence_ids = [evidence_id for evidence_id, _ in selected_hunks]
+
+    def validate(arguments: dict[str, Any]) -> None:
+        symbol = str(arguments["symbol"])
+        pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])")
+        if any(pattern.search(excerpt) for _, excerpt in selected_hunks):
+            return
+        raise ToolPreflightError(
+            f"The proposed symbol `{symbol}` was not found in selected Diff evidence "
+            f"({', '.join(evidence_ids)}). Use only a bare function, method, or class name "
+            "that appears in the selected Diff evidence."
+        )
+
+    return validate
 
 
 def _unique(items: list[str]) -> list[str]:
