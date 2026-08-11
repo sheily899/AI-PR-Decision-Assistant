@@ -71,7 +71,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
   const [patch, setPatch] = useState("");
   const [repoPath, setRepoPath] = useState("");
   const [sources, setSources] = useState<RequirementSourceDraft[]>([]);
-  const [executionMode, setExecutionMode] = useState<ExecutionMode>("local");
+  const [executionMode, setExecutionMode] = useState<ExecutionMode>("remote");
   const [remoteConsent, setRemoteConsent] = useState(false);
   const [preflight, setPreflight] = useState<PreflightResult | null>(null);
   const [isChecking, setIsChecking] = useState(false);
@@ -230,8 +230,9 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
 
             <section className="panel compact-panel">
               <div className="panel-heading"><p className="section-index">05</p><div><h2>Model boundary</h2><p>API keys remain in the local server environment.</p></div></div>
-              <fieldset className="provider-choice"><legend>Analysis provider</legend><label><input type="radio" name="execution-mode" checked={executionMode === "local"} onChange={() => { setExecutionMode("local"); setPreflight(null); }} /> Local provider</label><label><input type="radio" name="execution-mode" checked={executionMode === "remote"} onChange={() => { setExecutionMode("remote"); setPreflight(null); }} /> Remote provider</label></fieldset>
-              {executionMode === "remote" ? <label className="consent"><input type="checkbox" checked={remoteConsent} onChange={(event) => { setRemoteConsent(event.target.checked); setPreflight(null); }} /> I approve sending this review's inputs to the configured remote model for this run.</label> : <p className="privacy-note">If no local Provider is configured, the server will stop safely and retain your input.</p>}
+              <fieldset className="provider-choice"><legend>Analysis provider</legend><label className="provider-unavailable"><input type="radio" name="execution-mode" checked={executionMode === "local"} disabled /> Local provider <span>Not configured</span></label><label><input type="radio" name="execution-mode" checked={executionMode === "remote"} onChange={() => { setExecutionMode("remote"); setPreflight(null); }} /> Remote provider</label></fieldset>
+              <p className="privacy-note">Remote analysis uses the configured local server credential. Your API key never enters the browser.</p>
+              <label className="consent"><input type="checkbox" checked={remoteConsent} onChange={(event) => { setRemoteConsent(event.target.checked); setPreflight(null); }} /> I approve sending this review's inputs to the configured remote model for this run.</label>
             </section>
           </section>
 

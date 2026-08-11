@@ -96,6 +96,14 @@ describe("App", () => {
     });
   });
 
+  it("defaults to the available remote provider and disables the unconfigured local option", () => {
+    render(<App />);
+
+    expect(screen.getByRole("radio", { name: /Local provider.*Not configured/i })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Remote provider" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /I approve sending/i })).not.toBeChecked();
+  });
+
   it("creates a review only after an L1-L3 readiness result", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.spyOn(window, "fetch")
