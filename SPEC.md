@@ -135,6 +135,13 @@ session。局部验证未显示其能补回目标细粒度语义，且暴露出�
 `basis=inferred`、保留模型给出的 confidence、引用来源证据并给出 `inference_reason`；没有依据的类别必须
 说明跳过理由，第二遍失败也不得丢弃第一遍结果。
 
+为验证细粒度行为语义的遗漏原因，项目保留一个不接入标准 Pipeline 的实验性 `CodeSemanticReconciler`。
+它不是第四个核心 Agent，不修改 `RequirementSet`、`MappingResult`、Risk 输入或评估口径；仅接收 Change Mapper
+claim 已实际引用的 Diff hunk 正文及其 `EV-HUNK-*`，输出独立的 `CodeDerivedConstraint`。每条约束必须使用
+`basis=inferred`、只引用输入的 Diff evidence，并用 rationale 指向具体代码表达式或控制流；它不得被称为作者需求、
+确定 Bug 或安全漏洞。只有在 case-001、case-002、case-004 的局部实测达到预先定义的成功标准后，才可另行决定是否
+扩展主链路或评估框架。
+
 ### 6.1 有界工具
 
 | 所属 Agent | 工具 | 使用边界 |
@@ -186,6 +193,10 @@ metrics.json
 
 显式启用 ISO 25010 第二遍实验时，其新增的 RequirementPoint 额外包含非空 `inference_reason`；该字段
 说明输入中的哪项具体事实支持该隐含约束，不得用于降低 confidence 门槛或把泛化质量属性伪装成需求。
+
+`CodeDerivedConstraint` 包含 `constraint_id`、代码派生的 Claim 与非空 rationale。其 Claim 的 evidence_ids
+只能是 Change Mapper claim 已实际采信、且已解析出正文的 `EV-HUNK-*`；不得引用 `EV-REQ-*` 或未采信的
+selector 候选 hunk。
 
 代码证据必须至少包含 `file_path`、`line_start`、`line_end`、`source`（`diff` 或 `repo_tool`）和 excerpt hash。
 

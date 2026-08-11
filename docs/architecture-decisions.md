@@ -444,6 +444,40 @@ n=11 session。case-001 还暴露出更具体的契约缺口：第二遍只能�
 - Codex 的隔离 sandbox 不继承 Windows 用户环境变量；真实验证经由用户会话中重启后的本地 API 完成，
   不读取、不记录 API Key。
 
+### ADR-011：用独立的代码派生约束实验替代 ISO 质量清单默认补全
+
+**状态：** Accepted as experimental；未接入主链路或 n=11 评估
+
+**日期：** 2026-08-11
+
+#### 背景
+
+case-001 的 bytes/print、case-002 的 custom equality、case-004 的 ExitStack suppression 等目标语义主要
+存在于 Diff，而非 L2 PR 描述。ISO 第二遍由稀疏需求文本和 Diff 元数据推断，既未补回这些语义，又产生了无关的
+宽泛质量属性，并把代码推断错误地绑定到 requirement evidence。
+
+#### 决策
+
+新增独立的 `CodeSemanticReconciler` 实验模块。它在 Change Mapper 之后，但不属于三 Agent 标准 Pipeline：
+从 Mapping claim 的实际 `evidence_ids` 反查原始 patch，只向模型提供其中可校验的 Diff hunk 正文。输出的
+`CodeDerivedConstraint` 与 `RequirementPoint` 分离，必须使用 `basis=inferred`、只引用提供的 `EV-HUNK-*`，
+并给出对应代码表达式或控制流的 rationale。未被 claim 采信的 selector 候选 hunk 和任何 requirement evidence
+均不得进入输入或输出引用范围。
+
+#### 验证与止损
+
+- 自动化契约测试验证：未采信 hunk 不会进入模型上下文；将 `EV-REQ-INPUT` 作为代码约束证据会触发受控修复，
+  不会作为有效输出落盘。
+- 下一步仅在 case-001、case-002、case-004 上经用户授权进行远程局部实测；成功标准是至少 2/3 补到目标语义，
+  且不得新增无关约束。
+- 若未达标，停止该方向，不接入 API、Risk Synthesizer、Decision Brief 或 n=11 评估；不得用增加样本量掩盖失败。
+
+#### 后果
+
+- 作者意图与代码可观察行为保持不同的 provenance，避免把代码推断伪装为需求理解提升。
+- 主链路、既有 Session schema、评分口径和核心三 Agent 职责保持不变。
+- 只有局部实测成功后，才需要单独设计持久化、风险消费与指标归属，避免过早扩大数据契约。
+
 ### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
 
 **状态：** Accepted

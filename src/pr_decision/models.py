@@ -50,6 +50,14 @@ class MappingResult(StrictModel):
     omitted_files: list[str] = Field(default_factory=list)
 
 
+class CodeDerivedConstraint(StrictModel):
+    """A behavior constraint inferred from code, never an authored requirement."""
+
+    constraint_id: str = Field(min_length=1)
+    statement: Claim
+    rationale: str = Field(min_length=1)
+
+
 class ReviewFocus(StrictModel):
     focus_id: str = Field(min_length=1)
     claim: Claim
