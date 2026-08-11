@@ -59,6 +59,7 @@ class ReviewPreflightRequest(ApiModel):
     repo_path: str | None = None
     execution_mode: Literal["local", "remote"] = "local"
     remote_model_consent: bool = False
+    include_code_semantics: bool = False
 
 
 class RepositoryAvailability(ApiModel):
@@ -148,6 +149,14 @@ class FocusView(ApiModel):
     security_severity: str
 
 
+class CodeDerivedConstraintView(ApiModel):
+    constraint_id: str
+    statement: str
+    confidence: float
+    evidence_ids: list[str] = Field(default_factory=list)
+    rationale: str
+
+
 class TraceView(ApiModel):
     sequence: int
     action: str | None = None
@@ -164,6 +173,7 @@ class ReviewDetailResponse(ReviewTaskResponse):
     requirements: list[RequirementView] = Field(default_factory=list)
     mapping: MappingView = Field(default_factory=MappingView)
     focus: list[FocusView] = Field(default_factory=list)
+    code_derived_constraints: list[CodeDerivedConstraintView] = Field(default_factory=list)
     trace: list[TraceView] = Field(default_factory=list)
 
 
@@ -451,6 +461,20 @@ def _detail_response(
             )
             for item in artifacts.risk.top_review_focus
         ],
+        code_derived_constraints=(
+            [
+                CodeDerivedConstraintView(
+                    constraint_id=item.constraint_id,
+                    statement=item.statement.value,
+                    confidence=item.statement.confidence,
+                    evidence_ids=item.statement.evidence_ids,
+                    rationale=item.rationale,
+                )
+                for item in artifacts.code_semantics.constraints
+            ]
+            if artifacts.code_semantics is not None and artifacts.code_semantics.status == "completed"
+            else []
+        ),
         trace=[
             TraceView(
                 sequence=item.sequence,

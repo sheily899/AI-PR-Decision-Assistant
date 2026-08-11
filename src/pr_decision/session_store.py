@@ -81,6 +81,7 @@ class SessionStore:
         brief: str,
         tool_trace: Sequence[TraceEvent] | None = None,
         metrics: ToolLoopMetrics | None = None,
+        additional_artifacts: dict[str, str] | None = None,
     ) -> None:
         if (tool_trace is None) is not (metrics is None):
             raise ValueError("tool_trace and metrics must be provided together")
@@ -91,11 +92,12 @@ class SessionStore:
                 "risk": risk.model_dump(mode="json"),
             }
         )
+        additional_artifacts = additional_artifacts or {}
         manifest = SessionManifest(
             session_id=session_id,
             input_level=input_level,
             source_input_level=source_input_level,
-            artifacts=SESSION_ARTIFACTS,
+            artifacts=[*SESSION_ARTIFACTS, *additional_artifacts],
         )
         persisted_metrics: BaseModel = metrics if metrics is not None else PendingMetrics()
 
@@ -113,6 +115,8 @@ class SessionStore:
             trace_content = "".join(event.model_dump_json() + "\n" for event in tool_trace)
         self._write_text("tool-trace.jsonl", trace_content, add_final_newline=False)
         self._write_model("metrics.json", persisted_metrics)
+        for relative_path, content in additional_artifacts.items():
+            self._write_text(relative_path, content)
 
     def _write_model(self, relative_path: str, model: BaseModel) -> None:
         self._write_text(relative_path, model.model_dump_json(indent=2))

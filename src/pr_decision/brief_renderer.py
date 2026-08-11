@@ -1,7 +1,11 @@
-from pr_decision.models import MappingResult, RiskAssessment
+from pr_decision.models import CodeDerivedConstraint, MappingResult, RiskAssessment
 
 
-def render_risk_brief(risk: RiskAssessment, mapping: MappingResult) -> str:
+def render_risk_brief(
+    risk: RiskAssessment,
+    mapping: MappingResult,
+    code_derived_constraints: list[CodeDerivedConstraint] | None = None,
+) -> str:
     """Render validated data only; no model or reviewed-repository execution occurs."""
     evidence = {item.evidence_id: item for item in mapping.evidence}
     lines = ["## Top Review Focus"]
@@ -29,4 +33,13 @@ def render_risk_brief(risk: RiskAssessment, mapping: MappingResult) -> str:
         lines.extend(
             f"- {item.claim.value} ({item.reason})" for item in risk.limitations
         )
+    if code_derived_constraints:
+        lines.append("## Code-derived Constraints (Experimental)")
+        for item in code_derived_constraints:
+            locations = [
+                f"{evidence[evidence_id].file_path}:{evidence[evidence_id].line_start}-{evidence[evidence_id].line_end}"
+                for evidence_id in item.statement.evidence_ids
+                if evidence_id in evidence
+            ]
+            lines.extend([f"### {item.constraint_id}", item.statement.value, f"Evidence: {', '.join(locations)}", f"Rationale: {item.rationale}"])
     return "\n".join(lines) + "\n"

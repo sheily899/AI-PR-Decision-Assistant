@@ -135,12 +135,13 @@ session。局部验证未显示其能补回目标细粒度语义，且暴露出�
 `basis=inferred`、保留模型给出的 confidence、引用来源证据并给出 `inference_reason`；没有依据的类别必须
 说明跳过理由，第二遍失败也不得丢弃第一遍结果。
 
-为验证细粒度行为语义的遗漏原因，项目保留一个不接入标准 Pipeline 的实验性 `CodeSemanticReconciler`。
-它不是第四个核心 Agent，不修改 `RequirementSet`、`MappingResult`、Risk 输入或评估口径；仅接收 Change Mapper
-claim 已实际引用的 Diff hunk 正文及其 `EV-HUNK-*`，输出独立的 `CodeDerivedConstraint`。每条约束必须使用
-`basis=inferred`、只引用输入的 Diff evidence，并用 rationale 指向具体代码表达式或控制流；它不得被称为作者需求、
-确定 Bug 或安全漏洞。只有在 case-001、case-002、case-004 的局部实测达到预先定义的成功标准后，才可另行决定是否
-扩展主链路或评估框架。
+为验证细粒度行为语义的遗漏原因，项目保留一个默认关闭、显式 opt-in 的实验性 `CodeSemanticReconciler`。
+它在 Change Mapper 与 Risk Synthesizer 之后运行，但不是第四个核心 Agent：不修改 `RequirementSet`、`MappingResult`、
+Risk 输入或评估口径。它仅接收 Change Mapper claim 已实际引用的 Diff hunk 正文及其 `EV-HUNK-*`，输出独立的
+`CodeDerivedConstraint`。每条约束必须使用 `basis=inferred`、只引用输入的 Diff evidence，并用 rationale 指向具体代码
+表达式或控制流；它不得被称为作者需求、确定 Bug 或安全漏洞。API 使用可选 `includeCodeSemantics` 请求字段；完成的
+结果只写入独立 `code-semantics.json`、Detail 的 `codeDerivedConstraints` 和 Brief 的实验小节。实验失败不得阻断核心
+三 Agent 的完成状态，也不得影响 Risk 输出。
 
 ### 6.1 有界工具
 
@@ -178,6 +179,7 @@ risk.json
 brief.md
 tool-trace.jsonl
 metrics.json
+code-semantics.json (仅显式启用且实验完成时)
 ```
 
 所有由 AI 推断的 claim 必须包含：
@@ -197,6 +199,10 @@ metrics.json
 `CodeDerivedConstraint` 包含 `constraint_id`、代码派生的 Claim 与非空 rationale。其 Claim 的 evidence_ids
 只能是 Change Mapper claim 已实际采信、且已解析出正文的 `EV-HUNK-*`；不得引用 `EV-REQ-*` 或未采信的
 selector 候选 hunk。
+
+`code-semantics.json` 是独立的实验 artifact，包含约束、限制、该实验自己的 StructuredAction trace 与 metrics；
+它不写入主 `tool-trace.jsonl`，避免将实验性步骤伪装成核心三 Agent 的执行记录。Detail API 始终可返回
+`codeDerivedConstraints`（未启用或未完成时为空数组），以保持浏览器读取兼容。
 
 代码证据必须至少包含 `file_path`、`line_start`、`line_end`、`source`（`diff` 或 `repo_tool`）和 excerpt hash。
 

@@ -73,6 +73,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
   const [sources, setSources] = useState<RequirementSourceDraft[]>([]);
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("remote");
   const [remoteConsent, setRemoteConsent] = useState(false);
+  const [includeCodeSemantics, setIncludeCodeSemantics] = useState(false);
   const [preflight, setPreflight] = useState<PreflightResult | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -86,6 +87,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
       repoPath: repoPath.trim() || null,
       executionMode,
       remoteModelConsent: remoteConsent,
+      includeCodeSemantics,
       sources: sources
         .filter((source) => source.title.trim() || source.body.trim())
         .map(({ kind, title: sourceTitle, body }) => ({
@@ -96,7 +98,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
           constraints: [],
         })),
     }),
-    [description, executionMode, patch, remoteConsent, repoPath, sources, title],
+    [description, executionMode, includeCodeSemantics, patch, remoteConsent, repoPath, sources, title],
   );
 
   const canStart = preflight !== null && preflight.inputLevel !== "L0" && !isStarting;
@@ -233,6 +235,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
               <fieldset className="provider-choice"><legend>Analysis provider</legend><label className="provider-unavailable"><input type="radio" name="execution-mode" checked={executionMode === "local"} disabled /> Local provider <span>Not configured</span></label><label><input type="radio" name="execution-mode" checked={executionMode === "remote"} onChange={() => { setExecutionMode("remote"); setPreflight(null); }} /> Remote provider</label></fieldset>
               <p className="privacy-note">Remote analysis uses the configured local server credential. Your API key never enters the browser.</p>
               <label className="consent"><input type="checkbox" checked={remoteConsent} onChange={(event) => { setRemoteConsent(event.target.checked); setPreflight(null); }} /> I approve sending this review's inputs to the configured remote model for this run.</label>
+              <label className="consent experimental-option"><input type="checkbox" checked={includeCodeSemantics} onChange={(event) => { setIncludeCodeSemantics(event.target.checked); setPreflight(null); }} /> Enable experimental code-derived constraints <span>One additional model call; findings are not author requirements or risk conclusions.</span></label>
             </section>
           </section>
 

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+﻿import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ const completedDetail = {
   events: [{ sequence: 1, status: "complete", phase: "complete", message: "Analysis completed." }],
   requirements: [{ requirementId: "REQ-001", statement: "Only administrators may refund.", confidence: .9, basis: "explicit", acceptanceCriteria: ["Given a user; when a refund is requested; then deny it."] }],
   mapping: { claims: [{ value: "refund delegates to the order.", confidence: .8, basis: "inferred", evidenceIds: ["EV-1"] }], evidence: [{ evidenceId: "EV-1", filePath: "service.py", lineStart: 2, lineEnd: 2, source: "diff", excerpt: "@@ -1 +1,2 @@\n+    return order.refund()" }], coverageStatus: "covered", omittedFiles: [] },
+  codeDerivedConstraints: [{ constraintId: "CDC-001", statement: "The helper returns bytes.", confidence: .92, evidenceIds: ["EV-1"], rationale: "The return value is encoded before returning." }],
   focus: [{ focusId: "FOCUS-001", statement: "Verify authorization.", confidence: .8, basis: "inferred", evidenceIds: ["EV-1"], reviewerQuestion: "Does every entry point validate administrator access?", counterEvidence: ["No nearby guard was observed."], reviewStatus: "passed", attentionPriority: "P1", securitySeverity: "high" }],
   trace: [{ sequence: 1, action: "final", toolName: null, reason: "Mapped the changed function.", schemaValid: true, repairRetry: false, policyResult: "not_applicable", toolResultSummary: null }],
 };
@@ -25,7 +26,9 @@ describe("ReviewDetail", () => {
     expect(await screen.findByText("Review decision brief")).toBeInTheDocument();
     expect(screen.getByText("Only administrators may refund.")).toBeInTheDocument();
     expect(screen.getByText("Security: high")).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "service.py:2–2" })[0]);
+    expect(screen.getByText("Code-derived constraints")).toBeInTheDocument();
+    expect(screen.getByText("The helper returns bytes.")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: /service\.py:2/ })[0]);
     expect(screen.getByRole("dialog", { name: "Code evidence" })).toHaveTextContent("return order.refund()");
   });
 

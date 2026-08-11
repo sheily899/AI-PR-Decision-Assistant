@@ -67,6 +67,24 @@ def _scripted_provider() -> FakeProvider:
                 "reason": "No candidate meets the review-focus gate.",
                 "result": {"top_review_focus": []},
             },
+            {
+                "action": "final",
+                "reason": "The cited Diff hunk shows the return behavior directly.",
+                "result": {
+                    "constraints": [
+                        {
+                            "constraint_id": "CDC-001",
+                            "statement": {
+                                "value": "The refund helper returns the result of order.refund().",
+                                "confidence": 0.82,
+                                "basis": "inferred",
+                                "evidence_ids": ["EV-HUNK-001"],
+                            },
+                            "rationale": "The mapped hunk returns order.refund() directly.",
+                        }
+                    ]
+                },
+            },
         ]
     )
 
@@ -184,6 +202,44 @@ def test_create_review_runs_pipeline_persists_session_and_exposes_brief(
     assert brief.status_code == 200
     assert "attachment" in brief.headers["content-disposition"]
     assert "## Top Review Focus" in brief.text
+
+
+def test_optional_code_semantics_persists_a_separate_artifact_and_detail_view(
+    review_client: TestClient, tmp_path: Path
+) -> None:
+    created = review_client.post(
+        "/api/reviews",
+        json={
+            "patch": VALID_PATCH,
+            "includeCodeSemantics": True,
+            "sources": [
+                {
+                    "kind": "prd",
+                    "title": "Refund authorization",
+                    "body": "Only administrators may refund an order.",
+                }
+            ],
+        },
+    )
+
+    assert created.status_code == 202
+    review_id = created.json()["reviewId"]
+    assert (tmp_path / review_id / "code-semantics.json").is_file()
+
+    detail = review_client.get(f"/api/reviews/{review_id}/detail")
+    assert detail.status_code == 200
+    assert detail.json()["codeDerivedConstraints"] == [
+        {
+            "constraintId": "CDC-001",
+            "statement": "The refund helper returns the result of order.refund().",
+            "confidence": 0.82,
+            "evidenceIds": ["EV-HUNK-001"],
+            "rationale": "The mapped hunk returns order.refund() directly.",
+        }
+    ]
+
+    brief = review_client.get(f"/api/reviews/{review_id}/brief")
+    assert "## Code-derived Constraints (Experimental)" in brief.text
 
 
 def test_completed_review_exposes_read_only_detail_artifacts_for_the_workbench(

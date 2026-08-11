@@ -16,6 +16,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from pr_decision.agents.change_mapper import ChangeMapper
+from pr_decision.agents.code_semantics import CodeSemanticReconciler, CodeSemanticResult
 from pr_decision.agents.requirement import RequirementInterpreter
 from pr_decision.agents.risk import RiskSynthesizer
 from pr_decision.brief_renderer import render_risk_brief
@@ -72,6 +73,7 @@ class ReviewArtifacts(BaseModel):
     requirement: RequirementSet
     mapping: MappingResult
     risk: RiskAssessment
+    code_semantics: CodeSemanticResult | None = None
     patch: str
     trace: list[TraceEvent] = Field(default_factory=list)
 
@@ -182,6 +184,12 @@ class ReviewTaskService:
             risk = RiskAssessment.model_validate_json(
                 (output_dir / "risk.json").read_text(encoding="utf-8")
             )
+            code_semantics_path = output_dir / "code-semantics.json"
+            code_semantics = (
+                CodeSemanticResult.model_validate_json(code_semantics_path.read_text(encoding="utf-8"))
+                if code_semantics_path.is_file()
+                else None
+            )
             patch = (output_dir / "input" / "change.patch").read_text(encoding="utf-8")
             trace_path = output_dir / "tool-trace.jsonl"
             trace = [
@@ -195,6 +203,7 @@ class ReviewTaskService:
             requirement=requirement,
             mapping=mapping,
             risk=risk,
+            code_semantics=code_semantics,
             patch=patch,
             trace=trace,
         )
@@ -240,8 +249,27 @@ class ReviewTaskService:
                 self._degrade(review_id, risk.limitations)
                 return
 
+            code_semantics = None
+            if getattr(request, "include_code_semantics", False):
+                self._update(
+                    review_id,
+                    "running",
+                    "code_semantic_reconciliation",
+                    "Deriving code behavior constraints.",
+                )
+                code_semantics = CodeSemanticReconciler(provider=provider).run(
+                    mapping=mapping.mapping,
+                    patch=request.patch,
+                )
+
             output_dir = self._sessions_root / review_id
-            brief = render_risk_brief(risk.risk_assessment, mapping.mapping)
+            brief = render_risk_brief(
+                risk.risk_assessment,
+                mapping.mapping,
+                code_semantics.constraints
+                if code_semantics is not None and code_semantics.status == "completed"
+                else None,
+            )
             SessionStore(output_dir).persist(
                 session_id=review_id,
                 input_level=context.input_level,
@@ -254,6 +282,11 @@ class ReviewTaskService:
                 tool_trace=renumber_trace_events([*requirement.trace, *mapping.trace, *risk.trace]),
                 metrics=combine_tool_loop_metrics(
                     [requirement.metrics, mapping.metrics, risk.metrics]
+                ),
+                additional_artifacts=(
+                    {"code-semantics.json": code_semantics.model_dump_json(indent=2)}
+                    if code_semantics is not None
+                    else None
                 ),
             )
             with self._lock:

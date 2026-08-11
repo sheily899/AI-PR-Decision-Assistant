@@ -121,6 +121,29 @@ describe("App", () => {
     expect(window.location.hash).toBe("#reviews/review-123");
   });
 
+  it("keeps code-derived constraints off by default and sends the explicit opt-in", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(window, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        inputLevel: "L3", capabilities: ["summarize_changes"], missingInformation: [], safeRecommendations: [],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        inputLevel: "L3", capabilities: ["summarize_changes"], missingInformation: [], safeRecommendations: [],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ reviewId: "review-experimental" }), { status: 202 }));
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH);
+    expect(screen.getByRole("checkbox", { name: /Enable experimental code-derived constraints/i })).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Check readiness" }));
+    await user.click(screen.getByRole("checkbox", { name: /Enable experimental code-derived constraints/i }));
+    await user.click(screen.getByRole("button", { name: "Check readiness" }));
+    await user.click(await screen.findByRole("button", { name: "Start review" }));
+
+    const [, init] = fetchMock.mock.calls[2];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ includeCodeSemantics: true });
+  });
+
   it("routes a newly created review to its live detail workspace", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "fetch")
