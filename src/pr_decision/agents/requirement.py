@@ -81,13 +81,20 @@ class RequirementInterpretationResult(StrictModel):
 
 
 class RequirementInterpreter:
-    def __init__(self, *, provider: ModelProvider, max_tool_calls: int = 3) -> None:
+    def __init__(
+        self,
+        *,
+        provider: ModelProvider,
+        max_tool_calls: int = 3,
+        enable_iso_25010_checklist: bool = False,
+    ) -> None:
         self._loop = ToolLoop(
             provider=provider,
             tools={"lookup_risk_pattern": lookup_risk_pattern},
             max_tool_calls=max_tool_calls,
         )
         self._checklist_loop = ToolLoop(provider=provider, tools={}, max_tool_calls=0)
+        self._enable_iso_25010_checklist = enable_iso_25010_checklist
 
     def run(
         self,
@@ -124,7 +131,7 @@ class RequirementInterpreter:
             claims=[point.statement for point in output.points],
             points=output.points,
         )
-        if diff_summary is None:
+        if not self._enable_iso_25010_checklist or diff_summary is None:
             return RequirementInterpretationResult(
                 status="completed",
                 requirement_set=initial_requirement_set,

@@ -397,7 +397,7 @@ Prompt A（工具参数错误自纠正）与 L3 标注/运行等级修正的效�
 
 ### ADR-010：Requirement Interpreter 采用 ISO 25010 检查清单作为第二遍补全，而非降低置信度门槛
 
-**状态：** Accepted；局部效果验证未支持全量重跑
+**状态：** Accepted as experimental；局部效果验证未支持全量重跑，默认关闭
 
 **日期：** 2026-08-11
 
@@ -409,11 +409,12 @@ confidence 阈值解决，否则只会把低质量泛化推断传给 Change Mapp
 
 #### 决策
 
-保留第一遍常规生成；随后使用独立、无工具的第二个 StructuredAction 调用，要求模型逐项对照
+保留第一遍常规生成作为默认路径。独立、无工具的第二个 StructuredAction 调用仍要求模型逐项对照
 ISO/IEC 25010:2023 的八项质量特性。第二遍输入仅包括原始 requirement、Diff 的文件/hunk 元数据摘要
 和第一遍 RequirementPoint。它只能补充有具体依据的 inferred point，并要求 source evidence、
-`inference_reason`、Given/When/Then 与逐类 `added/skipped` 回执。第二遍失效时保留第一遍结果并写入
-limitation。INVEST 自查暂不引入，以避免在尚未证明 checklist 本身有效前扩大数据契约。
+`inference_reason`、Given/When/Then 与逐类 `added/skipped` 回执。局部验证后，该能力改为默认关闭、仅
+显式 opt-in；标准 API 和 evaluation session 不再传入 Diff 摘要或触发额外模型调用。INVEST 自查暂不引入，
+以避免在尚未证明 checklist 本身有效前扩大数据契约。
 
 #### 局部验证结果（2026-08-11）
 
@@ -436,7 +437,7 @@ n=11 session。case-001 还暴露出更具体的契约缺口：第二遍只能�
 
 #### 后果与验证边界
 
-- 每次有 Diff 摘要的真实 API/evaluation 流程增加一次模型调用，成本和延迟必须记录并在局部验证中评估。
+- 标准 API/evaluation 流程恢复单遍基线；只有显式启用实验机制时才增加一次模型调用，届时成本和延迟必须记录并在局部验证中评估。
 - 本实现不调整 confidence 门槛、Ground Truth 或评分口径。
 - 首次验证仅限 case-001、case-002、case-004、case-008 等已知遗漏 case；本轮未观察到可核验的
   目标新增点，因此不建议重生成全部 n=11 session。

@@ -141,7 +141,10 @@ def test_iso_25010_checklist_adds_grounded_inferred_requirement_points() -> None
         ]
     )
 
-    result = RequirementInterpreter(provider=provider).run(
+    result = RequirementInterpreter(
+        provider=provider,
+        enable_iso_25010_checklist=True,
+    ).run(
         input_level="L2",
         requirement_text="Safely serve static files requested by users.",
         source_evidence_id="REQ-SOURCE-001",
@@ -160,6 +163,31 @@ def test_iso_25010_checklist_adds_grounded_inferred_requirement_points() -> None
     assert checklist_context["diff_summary"] == "Changed static resource path resolution in web.py."
     assert len(checklist_context["initial_points"]) == 1
     assert [event.action for event in result.trace] == ["final", "final"]
+
+
+def test_iso_25010_checklist_is_disabled_by_default_even_with_a_diff_summary() -> None:
+    provider = FakeProvider(
+        [
+            final_action(
+                basis="inferred",
+                source_id="REQ-SOURCE-001",
+                value="The change must support serving static resources.",
+            )
+        ]
+    )
+
+    result = RequirementInterpreter(provider=provider).run(
+        input_level="L2",
+        requirement_text="Safely serve static files requested by users.",
+        source_evidence_id="REQ-SOURCE-001",
+        diff_summary="Changed static resource path resolution in web.py.",
+    )
+
+    assert result.status == "completed"
+    assert result.requirement_set is not None
+    assert len(result.requirement_set.points) == 1
+    assert len(provider.contexts) == 1
+    assert [event.action for event in result.trace] == ["final"]
 
 
 def test_model_can_choose_different_action_sequences_for_two_cases() -> None:

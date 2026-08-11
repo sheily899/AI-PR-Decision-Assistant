@@ -13,34 +13,6 @@ from pr_decision.evaluation.sessions import _run_case, generate_requirement_sess
 from pr_decision.model_provider import FakeProvider
 
 
-def _empty_iso_25010_checklist_action() -> dict:
-    return {
-        "action": "final",
-        "reason": "No additional requirement is grounded by the checklist.",
-        "result": {
-            "additional_points": [],
-            "checks": [
-                {
-                    "characteristic": characteristic,
-                    "decision": "skipped",
-                    "reason": "No concrete evidence supports an additional constraint.",
-                    "requirement_ids": [],
-                }
-                for characteristic in (
-                    "functional_suitability",
-                    "performance_efficiency",
-                    "compatibility",
-                    "usability",
-                    "reliability",
-                    "security",
-                    "maintainability",
-                    "portability",
-                )
-            ],
-        },
-    }
-
-
 def test_evaluation_mode_distinguishes_source_provenance_from_effective_input_level() -> None:
     assert sessions_module.evaluation_input_levels("L2", mode="requirement_diff") == (
         "L2",
@@ -84,7 +56,6 @@ def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
                 },
                 "reason": "Requirement extracted.",
             },
-            _empty_iso_25010_checklist_action(),
             {
                 "action": "call_tool",
                 "tool_name": "check_control_nearby",

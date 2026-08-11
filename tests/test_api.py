@@ -20,34 +20,6 @@ index 1111111..2222222 100644
 FIXTURE_REPO = Path(__file__).parent / "fixtures" / "code_repo"
 
 
-def _empty_iso_25010_checklist_action() -> dict:
-    return {
-        "action": "final",
-        "reason": "No additional requirement is grounded by the checklist.",
-        "result": {
-            "additional_points": [],
-            "checks": [
-                {
-                    "characteristic": characteristic,
-                    "decision": "skipped",
-                    "reason": "No concrete evidence supports an additional constraint.",
-                    "requirement_ids": [],
-                }
-                for characteristic in (
-                    "functional_suitability",
-                    "performance_efficiency",
-                    "compatibility",
-                    "usability",
-                    "reliability",
-                    "security",
-                    "maintainability",
-                    "portability",
-                )
-            ],
-        },
-    }
-
-
 def _scripted_provider() -> FakeProvider:
     return FakeProvider(
         [
@@ -75,7 +47,6 @@ def _scripted_provider() -> FakeProvider:
                     ]
                 },
             },
-            _empty_iso_25010_checklist_action(),
             {
                 "action": "final",
                 "reason": "The changed refund function is the relevant implementation.",
