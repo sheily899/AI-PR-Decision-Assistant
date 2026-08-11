@@ -33,6 +33,7 @@ class RequirementPoint(StrictModel):
     requirement_id: str = Field(min_length=1)
     statement: Claim
     acceptance_criteria: list[GherkinCriterion] = Field(min_length=1)
+    inference_reason: str | None = Field(default=None, min_length=1)
 
 
 class RequirementSet(StrictModel):

@@ -395,6 +395,34 @@ Prompt A（工具参数错误自纠正）与 L3 标注/运行等级修正的效�
 - 原始 Gate 继续保留作历史兼容与质量审计；外部参照是能力定位，不是新的 release 承诺。
 - 本 ADR 不授权修改 Agent、Prompt、Ground Truth 或核心评分公式。
 
+### ADR-010：Requirement Interpreter 采用 ISO 25010 检查清单作为第二遍补全，而非降低置信度门槛
+
+**状态：** Accepted；局部效果验证 Pending
+
+**日期：** 2026-08-11
+
+#### 背景
+
+error analysis 在 bytes/print、custom equality 与 suppression semantics 等 case 中观察到稳定模式：
+Requirement Interpreter 能输出宽泛改动意图，却遗漏细粒度、可验收的语义。该问题不能通过降低
+confidence 阈值解决，否则只会把低质量泛化推断传给 Change Mapper 和 Risk Synthesizer。
+
+#### 决策
+
+保留第一遍常规生成；随后使用独立、无工具的第二个 StructuredAction 调用，要求模型逐项对照
+ISO/IEC 25010:2023 的八项质量特性。第二遍输入仅包括原始 requirement、Diff 的文件/hunk 元数据摘要
+和第一遍 RequirementPoint。它只能补充有具体依据的 inferred point，并要求 source evidence、
+`inference_reason`、Given/When/Then 与逐类 `added/skipped` 回执。第二遍失效时保留第一遍结果并写入
+limitation。INVEST 自查暂不引入，以避免在尚未证明 checklist 本身有效前扩大数据契约。
+
+#### 后果与验证边界
+
+- 每次有 Diff 摘要的真实 API/evaluation 流程增加一次模型调用，成本和延迟必须记录并在局部验证中评估。
+- 本实现不调整 confidence 门槛、Ground Truth 或评分口径。
+- 首次验证仅限 case-001、case-002、case-004、case-008 等已知遗漏 case；只有看到可核验的新增需求点，
+  才向用户建议是否重生成全部 n=11 session。
+- 当前运行环境尚未检测到可用 `DEEPSEEK_API_KEY`，因此该 ADR 不将离线 FakeProvider 测试视为效果证据。
+
 ### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
 
 **状态：** Accepted

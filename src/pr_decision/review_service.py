@@ -16,7 +16,10 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from pr_decision.agents.change_mapper import ChangeMapper
-from pr_decision.agents.requirement import RequirementInterpreter
+from pr_decision.agents.requirement import (
+    RequirementInterpreter,
+    summarize_diff_for_requirement_checklist,
+)
 from pr_decision.agents.risk import RiskSynthesizer
 from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.model_provider import DeepSeekProvider, ModelProvider
@@ -214,6 +217,7 @@ class ReviewTaskService:
                 input_level=requirement_level,
                 requirement_text=requirement_text,
                 source_evidence_id=source_evidence_id,
+                diff_summary=summarize_diff_for_requirement_checklist(request.patch),
             )
             if requirement.requirement_set is None:
                 self._degrade(review_id, requirement.limitations)

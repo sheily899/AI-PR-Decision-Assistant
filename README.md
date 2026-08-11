@@ -8,7 +8,7 @@ ReviewLens 是一个本地优先、证据可追溯的 AI Code Review 工作台�
 
 - 本地 Web 工作台：创建 Review 任务，输入 PR 标题、描述、需求来源和 unified Diff；Diff 是唯一硬必填项。
 - 输入分级：Context Resolver 将输入判定为 L0–L3。只有 Diff 时按 L3 运行并禁止需求覆盖结论；缺少可解析 Diff 时停留在 L0 并提示补充信息。
-- 三阶段可审计分析：Requirement Interpreter、Change Mapper、Risk Synthesizer 产出结构化 JSON、Decision Brief、工具轨迹和指标。
+- 三阶段可审计分析：Requirement Interpreter 先常规生成、再以 ISO/IEC 25010:2023 检查清单补全有依据的隐含约束；随后由 Change Mapper、Risk Synthesizer 产出结构化 JSON、Decision Brief、工具轨迹和指标。
 - 只读仓库辅助：可选提供本地 Python 仓库路径，工具只读取 snapshot/代码文本，不执行或修改被审查代码。
 - 结果工作台：显示需求摘要、变更映射、Review Focus、证据定位、限制和 Tool Trace；完成后可导出 `brief.md`。
 - 远程模型需显式授权：当前可用执行方式为 Remote DeepSeek V4 Pro；浏览器不接收、不保存 API Key，服务端从本机环境变量读取。Local Provider 在 UI 中标为即将支持，不能启动真实分析。

@@ -29,6 +29,59 @@ def final_action(*, basis: str, source_id: str, value: str) -> dict:
     }
 
 
+def checklist_action(*, source_id: str) -> dict:
+    characteristics = [
+        "functional_suitability",
+        "performance_efficiency",
+        "compatibility",
+        "usability",
+        "reliability",
+        "security",
+        "maintainability",
+        "portability",
+    ]
+    return {
+        "action": "final",
+        "result": {
+            "additional_points": [
+                {
+                    "requirement_id": "REQ-ISO-SECURITY",
+                    "statement": {
+                        "value": "External path input must be normalized before file access.",
+                        "confidence": 0.82,
+                        "basis": "inferred",
+                        "evidence_ids": [source_id],
+                    },
+                    "acceptance_criteria": [
+                        {
+                            "given": "An external path contains traversal segments",
+                            "when": "The file path is resolved",
+                            "then": "The resolved path remains within the allowed root",
+                        }
+                    ],
+                    "inference_reason": "The diff changes file access for externally supplied paths.",
+                }
+            ],
+            "checks": [
+                {
+                    "characteristic": characteristic,
+                    "decision": "added" if characteristic == "security" else "skipped",
+                    "reason": (
+                        "External path handling implies a boundary-validation requirement."
+                        if characteristic == "security"
+                        else "No concrete evidence supports an additional constraint in this category."
+                    ),
+                    "requirement_ids": ["REQ-ISO-SECURITY"]
+                    if characteristic == "security"
+                    else [],
+                }
+                for characteristic in characteristics
+            ],
+        },
+        "reason": "The ISO 25010 checklist review is complete.",
+    }
+
+
 def test_l1_requirement_output_is_traceable_without_a_tool_call() -> None:
     provider = FakeProvider(
         [
@@ -74,6 +127,39 @@ def test_l1_requirement_output_is_traceable_without_a_tool_call() -> None:
     ]
     assert [event.action for event in result.trace] == ["final"]
     assert result.metrics.tool_calls == 0
+
+
+def test_iso_25010_checklist_adds_grounded_inferred_requirement_points() -> None:
+    provider = FakeProvider(
+        [
+            final_action(
+                basis="inferred",
+                source_id="REQ-SOURCE-001",
+                value="The change must support serving static resources.",
+            ),
+            checklist_action(source_id="REQ-SOURCE-001"),
+        ]
+    )
+
+    result = RequirementInterpreter(provider=provider).run(
+        input_level="L2",
+        requirement_text="Safely serve static files requested by users.",
+        source_evidence_id="REQ-SOURCE-001",
+        diff_summary="Changed static resource path resolution in web.py.",
+    )
+
+    assert result.status == "completed"
+    assert result.requirement_set is not None
+    added_point = result.requirement_set.points[1]
+    assert added_point.statement.basis == "inferred"
+    assert added_point.statement.confidence == 0.82
+    assert added_point.inference_reason == "The diff changes file access for externally supplied paths."
+    assert added_point.statement.evidence_ids == ["REQ-SOURCE-001"]
+    assert len(provider.contexts) == 2
+    checklist_context = provider.contexts[1][0]["content"]
+    assert checklist_context["diff_summary"] == "Changed static resource path resolution in web.py."
+    assert len(checklist_context["initial_points"]) == 1
+    assert [event.action for event in result.trace] == ["final", "final"]
 
 
 def test_model_can_choose_different_action_sequences_for_two_cases() -> None:

@@ -4,7 +4,10 @@ from pathlib import Path
 from typing import Literal
 
 from pr_decision.agents.change_mapper import ChangeMapper
-from pr_decision.agents.requirement import RequirementInterpreter
+from pr_decision.agents.requirement import (
+    RequirementInterpreter,
+    summarize_diff_for_requirement_checklist,
+)
 from pr_decision.agents.risk import RiskSynthesizer
 from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.evaluation.dataset import load_validated_cases
@@ -70,7 +73,10 @@ def _run_case(
     )
     source_id = "EV-REQ-INPUT" if mode == "requirement_diff" else "EV-DIFF-ONLY-INPUT"
     requirement = RequirementInterpreter(provider=provider).run(
-        input_level="L2", requirement_text=requirement_text, source_evidence_id=source_id
+        input_level="L2",
+        requirement_text=requirement_text,
+        source_evidence_id=source_id,
+        diff_summary=summarize_diff_for_requirement_checklist(case["input"]["patch"]),
     )
     if requirement.requirement_set is None:
         raise RuntimeError(f"{case['case_id']}:{mode}: requirement agent degraded")

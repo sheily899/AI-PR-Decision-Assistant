@@ -127,6 +127,14 @@ flowchart LR
 | Change Mapper | `RequirementSet`、压缩 Diff、可选只读 repo | `MappingResult` | 需求—代码映射、覆盖状态、影响模块、一层调用方及附近控制线索 | 最终风险严重度、完整 SAST、完整调用图 |
 | Risk Synthesizer | `RequirementSet`、`MappingResult` | `RiskAssessment` | 排序 Reviewer 关注点、解释为什么要人工检查、条件性安全分类和反证复核 | 重新分析原始需求或全量代码、判定确定 Bug、Approve/Reject |
 
+Requirement Interpreter 对 L1/L2 输入采用两遍结构：第一遍按既有职责生成显式/初步推断的
+RequirementPoint；第二遍使用原始需求、仅含文件和 hunk 元数据的 Diff 摘要，以及第一遍结果，逐项
+核对 ISO/IEC 25010:2023 的功能适宜性、性能效率、兼容性、易用性、可靠性、安全性、维护性与
+可移植性。第二遍只能在存在具体依据时补充 requirement，并必须标注 `basis=inferred`、保留模型给出的
+confidence、引用来源证据并给出 `inference_reason`；没有依据的类别必须说明跳过理由。第二遍失败时保留
+第一遍结果并披露限制，不能因补全失败丢弃已有需求点。该机制的实际 Recall 增益必须先在既有遗漏 case
+上局部验证，未经该验证不得触发全量 n=11 重跑或宣称提升。
+
 ### 6.1 有界工具
 
 | 所属 Agent | 工具 | 使用边界 |
@@ -175,6 +183,9 @@ metrics.json
   "evidence_ids": ["EV-001"]
 }
 ```
+
+由 ISO 25010 第二遍新增的 RequirementPoint 额外包含非空 `inference_reason`；该字段说明输入中的
+哪项具体事实支持该隐含约束，不得用于降低 confidence 门槛或把泛化质量属性伪装成需求。
 
 代码证据必须至少包含 `file_path`、`line_start`、`line_end`、`source`（`diff` 或 `repo_tool`）和 excerpt hash。
 
