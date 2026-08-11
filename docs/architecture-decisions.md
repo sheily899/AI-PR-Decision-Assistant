@@ -397,7 +397,7 @@ Prompt A（工具参数错误自纠正）与 L3 标注/运行等级修正的效�
 
 ### ADR-010：Requirement Interpreter 采用 ISO 25010 检查清单作为第二遍补全，而非降低置信度门槛
 
-**状态：** Accepted；局部效果验证 Pending
+**状态：** Accepted；局部效果验证未支持全量重跑
 
 **日期：** 2026-08-11
 
@@ -415,13 +415,33 @@ ISO/IEC 25010:2023 的八项质量特性。第二遍输入仅包括原始 requir
 `inference_reason`、Given/When/Then 与逐类 `added/skipped` 回执。第二遍失效时保留第一遍结果并写入
 limitation。INVEST 自查暂不引入，以避免在尚未证明 checklist 本身有效前扩大数据契约。
 
+#### 局部验证结果（2026-08-11）
+
+使用重启后的本地 API 和 Remote DeepSeek Pro，对 case-001、case-002、case-004、case-008
+进行了 L2 局部复验。前三个 case 均保留了包含两次 Requirement Interpreter `final` action 的
+可审计 session；case-008 在 Risk Synthesizer 的 `InvalidThreatClassificationInput` 后未落盘完整
+session，因此不计入效果判断。
+
+| Case | 原先遗漏 | ISO 第二遍结果 | 判断 |
+|---|---|---|---|
+| case-001 | bytes/print 的 Python 3 语义 | 新增宽泛 compatibility、maintainability，以及与 GT 无关的路径安全要求；仍未写出 bytes/print。 | 未改善，且出现不相关推断。 |
+| case-002 | empty-string default 与 custom equality | 未新增 requirement。 | 未改善。 |
+| case-004 | ExitStack suppression、unwinding ordering、stack reuse | 未新增 requirement。 | 未改善。 |
+| case-008 | styled output compatibility | 完整 session 未产生。 | 不计入。 |
+
+因此，现有证据不支持“ISO checklist 已提高细粒度 Requirement Recall”，也不支持重生成全部
+n=11 session。case-001 还暴露出更具体的契约缺口：第二遍只能引用 requirement source evidence，
+却可根据 Diff 摘要作出代码相关推断；这使新增路径安全点没有与其声称依据的 Diff 建立可审计证据链。
+在修复该证据边界、并确认 checklist 能补上目标语义前，不应把这条路径作为默认增益机制或压缩回第一遍 prompt。
+
 #### 后果与验证边界
 
 - 每次有 Diff 摘要的真实 API/evaluation 流程增加一次模型调用，成本和延迟必须记录并在局部验证中评估。
 - 本实现不调整 confidence 门槛、Ground Truth 或评分口径。
-- 首次验证仅限 case-001、case-002、case-004、case-008 等已知遗漏 case；只有看到可核验的新增需求点，
-  才向用户建议是否重生成全部 n=11 session。
-- 当前运行环境尚未检测到可用 `DEEPSEEK_API_KEY`，因此该 ADR 不将离线 FakeProvider 测试视为效果证据。
+- 首次验证仅限 case-001、case-002、case-004、case-008 等已知遗漏 case；本轮未观察到可核验的
+  目标新增点，因此不建议重生成全部 n=11 session。
+- Codex 的隔离 sandbox 不继承 Windows 用户环境变量；真实验证经由用户会话中重启后的本地 API 完成，
+  不读取、不记录 API Key。
 
 ### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
 
