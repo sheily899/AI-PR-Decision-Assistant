@@ -116,6 +116,26 @@ def test_reconciler_rejects_a_requirement_source_as_code_constraint_evidence() -
     assert result.trace[0].failure_category == "final_output_contract"
 
 
+def test_reconciler_prompt_shows_the_exact_nested_output_contract() -> None:
+    mapping = ChangeMapper(provider=FakeProvider([_mapping_action()])).run(
+        requirements=_requirements(),
+        patch=PATCH,
+        input_level="L2",
+        max_tokens=100,
+    ).mapping
+    assert mapping is not None
+    provider = FakeProvider([_constraint_action()])
+
+    CodeSemanticReconciler(provider=provider).run(mapping=mapping, patch=PATCH)
+
+    prompt = provider.contexts[0][0]["content"]["system_prompt"]
+    assert '"constraint_id": "CDC-001"' in prompt
+    assert '"statement": {' in prompt
+    assert '"rationale":' in prompt
+    assert '"constraints": []' in prompt
+    assert 'Do not use `id`, `description`, or a top-level `evidence_ids`' in prompt
+
+
 def test_cli_requires_explicit_consent_before_loading_the_remote_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

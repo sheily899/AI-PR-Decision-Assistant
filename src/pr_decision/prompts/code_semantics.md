@@ -14,4 +14,32 @@ Return `constraints`. Each constraint must:
 - state the concrete code-derived behavior precisely; and
 - explain the exact changed expression or control flow in `rationale`.
 
-An empty list is correct whenever no narrow, directly supported behavior can be stated.
+Return exactly this nested shape inside the StructuredAction `final.result` (replace the example
+text and evidence ID only when supported by the supplied hunk):
+
+```json
+{
+  "constraints": [
+    {
+      "constraint_id": "CDC-001",
+      "statement": {
+        "value": "The helper returns UTF-8 encoded bytes rather than text.",
+        "confidence": 0.88,
+        "basis": "inferred",
+        "evidence_ids": ["EV-HUNK-001"]
+      },
+      "rationale": "The changed return expression calls encode(\"utf-8\")."
+    }
+  ]
+}
+```
+
+An empty result must be exactly:
+
+```json
+{"constraints": []}
+```
+
+Do not use `id`, `description`, or a top-level `evidence_ids`. Do not put `basis` outside the
+nested `statement` object. The outer StructuredAction still requires `action`, `result`, and
+`reason`.
