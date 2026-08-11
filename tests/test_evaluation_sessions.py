@@ -13,6 +13,14 @@ from pr_decision.evaluation.sessions import _run_case, generate_requirement_sess
 from pr_decision.model_provider import FakeProvider
 
 
+def test_evaluation_mode_distinguishes_source_provenance_from_effective_input_level() -> None:
+    assert sessions_module.evaluation_input_levels("L2", mode="requirement_diff") == (
+        "L2",
+        "L2",
+    )
+    assert sessions_module.evaluation_input_levels("L2", mode="diff_only") == ("L2", "L3")
+
+
 def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
     tmp_path: Path,
 ) -> None:
@@ -34,7 +42,7 @@ def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
                                 "value": "Preserve the guarded action.",
                                 "confidence": 0.8,
                                 "basis": "inferred",
-                                "evidence_ids": ["EV-REQ-INPUT"],
+                                "evidence_ids": ["EV-DIFF-ONLY-INPUT"],
                             },
                             "acceptance_criteria": [
                                 {
@@ -69,7 +77,7 @@ def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
                             "evidence_ids": ["EV-HUNK-001"],
                         }
                     ],
-                    "coverage_status": "covered",
+                    "coverage_status": "not_assessable",
                 },
                 "reason": "Mapping completed after the tool observation.",
             },
@@ -104,7 +112,7 @@ def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
 
     _run_case(
         case,
-        mode="requirement_diff",
+        mode="diff_only",
         output_dir=output_dir,
         provider=provider,
         repo_root=repo_root,
@@ -122,6 +130,9 @@ def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
         "line_end": 3,
     }
     assert tool_events[0]["policy_result"] == "accepted"
+    manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["input_level"] == "L3"
+    assert manifest["source_input_level"] == "L2"
 
 
 def test_repository_snapshot_checks_out_base_sha_read_only_and_cleans_up(

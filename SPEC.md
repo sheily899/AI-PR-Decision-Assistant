@@ -90,6 +90,12 @@ Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3
 
 若 PRD 与 PR Description 冲突，保留来源和冲突说明，不擅自选择一方作为事实。
 
+### 4.1 评估 Session 的输入等级
+
+配对评估中，`input_level` 记录该运行实际向 Agent 提供的有效上下文等级；可选的
+`source_input_level` 记录原始数据集 case 的来源等级。即使 Diff-only 与一个 L2 来源
+case 配对，它在该运行中仍是 L3，不能被记录或解释为 L2。
+
 ## 5. 核心架构
 
 ```mermaid

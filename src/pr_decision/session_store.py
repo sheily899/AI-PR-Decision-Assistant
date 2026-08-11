@@ -49,6 +49,7 @@ class SessionManifest(BaseModel):
 
     session_id: str = Field(min_length=1)
     input_level: Literal["L0", "L1", "L2", "L3"]
+    source_input_level: Literal["L1", "L2", "L3"] | None = None
     status: Literal["complete"] = "complete"
     artifacts: list[str] = Field(min_length=1)
 
@@ -71,6 +72,7 @@ class SessionStore:
         *,
         session_id: str,
         input_level: Literal["L1", "L2", "L3"],
+        source_input_level: Literal["L1", "L2", "L3"] | None = None,
         requirement_text: str,
         patch: str,
         requirement: RequirementSet,
@@ -92,6 +94,7 @@ class SessionStore:
         manifest = SessionManifest(
             session_id=session_id,
             input_level=input_level,
+            source_input_level=source_input_level,
             artifacts=SESSION_ARTIFACTS,
         )
         persisted_metrics: BaseModel = metrics if metrics is not None else PendingMetrics()

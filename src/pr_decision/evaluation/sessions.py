@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pr_decision.agents.change_mapper import ChangeMapper
 from pr_decision.agents.requirement import RequirementInterpreter
@@ -14,6 +15,17 @@ from pr_decision.session_store import (
     combine_tool_loop_metrics,
     renumber_trace_events,
 )
+
+
+def evaluation_input_levels(
+    source_input_level: Literal["L1", "L2", "L3"], *, mode: str
+) -> tuple[Literal["L1", "L2", "L3"], Literal["L1", "L2", "L3"]]:
+    """Keep case provenance distinct from the inputs exposed by one ablation arm."""
+    if mode == "diff_only":
+        return source_input_level, "L3"
+    if mode == "requirement_diff":
+        return source_input_level, source_input_level
+    raise ValueError(f"Unknown evaluation mode: {mode}")
 
 
 def generate_requirement_sessions(
@@ -47,6 +59,9 @@ def _run_case(
     provider: ModelProvider,
     repo_root: Path,
 ) -> None:
+    source_input_level, effective_input_level = evaluation_input_levels(
+        case["input_level"], mode=mode
+    )
     supplied_requirement = case["input"]["requirement"]
     requirement_text = (
         f"{supplied_requirement['title']}\n{supplied_requirement['description']}"
@@ -62,7 +77,7 @@ def _run_case(
     mapping = ChangeMapper(provider=provider, repo_root=repo_root).run(
         requirements=requirement.requirement_set,
         patch=case["input"]["patch"],
-        input_level=case["input_level"],
+        input_level=effective_input_level,
         max_tokens=8_000,
     )
     if mapping.mapping is None:
@@ -76,7 +91,8 @@ def _run_case(
     metrics = combine_tool_loop_metrics([requirement.metrics, mapping.metrics, risk.metrics])
     SessionStore(output_dir).persist(
         session_id=f"{case['case_id']}-{mode}",
-        input_level=case["input_level"],
+        input_level=effective_input_level,
+        source_input_level=source_input_level,
         requirement_text=requirement_text,
         patch=case["input"]["patch"],
         requirement=requirement.requirement_set,
