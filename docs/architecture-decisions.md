@@ -496,6 +496,32 @@ case-001 的 bytes/print、case-002 的 custom equality、case-004 的 ExitStack
 - 是否冻结 n=11 的独立 code-derived 标注、以及是否让 Risk Synthesizer 消费这类约束，仍须在三个真实工作台 case
   的端到端展示复验后单独决定，避免把展示能力误读为风险增益。
 
+### ADR-012：为 L1 Benchmark 需求文本记录可审计来源
+
+**状态：** Accepted
+
+**日期：** 2026-08-12
+
+#### 背景
+
+现有 n=11 全部是 L2 PR 上下文；其 schema 只能声明 PR 标题、PR description 与 initial patch。
+若将 GitHub Issue 或 design document 的文本直接写进 `requirement.description`，却不记录来源 URL 和人工
+核对状态，数据集无法证明它是独立的 L1 需求，也无法支持“正式需求 + Diff”的评估主张。
+
+#### 决策
+
+`RequirementInput` 新增来源类型、公开 URL 与人工文本一致性核验标记。L1 只能使用 `github_issue` 或
+`design_doc`，必须有公开 HTTPS URL、`source_content_verified=true`，且来源类型必须同时出现在冻结输入来源和
+Ground Truth 冻结依据中。统一 dataset validator 执行这些检查以及既有 SHA、License、泄漏与冻结检查；它不抓取
+远程页面，以避免评估时引入网络不确定性或未经控制的新输入。
+
+#### 后果
+
+- 现有 L2 n=11 通过默认 `pr_description` 保持兼容。
+- 未来 L1 case 必须在入库前由人工核对并留下可复查 URL；`source_content_verified` 是可审计声明，不是自动抓取
+  或真实性证明。
+- 该契约只为后续业务语义 Benchmark 准备，不增加 case、不重跑模型，也不改变核心评估结论。
+
 ### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
 
 **状态：** Accepted

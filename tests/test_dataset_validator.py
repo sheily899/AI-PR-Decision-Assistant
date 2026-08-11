@@ -60,6 +60,91 @@ def test_validator_rejects_incomplete_ground_truth(tmp_path: Path) -> None:
         validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 
+def test_validator_rejects_l1_case_without_a_requirement_source_url(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-001.json").read_text(encoding="utf-8"))
+    case["input_level"] = "L1"
+    case["input"]["requirement"]["source_type"] = "github_issue"
+    case["input"]["requirement"]["source_content_verified"] = True
+    case["input"]["input_sources"].append("github_issue")
+    case["freeze"]["basis"].append("github_issue")
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="source_url is required"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_validator_rejects_l1_case_that_claims_a_pr_description_source(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-001.json").read_text(encoding="utf-8"))
+    case["input_level"] = "L1"
+    case["input"]["requirement"]["source_url"] = "https://github.com/example/project/issues/1"
+    case["input"]["requirement"]["source_content_verified"] = True
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="source_type must not be pr_description"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_validator_rejects_l1_case_without_manual_source_content_verification(
+    tmp_path: Path,
+) -> None:
+    case = json.loads((MANIFEST.parent / "case-001.json").read_text(encoding="utf-8"))
+    case["input_level"] = "L1"
+    case["input"]["requirement"].update(
+        {
+            "source_type": "github_issue",
+            "source_url": "https://github.com/example/project/issues/1",
+        }
+    )
+    case["input"]["input_sources"].append("github_issue")
+    case["freeze"]["basis"].append("github_issue")
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="source content must be manually verified"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_validator_rejects_github_issue_source_url_that_is_not_an_issue(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-001.json").read_text(encoding="utf-8"))
+    case["input_level"] = "L1"
+    case["input"]["requirement"].update(
+        {
+            "source_type": "github_issue",
+            "source_url": "https://github.com/example/project/pull/1",
+            "source_content_verified": True,
+        }
+    )
+    case["input"]["input_sources"].append("github_issue")
+    case["freeze"]["basis"].append("github_issue")
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="GitHub Issue URL"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_validator_accepts_auditable_l1_github_issue_source(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-001.json").read_text(encoding="utf-8"))
+    case["input_level"] = "L1"
+    case["input"]["requirement"].update(
+        {
+            "source_type": "github_issue",
+            "source_url": "https://github.com/example/project/issues/1",
+            "source_content_verified": True,
+        }
+    )
+    case["input"]["input_sources"].append("github_issue")
+    case["freeze"]["basis"].append("github_issue")
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    report = validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+    assert report.case_ids == ["case-001"]
+
+
 def test_validator_rejects_frozen_code_semantics_outside_the_changed_diff(tmp_path: Path) -> None:
     case = json.loads((MANIFEST.parent / "case-003.json").read_text(encoding="utf-8"))
     case["ground_truth"]["code_semantics"]["constraints"][0]["line_start"] = 1

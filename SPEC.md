@@ -244,6 +244,13 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 
 每个公开案例通过 manifest 固定 repo、PR URL、base/head SHA、来源、License、输入等级、规模桶和场景标签。评估运行时使用初始 PR patch；维护者 Review Comment 只可作事后 Ground Truth，不得泄漏进输入。
 
+为使 L1 业务语义案例可审计，`input.requirement` 额外记录 `source_type`（`pr_description`、
+`github_issue` 或 `design_doc`）与可选 `source_url`。L1 必须使用非 `pr_description` 的来源类型、
+提供公开 HTTPS `source_url`，并以 `source_content_verified=true` 记录人工核对后的“冻结需求文本
+与该来源一致”声明；对应来源类型还必须同时出现在 `input_sources` 与 `freeze.basis`。validator
+执行上述契约与既有 SHA、License、Ground Truth 冻结、Review Comment 泄漏校验，但不在评估期间
+抓取远程页面或把外部页面内容作为模型输入。
+
 核心消融的候选结果必须来自三 Agent 实际落盘的结构化 Session（`requirement.json`、
 `mapping.json`、`risk.json`），不得从原始需求或 Diff 直接推导模型候选。原始 patch 仅用于
 确定性复核代码证据的路径和行号，冻结 Ground Truth 仅用于评分。评估前复用数据集 manifest

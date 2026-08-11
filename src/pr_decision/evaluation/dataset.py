@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -13,6 +14,9 @@ from pr_decision.models import StrictModel
 
 SHA_PATTERN = r"^[0-9a-f]{40}$"
 HASH_PATTERN = r"^[0-9a-f]{64}$"
+PUBLIC_HTTPS_URL_PATTERN = r"^https://[^\s]+$"
+GITHUB_ISSUE_URL_PATTERN = r"^https://github\.com/[^/]+/[^/]+/issues/[0-9]+$"
+RequirementSourceType = Literal["pr_description", "github_issue", "design_doc"]
 
 
 class DatasetValidationError(ValueError):
@@ -38,12 +42,17 @@ class PublicSource(StrictModel):
 class RequirementInput(StrictModel):
     title: str = Field(min_length=1)
     description: str = Field(min_length=1)
+    source_type: RequirementSourceType = "pr_description"
+    source_url: str | None = Field(default=None, pattern=PUBLIC_HTTPS_URL_PATTERN)
+    source_content_verified: bool = False
 
 
 class FrozenInput(StrictModel):
     requirement: RequirementInput
     patch: str = Field(min_length=1)
-    input_sources: list[Literal["pr_title", "pr_description", "initial_patch"]] = Field(
+    input_sources: list[
+        Literal["pr_title", "pr_description", "github_issue", "design_doc", "initial_patch"]
+    ] = Field(
         min_length=2
     )
     review_comments_included: Literal[False]
@@ -112,7 +121,9 @@ class FreezeRecord(StrictModel):
     frozen_before_model_run: Literal[True]
     review_comments_used: Literal[False]
     generated_outputs_used: Literal[False]
-    basis: list[Literal["pr_title", "pr_description", "initial_patch"]] = Field(
+    basis: list[
+        Literal["pr_title", "pr_description", "github_issue", "design_doc", "initial_patch"]
+    ] = Field(
         min_length=2
     )
 
@@ -127,6 +138,28 @@ class ShowcaseCase(StrictModel):
     input: FrozenInput
     ground_truth: GroundTruth
     freeze: FreezeRecord
+
+    @model_validator(mode="after")
+    def require_auditable_l1_requirement_source(self) -> ShowcaseCase:
+        if self.input_level != "L1":
+            return self
+
+        requirement = self.input.requirement
+        if requirement.source_type == "pr_description":
+            raise ValueError("L1 requirement source_type must not be pr_description")
+        if requirement.source_url is None:
+            raise ValueError("L1 requirement source_url is required")
+        if requirement.source_type == "github_issue" and not re.fullmatch(
+            GITHUB_ISSUE_URL_PATTERN, requirement.source_url
+        ):
+            raise ValueError("github_issue source_url must be a public GitHub Issue URL")
+        if not requirement.source_content_verified:
+            raise ValueError("L1 requirement source content must be manually verified")
+        if requirement.source_type not in self.input.input_sources:
+            raise ValueError("L1 requirement source_type must appear in input_sources")
+        if requirement.source_type not in self.freeze.basis:
+            raise ValueError("L1 requirement source_type must appear in freeze.basis")
+        return self
 
 
 class ManifestEntry(StrictModel):
@@ -172,8 +205,9 @@ def load_validated_cases(manifest_path: Path) -> list[ShowcaseCase]:
         try:
             case = ShowcaseCase.model_validate(raw_case)
         except ValidationError as error:
+            details = "; ".join(item["msg"] for item in error.errors())
             raise DatasetValidationError(
-                f"{entry.case_id}: ground truth or case schema is invalid"
+                f"{entry.case_id}: ground truth or case schema is invalid: {details}"
             ) from error
         _validate_case(entry, case)
         cases.append(case)
