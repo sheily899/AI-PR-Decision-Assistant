@@ -67,11 +67,21 @@
       "No repository code or dataset files were executed; runtime binary compatibility remains a reviewer verification point."
     ],
     "code_semantics": {
-      "status": "pending_blind_annotation",
+      "status": "blind_frozen",
+      "frozen_at": "2026-08-11",
       "annotation_basis": ["initial_patch"],
       "review_comments_used": false,
       "generated_outputs_used": false,
-      "constraints": []
+      "constraints": [
+        {
+          "constraint_id": "GT-CDC-001",
+          "statement": "加载每个传感器帧时，color_data 与 depth_data 必须以 bytes 对象保存，且字节内容与从文件读取并 unpack 的数据一致。",
+          "file_path": "SensReader/python/SensorData.py",
+          "line_start": 18,
+          "line_end": 19,
+          "rationale": "二进制传感器数据应在 Python 3 中使用 bytes 拼接，避免将 bytes 与 str 混用。"
+        }
+      ]
     }
   },
   "freeze": {

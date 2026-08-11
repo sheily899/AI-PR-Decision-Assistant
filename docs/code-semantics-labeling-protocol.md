@@ -24,9 +24,9 @@ The dataset validator rejects a completed constraint whose file or line range do
 
 | Status | Cases | Reason |
 |---|---|---|
-| `blind_frozen` | case-003, case-005–case-011 | These eight cases were labeled from their raw Diff without viewing code-semantics model output. |
-| `pending_blind_annotation` | case-001, case-002, case-004 | The current agent has already seen their experimental outputs. They require an independent annotator who has not. |
+| `blind_frozen` | case-001–case-011 | case-003 and case-005–case-011 were labeled from raw Diff by the main agent before it viewed their code-semantics outputs. case-001, case-002, and case-004 were labeled by fresh, output-blind agents that received only their raw Diff. |
+| `pending_blind_annotation` | None | The validator reports zero pending labels. |
 
 ## Completion gate
 
-Only after all 11 cases are `blind_frozen` may this label set be described as an n=11 benchmark for the code-semantics experiment. Until then it is an 8-case partial blind-label set plus three explicitly pending cases, and it must not be used to claim aggregate quality or Risk improvement.
+All 11 cases are now `blind_frozen`, so the label set may be used as an n=11 benchmark for the standalone code-semantics experiment. This does not establish any Risk improvement: Risk must remain unchanged until a separate, pre-registered consumption ablation is designed and run.

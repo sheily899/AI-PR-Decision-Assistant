@@ -16,8 +16,8 @@ def test_showcase_manifest_freezes_eleven_complete_public_cases() -> None:
     assert report.case_ids == [f"case-{number:03d}" for number in range(1, 12)]
     assert report.distinct_repositories >= 3
     assert report.review_comments_in_inputs == 0
-    assert report.code_semantics_frozen_cases == 8
-    assert report.code_semantics_pending_cases == 3
+    assert report.code_semantics_frozen_cases == 11
+    assert report.code_semantics_pending_cases == 0
 
 
 def test_validator_rejects_review_comment_leakage(tmp_path: Path) -> None:
