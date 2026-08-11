@@ -351,6 +351,50 @@ case 的来源等级：Diff-only 为 L3/L2，Requirement+Diff 为 L2/L2。数据
 的数值差异归因于工具或标签修正本身。核心结论仍为 `not_supported`，n=11 仍只构成方向性
 证据。旧的错误 L2 标注重跑保留作审计，不再作为最终 L3 基线。
 
+### ADR-009：以外部研究校准分项评估判断，并隔离尚未拆分的变量效应
+
+**状态：** Accepted
+
+**日期：** 2026-08-11
+
+#### 背景
+
+原始 SPEC 9.1 以单一 Release Gate 和 `hypothesis_status` 汇总需求理解、映射定位与
+Review Focus 表现。Requirement Recall ≥ 0.70、Mapping Precision ≥ 0.70、Focus Recall@3
+≥ 0.60 是项目早期的理想化设定，缺少同类外部任务的校准，容易把不同成熟度的能力压缩成一条
+二元结论。
+
+#### 决策
+
+保留原始 Gate 与 `hypothesis_status`，不改写历史报告；同时引入 `MetricJudgment`：
+
+- Mapping Precision 以 CoEST 系列基准的 0.35–0.58 F1 区间作为上下文参照；达到或超过上限为
+  `competitive`。
+- Requirement Recall 以 TraceLLM（2026，DOI 10.1007/s00766-026-00460-1）在专门优化二分类
+  traceability 条件下的约 0.60–0.70 recall 为上位参照，并因本项目需从非结构化 PR 描述推断
+  隐含需求而校准为 0.35–0.40 阶段性区间；有相对提升但低于下限为 `directional_gap`。
+- Focus Recall@3 没有可靠的外部绝对参照，且当前词法代理会漏计语义命中，因此为
+  `no_external_reference`，只报告相对趋势。
+
+基于 L3 修正后 n=11 的现有 session，本次判断为：Requirement Recall 0.245 为
+`directional_gap`，Mapping Precision 0.662 为 `competitive`，Focus Recall@3 0.167 为
+`no_external_reference`。这不改变 `hypothesis_status: not_supported`，也不构成统计显著结论。
+
+#### 变量隔离边界
+
+Prompt A（工具参数错误自纠正）与 L3 标注/运行等级修正的效应尚未被完全隔离。两次重跑使用
+未固定 seed 的远程模型，存在重采样及模型服务版本噪音；两个改动也没有在独立、受控的对照实验中
+分别验证。因此现有证据只能支持两者均可能带来正向贡献，不能精确拆分各自效应量，更不能把本轮
+观察到的全部提升归因于某一项改动。后续需要固定模型版本与 seed，并分别保留单变量对照，才可做
+归因结论。
+
+#### 后果
+
+- 报告可以诚实呈现“映射能力有竞争力、需求理解仍有方向性缺口、Focus 指标暂不能作绝对判断”的
+  不对称状态，而不以单一二元结论掩盖差异。
+- 原始 Gate 继续保留作历史兼容与质量审计；外部参照是能力定位，不是新的 release 承诺。
+- 本 ADR 不授权修改 Agent、Prompt、Ground Truth 或核心评分公式。
+
 ### ADR-001：使用项目自定义 StructuredAction，而不是厂商原生 Function Calling
 
 **状态：** Accepted

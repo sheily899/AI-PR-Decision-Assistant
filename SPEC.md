@@ -227,15 +227,23 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 
 ### 9.1 MVP 指标
 
-| 目的 | 指标 | Release Gate |
-|---|---|---:|
-| 需求理解 | Requirement key-point recall | ≥ 0.70 |
-| 映射定位 | 正确文件/符号 precision | ≥ 0.70 |
-| 关注点质量 | Grounded Review Focus Recall@3 | ≥ 0.60 的 case 命中参考关注点 |
-| 可追溯性 | Brief 中代码 claim 的有效证据覆盖率 | 100% |
-| 可信度 | Top 3 unsupported-claim rate | ≤ 0.20 |
-| 理解搜索范围 | Search Space Reduction | 与 Focus Recall 联合报告，不单独优化 |
-| 工程代价 | latency、token、工具调用、估算成本 | 记录基线 |
+核心指标保留历史 Release Gate 与 `hypothesis_status`，以保证既有 evaluation session 的可追溯性；
+但不再将单一二元 Gate 作为能力结论。报告必须同时生成逐指标的 `MetricJudgment`，并采用
+`competitive`、`directional_gap` 或 `no_external_reference` 三档判断。
+
+| 目的 | 指标 | 初始设定值（历史保留） | 外部参照校准后的分项判断 |
+|---|---|---:|---|
+| 需求理解 | Requirement key-point recall | ≥ 0.70 | TraceLLM（2026）在经专门优化的二分类 traceability 条件下 recall 约为 0.60–0.70；本项目从非结构化 PR 描述推断隐含需求，难度更高，阶段性参照区间为 0.35–0.40。达到/超过 0.40 为 `competitive`；相对 Diff-only 有提升但低于 0.35 为 `directional_gap`。 |
+| 映射定位 | 正确文件/符号 precision | ≥ 0.70 | CoEST 系列 traceability 基准（Albergate、EasyClinic、SMOS、eTour、iTrust）最优方法 F1 常见于 0.35–0.58；仅作上下文参照，非与本 precision 完全等价。达到/超过 0.58 为 `competitive`；相对基线有提升但低于 0.35 为 `directional_gap`。 |
+| 关注点质量 | Grounded Review Focus Recall@3 | ≥ 0.60 的 case 命中参考关注点 | 当前无可靠外部绝对参照，且词法匹配会低估语义命中；使用 `no_external_reference`，只报告相对趋势，不作绝对达标判断。 |
+| 可追溯性 | Brief 中代码 claim 的有效证据覆盖率 | 100% | 继续作为完整性约束与质量门禁，不由 `MetricJudgment` 替代。 |
+| 可信度 | Top 3 unsupported-claim rate | ≤ 0.20 | 继续作为安全性约束与质量门禁，不由 `MetricJudgment` 替代。 |
+| 理解搜索范围 | Search Space Reduction | 与 Focus Recall 联合报告，不单独优化 | 继续联合报告。 |
+| 工程代价 | latency、token、工具调用、估算成本 | 记录基线 | 继续记录基线。 |
+
+原始 0.70/0.70/0.60 门槛是项目初始设定值；本次依据外部研究校准为分项参照，
+并非删除历史阈值或事后改写既有 `hypothesis_status`。由于各任务定义、数据集与指标形式不完全相同，
+外部区间仅用于能力定位，不能被解读为统计显著性结论。
 
 核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 

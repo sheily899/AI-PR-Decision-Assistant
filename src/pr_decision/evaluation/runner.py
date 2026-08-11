@@ -10,8 +10,10 @@ from pr_decision.evaluation.dataset import load_validated_cases
 from pr_decision.evaluation.metrics import (
     EvidenceAudit,
     EvidenceCandidate,
+    MetricJudgment,
     MetricValues,
     audit_evidence,
+    judge_core_metrics,
     lexical_recall,
     mean,
 )
@@ -22,6 +24,7 @@ from pr_decision.models import (
     StrictModel,
 )
 from pr_decision.quality_gate import validate_candidate
+from pr_decision.session_store import SessionManifest
 from pr_decision.tool_loop import ToolLoopMetrics
 
 Mode = Literal["diff_only", "requirement_diff"]
@@ -66,6 +69,7 @@ class Aggregate(StrictModel):
     conservative_degradation_cases: list[str]
     below_release_gate_cases: list[str]
     hypothesis_status: Literal["supported", "not_supported"]
+    metric_judgments: list[MetricJudgment]
 
 
 class EvaluationReport(StrictModel):
@@ -99,10 +103,7 @@ def run_requirement_ablation(
         runs: list[CaseRun] = []
         for mode in MODES:
             try:
-                outputs = _load_session(
-                    sessions_root / case["case_id"] / mode,
-                    input_level=case["input_level"],
-                )
+                outputs = _load_session(sessions_root / case["case_id"] / mode)
                 runs.append(_evaluate(case, mode, outputs))
             except Exception as error:  # noqa: BLE001 - one bad Session must not abort a batch
                 failures.append(
@@ -148,6 +149,9 @@ def run_requirement_ablation(
                 > by_mode["diff_only"].focus_recall_at_3
                 else "not_supported"
             ),
+            metric_judgments=judge_core_metrics(
+                by_mode["requirement_diff"], by_mode["diff_only"]
+            ),
         ),
         limitations=[
             (
@@ -166,7 +170,8 @@ def run_requirement_ablation(
     return report
 
 
-def _load_session(path: Path, *, input_level: Literal["L1", "L2", "L3"]) -> SessionOutputs:
+def _load_session(path: Path) -> SessionOutputs:
+    manifest = SessionManifest.model_validate_json((path / "manifest.json").read_text(encoding="utf-8"))
     requirement = RequirementSet.model_validate_json(
         (path / "requirement.json").read_text(encoding="utf-8")
     )
@@ -181,7 +186,7 @@ def _load_session(path: Path, *, input_level: Literal["L1", "L2", "L3"]) -> Sess
     )
     validated = validate_candidate(
         {
-            "input_level": input_level,
+            "input_level": manifest.input_level,
             "mapping": mapping.model_dump(mode="json"),
             "risk": risk.model_dump(mode="json"),
         }
@@ -363,6 +368,28 @@ def render_markdown(report: EvaluationReport) -> str:
             f"{metric.mapping_precision:.3f} | {metric.focus_recall_at_3:.3f} | "
             f"{metric.evidence_validity:.3f} | {cost.schema_failure_rate:.3f} |"
         )
+    lines.extend(
+        [
+            "",
+            "## 分项能力判断",
+            "",
+            "| 指标 | 当前值（Requirement+Diff） | Diff-only 基线 | 相对趋势 | 判断层级 | 外部参照区间 | 参照依据 |",
+            "|---|---:|---:|---|---|---|---|",
+        ]
+    )
+    for judgment in report.aggregate.metric_judgments:
+        reference_range = (
+            "无可靠绝对参照"
+            if judgment.reference_range is None
+            else f"{judgment.reference_range[0]:.2f}-{judgment.reference_range[1]:.2f}"
+        )
+        lines.append(
+            f"| {judgment.metric_name} | {judgment.current_value:.3f} | "
+            f"{judgment.baseline_value:.3f} | {judgment.relative_trend} | "
+            f"`{judgment.judgment_level}` | {reference_range} | "
+            f"{judgment.reference_source} |"
+        )
+        lines.append(f"  - {judgment.rationale}")
     lines.extend(["", "## 证据审计", ""])
     for case in report.cases:
         for run in case.runs:

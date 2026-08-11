@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from pydantic import Field
 
@@ -30,6 +31,105 @@ class MetricValues(StrictModel):
     evidence_validity: float = Field(ge=0, le=1)
     unsupported_claim_rate: float = Field(ge=0, le=1)
     search_space_reduction: float = Field(ge=0, le=1)
+
+
+MetricName = Literal["requirement_recall", "mapping_precision", "focus_recall_at_3"]
+JudgmentLevel = Literal["competitive", "directional_gap", "no_external_reference"]
+RelativeTrend = Literal["improved", "unchanged", "regressed"]
+
+
+class MetricJudgment(StrictModel):
+    """External-reference-aware interpretation of one aggregate metric."""
+
+    metric_name: MetricName
+    current_value: float = Field(ge=0, le=1)
+    baseline_value: float = Field(ge=0, le=1)
+    relative_trend: RelativeTrend
+    reference_source: str
+    reference_range: tuple[float, float] | None = None
+    judgment_level: JudgmentLevel
+    rationale: str
+
+
+def judge_core_metrics(current: MetricValues, baseline: MetricValues) -> list[MetricJudgment]:
+    """Judge the Requirement+Diff arm against Diff-only and documented references."""
+    return [
+        _judgment_with_reference(
+            metric_name="requirement_recall",
+            current_value=current.requirement_recall,
+            baseline_value=baseline.requirement_recall,
+            reference_source=(
+                "TraceLLM (Alturayeif et al., 2026, DOI 10.1007/s00766-026-00460-1): "
+                "optimized binary traceability recall is approximately 0.60-0.70; "
+                "this harder PR-intent task uses a calibrated 0.35-0.40 phase target."
+            ),
+            reference_range=(0.35, 0.40),
+        ),
+        _judgment_with_reference(
+            metric_name="mapping_precision",
+            current_value=current.mapping_precision,
+            baseline_value=baseline.mapping_precision,
+            reference_source=(
+                "CoEST traceability benchmarks (Albergate, EasyClinic, SMOS, eTour, iTrust): "
+                "best reported F1 commonly falls around 0.35-0.58; used as a contextual "
+                "reference, not as an identical precision measure."
+            ),
+            reference_range=(0.35, 0.58),
+        ),
+        MetricJudgment(
+            metric_name="focus_recall_at_3",
+            current_value=current.focus_recall_at_3,
+            baseline_value=baseline.focus_recall_at_3,
+            relative_trend=_relative_trend(current.focus_recall_at_3, baseline.focus_recall_at_3),
+            reference_source=(
+                "No reliable external academic reference was identified; current Focus Recall@3 "
+                "is a lexical proxy and may undercount semantic matches."
+            ),
+            reference_range=None,
+            judgment_level="no_external_reference",
+            rationale="Report the relative trend only; do not make an absolute pass/fail judgment.",
+        ),
+    ]
+
+
+def _judgment_with_reference(
+    *,
+    metric_name: Literal["requirement_recall", "mapping_precision"],
+    current_value: float,
+    baseline_value: float,
+    reference_source: str,
+    reference_range: tuple[float, float],
+) -> MetricJudgment:
+    lower, upper = reference_range
+    trend = _relative_trend(current_value, baseline_value)
+    if current_value >= upper:
+        level: JudgmentLevel = "competitive"
+        rationale = f"{current_value:.3f} reaches or exceeds the reference upper bound {upper:.2f}."
+    else:
+        level = "directional_gap"
+        gap = max(0.0, lower - current_value)
+        rationale = (
+            f"{current_value:.3f} is {trend} relative to the baseline {baseline_value:.3f}, "
+            f"but remains {gap:.3f} below the reference lower bound {lower:.2f}."
+        )
+    return MetricJudgment(
+        metric_name=metric_name,
+        current_value=current_value,
+        baseline_value=baseline_value,
+        relative_trend=trend,
+        reference_source=reference_source,
+        reference_range=reference_range,
+        judgment_level=level,
+        rationale=rationale,
+    )
+
+
+def _relative_trend(current_value: float, baseline_value: float) -> RelativeTrend:
+    if current_value > baseline_value:
+        return "improved"
+    if current_value < baseline_value:
+        return "regressed"
+    return "unchanged"
 
 
 def tokens(text: str) -> set[str]:

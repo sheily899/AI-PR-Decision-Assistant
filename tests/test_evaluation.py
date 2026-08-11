@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from pr_decision.diff_parser import parse_unified_diff
+from pr_decision.evaluation import metrics as metrics_module
 from pr_decision.evaluation.dataset import DatasetValidationError
-from pr_decision.evaluation.metrics import EvidenceCandidate, audit_evidence
+from pr_decision.evaluation.metrics import EvidenceCandidate, MetricValues, audit_evidence
 from pr_decision.evaluation.runner import SessionOutputs, _evaluate, run_requirement_ablation
 from pr_decision.models import (
     Claim,
@@ -85,7 +86,9 @@ def _write_sessions(root: Path, *, skip: tuple[str, str] | None = None) -> None:
             artifacts = {
                 "requirement.json": RequirementSet(claims=[requirement_claim]),
                 "mapping.json": MappingResult(
-                    claims=[mapping_claim], evidence=[evidence], coverage_status="covered"
+                    claims=[mapping_claim],
+                    evidence=[evidence],
+                    coverage_status="not_assessable" if mode == "diff_only" else "covered",
                 ),
                 "risk.json": RiskAssessment(
                     claims=[] if conservatively_degraded else [focus.claim],
@@ -106,6 +109,72 @@ def _write_sessions(root: Path, *, skip: tuple[str, str] | None = None) -> None:
             }
             for name, model in artifacts.items():
                 (output / name).write_text(model.model_dump_json(), encoding="utf-8")
+            (output / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "session_id": f"{case['case_id']}-{mode}",
+                        "input_level": "L3" if mode == "diff_only" else "L2",
+                        "source_input_level": "L2",
+                        "status": "complete",
+                        "artifacts": list(artifacts),
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+
+def test_metric_judgments_use_external_ranges_and_relative_baseline() -> None:
+    baseline = MetricValues(
+        requirement_recall=0.025,
+        mapping_precision=0.388,
+        focus_recall_at_3=0.019,
+        evidence_validity=1.0,
+        unsupported_claim_rate=0.0,
+        search_space_reduction=0.0,
+    )
+    candidate = baseline.model_copy(
+        update={
+            "requirement_recall": 0.245,
+            "mapping_precision": 0.662,
+            "focus_recall_at_3": 0.167,
+        }
+    )
+
+    judgments = metrics_module.judge_core_metrics(candidate, baseline)
+
+    assert [item.metric_name for item in judgments] == [
+        "requirement_recall",
+        "mapping_precision",
+        "focus_recall_at_3",
+    ]
+    assert [item.judgment_level for item in judgments] == [
+        "directional_gap",
+        "competitive",
+        "no_external_reference",
+    ]
+    assert judgments[0].reference_range == (0.35, 0.40)
+    assert judgments[1].reference_range == (0.35, 0.58)
+    assert judgments[2].reference_range is None
+
+
+def test_evaluation_runner_uses_effective_input_level_from_session_manifest(tmp_path: Path) -> None:
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root)
+    mapping_path = sessions_root / "case-001" / "diff_only" / "mapping.json"
+    mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+    mapping["coverage_status"] = "covered"
+    mapping_path.write_text(json.dumps(mapping), encoding="utf-8")
+
+    report = run_requirement_ablation(
+        MANIFEST,
+        sessions_root=sessions_root,
+        json_output=tmp_path / "report.json",
+        markdown_output=tmp_path / "report.md",
+    )
+
+    assert [(item.case_id, item.mode) for item in report.aggregate.failed_cases] == [
+        ("case-001", "diff_only")
+    ]
 
 
 def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
@@ -163,6 +232,9 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     assert "Diff-only" in markdown
     assert "Requirement+Diff" in markdown
     assert "## 聚合指标" in markdown
+    assert "## 分项能力判断" in markdown
+    assert "CoEST traceability benchmarks" in markdown
+    assert "`directional_gap`" in markdown
     assert "Schema Failure Rate" in markdown
     assert "## 证据审计" in markdown
     assert "样本量限制" in markdown
