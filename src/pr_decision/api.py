@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -10,9 +11,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from pr_decision.agents.code_semantics import CodeSemanticReconciler
 from pr_decision.context_resolver import ContextResolver, InvalidContextStateError
 from pr_decision.diff_parser import parse_unified_diff
-from pr_decision.models import ContextInput, DegradedContext, RequirementSource
+from pr_decision.model_provider import DeepSeekProvider
+from pr_decision.models import ContextInput, DegradedContext, MappingResult, RequirementSource
 from pr_decision.path_guard import PathGuard, PathPolicyError
 from pr_decision.review_service import (
     ReviewArtifacts,
@@ -60,6 +63,18 @@ class ReviewPreflightRequest(ApiModel):
     execution_mode: Literal["local", "remote"] = "local"
     remote_model_consent: bool = False
     include_code_semantics: bool = False
+
+
+class CodeSemanticsBenchmarkRequest(ApiModel):
+    remote_model_consent: bool = False
+    model: Literal["deepseek-v4-flash", "deepseek-v4-pro"] = "deepseek-v4-pro"
+
+
+class CodeSemanticsBenchmarkResponse(ApiModel):
+    case_id: str
+    status: Literal["completed", "degraded"]
+    constraint_count: int
+    output_path: str
 
 
 class RepositoryAvailability(ApiModel):
@@ -231,6 +246,56 @@ def create_review(request: ReviewPreflightRequest) -> ReviewTaskResponse:
     context = _resolve_context_after_consent(request)
     snapshot = _review_service().create(request, context)
     return _task_response(snapshot)
+
+
+@app.post(
+    "/api/experiments/code-semantics/{case_id}",
+    response_model=CodeSemanticsBenchmarkResponse,
+    responses={422: {"model": ApiErrorResponse}, 404: {"model": ApiErrorResponse}},
+)
+def run_code_semantics_benchmark(
+    case_id: str, request: CodeSemanticsBenchmarkRequest
+) -> CodeSemanticsBenchmarkResponse:
+    if not request.remote_model_consent:
+        raise ReviewApiError(
+            code="REMOTE_MODEL_CONSENT_REQUIRED",
+            message="Explicit consent is required before sending claimed Diff hunks to a remote model.",
+        )
+    if not case_id.startswith("case-") or not case_id[5:].isdigit():
+        raise ReviewApiError(code="BENCHMARK_CASE_INVALID", message="The benchmark case ID is invalid.")
+    root = Path(__file__).resolve().parents[2]
+    case_path = root / "datasets" / "showcase" / f"{case_id}.json"
+    mapping_path = (
+        root
+        / "storage"
+        / "evaluation"
+        / "sessions-pro-toolloop-final-l3"
+        / case_id
+        / "requirement_diff"
+        / "mapping.json"
+    )
+    if not case_path.is_file() or not mapping_path.is_file():
+        raise ReviewApiError(
+            code="BENCHMARK_CASE_NOT_AVAILABLE",
+            message="The fixed benchmark case or its Requirement+Diff mapping is unavailable.",
+            status_code=404,
+        )
+    case = json.loads(case_path.read_text(encoding="utf-8"))
+    mapping = MappingResult.model_validate_json(mapping_path.read_text(encoding="utf-8"))
+    result = CodeSemanticReconciler(provider=DeepSeekProvider(model=request.model)).run(
+        mapping=mapping, patch=case["input"]["patch"]
+    )
+    output_dir = root / "storage" / "experiments" / "code-semantics-n11" / case_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "code-derived-constraints.json").write_text(
+        result.model_dump_json(indent=2), encoding="utf-8"
+    )
+    return CodeSemanticsBenchmarkResponse(
+        case_id=case_id,
+        status=result.status,
+        constraint_count=len(result.constraints),
+        output_path=str(output_dir),
+    )
 
 
 @app.get(

@@ -142,6 +142,13 @@ def test_preflight_requires_explicit_consent_for_a_remote_model_run() -> None:
     assert response.json()["error"]["code"] == "REMOTE_MODEL_CONSENT_REQUIRED"
 
 
+def test_code_semantics_benchmark_requires_explicit_remote_consent() -> None:
+    response = CLIENT.post("/api/experiments/code-semantics/case-001", json={})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "REMOTE_MODEL_CONSENT_REQUIRED"
+
+
 def test_preflight_accepts_a_read_only_local_repository_path() -> None:
     response = CLIENT.post(
         "/api/reviews/preflight",
