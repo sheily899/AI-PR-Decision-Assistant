@@ -481,6 +481,11 @@ case-001 的 bytes/print、case-002 的 custom equality、case-004 的 ExitStack
   evidence-location proxy 为 Ground Truth coverage 15/16（0.938）与 prediction alignment 20/30（0.667），
   但 case-009 证明同一 hunk 的定位不等于语义命中，case-004 为零输出。因此该结果只支持“值得进行语义审计”，
   不支持“语义质量已达标”或“Risk 将受益”；详见 `docs/code-semantics-evaluation-n11.md`。
+- 随后的输出感知语义审核以冻结的 16 条目标约束为参照：11/16（0.688）目标被至少一条候选覆盖，30 条候选中
+  18 条直接匹配目标、9 条虽有 Diff 依据但超出目标、3 条偏离目标。case-004 无输出，case-009 漏掉两条 bytes
+  语义。因此不启动 `Requirement+Diff+CodeSemantics` 的 Risk 消费消融：把审核结果用于筛选输入会造成标签泄漏，
+  而不筛选地将全部候选送入 Risk 又没有足够的低噪音证据。完整 rubric 与逐 case 结果见
+  `docs/code-semantics-semantic-audit-n11.md`。
 - 若后续真实工作台复验未达标或出现无关约束，停止该方向，不接入 Risk Synthesizer 或 n=11 评估；不得用增加样本量掩盖失败。
 
 #### 后果
