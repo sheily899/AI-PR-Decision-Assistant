@@ -1,0 +1,85 @@
+{
+    "schema_version":  1,
+    "case_id":  "case-022",
+    "source":  {
+                   "repo_url":  "https://github.com/paperless-ngx/paperless-ngx",
+                   "pr_url":  "https://github.com/paperless-ngx/paperless-ngx/pull/13623",
+                   "base_sha":  "02e6c49c628409c4037351413788ff0536fb5910",
+                   "head_sha":  "2d7c14e61998534fa321f4c784adabf1a27fa041",
+                   "pr_state":  "merged",
+                   "license":  {
+                                   "spdx_id":  "GPL-3.0",
+                                   "name":  "GNU General Public License v3.0",
+                                   "url":  "https://github.com/paperless-ngx/paperless-ngx/blob/2d7c14e61998534fa321f4c784adabf1a27fa041/LICENSE"
+                               },
+                   "verified_at":  "2026-08-12"
+               },
+    "input_level":  "L2",
+    "size_bucket":  "medium",
+    "scenario_tags":  [
+                          "inactive_user",
+                          "authentication",
+                          "authorization"
+                      ],
+    "input":  {
+                  "requirement":  {
+                                      "title":  "Reject deactivated users in auto-login and permission filtering",
+                                      "description":  "Inactive users must be denied by both auto-login and permission filtering paths.",
+                                      "source_type":  "pr_description",
+                                      "source_url":  null,
+                                      "source_content_verified":  false
+                                  },
+                  "patch":  "diff --git a/src/documents/filters.py b/src/documents/filters.py\nindex 4dac785eec..40ae8978be 100644\n--- a/src/documents/filters.py\n+++ b/src/documents/filters.py\n@@ -1047,6 +1047,12 @@ class PermittedObjectsFilter(BaseFilterBackend):\n     perm_codename: str | None = None\n \n     def filter_queryset(self, request, queryset, view):\n+        # Before the superuser and owner-only paths, neither of which consults\n+        # permitted_object_ids. Scoped to authenticated users so anonymous\n+        # access (AnonymousUser.is_active is False) keeps its existing\n+        # unowned-only behaviour.\n+        if request.user.is_authenticated and not request.user.is_active:\n+            return queryset.none()\n         if request.user.is_superuser:\n             return queryset\n         if not self.include_granted:\ndiff --git a/src/documents/permissions.py b/src/documents/permissions.py\nindex 82b5d9fe8a..ef1bc281c1 100644\n--- a/src/documents/permissions.py\n+++ b/src/documents/permissions.py\n@@ -54,11 +54,15 @@ def has_object_permission(self, request, view, obj):\n \n class PaperlessAdminPermissions(BasePermission):\n     def has_permission(self, request, view):\n-        return request.user.is_staff\n+        return request.user.is_active and request.user.is_staff\n \n \n def has_global_statistics_permission(user: User | None) -\u003e bool:\n-    if user is None or not getattr(user, \"is_authenticated\", False):\n+    if (\n+        user is None\n+        or not getattr(user, \"is_active\", False)\n+        or not getattr(user, \"is_authenticated\", False)\n+    ):\n         return False\n \n     return getattr(user, \"is_superuser\", False) or user.has_perm(\n@@ -67,7 +71,11 @@ def has_global_statistics_permission(user: User | None) -\u003e bool:\n \n \n def has_system_status_permission(user: User | None) -\u003e bool:\n-    if user is None or not getattr(user, \"is_authenticated\", False):\n+    if (\n+        user is None\n+        or not getattr(user, \"is_active\", False)\n+        or not getattr(user, \"is_authenticated\", False)\n+    ):\n         return False\n \n     return (\n@@ -188,6 +196,13 @@ def permitted_object_ids(\n     if user is None or not getattr(user, \"is_authenticated\", False):\n         return base_qs.filter(owner__isnull=True).values_list(\"id\", flat=True)\n \n+    # Deactivated users get nothing, deactivated superusers included, so this\n+    # has to come before the superuser shortcut. guardian\u0027s\n+    # ObjectPermissionChecker denies inactive users, but get_objects_for_user\n+    # (the pattern this replaces) does not, so it would not be inherited.\n+    if not getattr(user, \"is_active\", False):\n+        return base_qs.none().values_list(\"id\", flat=True)\n+\n     if getattr(user, \"is_superuser\", False):\n         return base_qs.values_list(\"id\", flat=True)\n \ndiff --git a/src/documents/tests/test_permission_filtering_security.py b/src/documents/tests/test_permission_filtering_security.py\nindex b0bd31b9c6..84daaebbf5 100644\n--- a/src/documents/tests/test_permission_filtering_security.py\n+++ b/src/documents/tests/test_permission_filtering_security.py\n@@ -496,6 +496,28 @@ def test_owner_sees_own_object(self, model, factory, perm):\n             expected_hidden=[strangers.pk],\n         )\n \n+    @pytest.mark.parametrize(\"is_superuser\", [False, True])\n+    def test_inactive_user_sees_nothing(self, model, factory, perm, is_superuser):\n+        suffix = f\"{model.__name__}_{is_superuser}\"\n+        user = User.objects.create_user(\n+            username=f\"inactive_{suffix}\",\n+            is_active=False,\n+            is_superuser=is_superuser,\n+        )\n+        other = User.objects.create_user(username=f\"other_{suffix}\")\n+        granted = factory(owner=other)\n+        assign_perm(perm, user, granted)\n+\n+        assert_visible_document_ids(\n+            permitted_object_ids(user, model, perm),\n+            expected_visible=[],\n+            expected_hidden=[\n+                factory(owner=None).pk,\n+                factory(owner=user).pk,\n+                granted.pk,\n+            ],\n+        )\n+\n     def test_unowned_object_visible_to_everyone(self, model, factory, perm):\n         user = User.objects.create_user(username=f\"user_{model.__name__}\")\n         unowned = factory(owner=None)\ndiff --git a/src/documents/tests/test_permitted_objects_filter.py b/src/documents/tests/test_permitted_objects_filter.py\nindex d3df228055..b087f091b7 100644\n--- a/src/documents/tests/test_permitted_objects_filter.py\n+++ b/src/documents/tests/test_permitted_objects_filter.py\n@@ -68,3 +68,44 @@ class _OwnerOnlyFilter(PermittedObjectsFilter):\n         visible_ids = set(result.values_list(\"id\", flat=True))\n         assert visible_ids == {owned.pk}\n         assert granted.pk not in visible_ids\n+\n+    @pytest.mark.parametrize(\n+        (\"username\", \"is_superuser\"),\n+        [(\"inactive\", False), (\"inactive_super\", True)],\n+    )\n+    def test_inactive_user_sees_nothing(self, username: str, *, is_superuser: bool):\n+        user = User.objects.create_user(\n+            username=username,\n+            is_active=False,\n+            is_superuser=is_superuser,\n+        )\n+        TagFactory(owner=None)\n+        TagFactory(owner=user)\n+        granted = TagFactory(owner=User.objects.create_user(username=f\"o_{username}\"))\n+        assign_perm(\"view_tag\", user, granted)\n+        request = APIRequestFactory().get(\"/\")\n+        request.user = user\n+\n+        result = PermittedObjectsFilter().filter_queryset(\n+            request,\n+            Tag.objects.all(),\n+            _DummyView(),\n+        )\n+        assert result.count() == 0\n+\n+    def test_inactive_user_sees_nothing_with_include_granted_false(self):\n+        user = User.objects.create_user(username=\"inactive_owner\", is_active=False)\n+        TagFactory(owner=user)\n+        TagFactory(owner=None)\n+        request = APIRequestFactory().get(\"/\")\n+        request.user = user\n+\n+        class _OwnerOnlyFilter(PermittedObjectsFilter):\n+            include_granted = False\n+\n+        result = _OwnerOnlyFilter().filter_queryset(\n+            request,\n+            Tag.objects.all(),\n+            _DummyView(),\n+        )\n+        assert result.count() == 0\ndiff --git a/src/paperless/auth.py b/src/paperless/auth.py\nindex 2e7f00bf2e..e9a49b7b7e 100644\n--- a/src/paperless/auth.py\n+++ b/src/paperless/auth.py\n@@ -19,7 +19,10 @@ def process_request(self, request: HttpRequest) -\u003e None:\n         if request.path.startswith(\"/api/token/\") and request.method == \"POST\":\n             return None\n         try:\n-            request.user = User.objects.get(username=settings.AUTO_LOGIN_USERNAME)\n+            request.user = User.objects.get(\n+                username=settings.AUTO_LOGIN_USERNAME,\n+                is_active=True,\n+            )\n             auth.login(\n                 request=request,\n                 user=request.user,\ndiff --git a/src/paperless/tests/test_auth_middleware.py b/src/paperless/tests/test_auth_middleware.py\nnew file mode 100644\nindex 0000000000..fec355d7de\n--- /dev/null\n+++ b/src/paperless/tests/test_auth_middleware.py\n@@ -0,0 +1,53 @@\n+from django.contrib.auth.models import AnonymousUser\n+from django.contrib.auth.models import User\n+from django.test import RequestFactory\n+from django.test import TestCase\n+from django.test import override_settings\n+\n+from paperless.auth import AutoLoginMiddleware\n+\n+\n+@override_settings(AUTO_LOGIN_USERNAME=\"autologin\")\n+class TestAutoLoginMiddleware(TestCase):\n+    def setUp(self) -\u003e None:\n+        super().setUp()\n+        self.factory = RequestFactory()\n+        self.middleware = AutoLoginMiddleware(lambda request: None)\n+\n+    def _process(self, request):\n+        # login() needs a session to write to\n+        request.session = self.client.session\n+        self.middleware.process_request(request)\n+        return request\n+\n+    def test_active_user_is_logged_in(self) -\u003e None:\n+        \"\"\"\n+        GIVEN:\n+            - AUTO_LOGIN_USERNAME names an active user\n+        WHEN:\n+            - A request is processed by the middleware\n+        THEN:\n+            - That user is attached to the request\n+        \"\"\"\n+        user = User.objects.create_user(username=\"autologin\")\n+\n+        request = self._process(self.factory.get(\"/\"))\n+\n+        self.assertEqual(request.user, user)\n+\n+    def test_deactivated_user_is_not_logged_in(self) -\u003e None:\n+        \"\"\"\n+        GIVEN:\n+            - AUTO_LOGIN_USERNAME names a user who has been deactivated\n+        WHEN:\n+            - A request is processed by the middleware\n+        THEN:\n+            - The request is left anonymous rather than authenticated as them\n+        \"\"\"\n+        User.objects.create_user(username=\"autologin\", is_active=False)\n+\n+        request = self.factory.get(\"/\")\n+        request.user = AnonymousUser()\n+        self._process(request)\n+\n+        self.assertFalse(request.user.is_authenticated)",
+                  "input_sources":  [
+                                        "pr_title",
+                                        "initial_patch",
+                                        "pr_description"
+                                    ],
+                  "review_comments_included":  false,
+                  "generated_outputs_included":  false
+              },
+    "ground_truth":  {
+                         "requirement_points":  [
+                                                    {
+                                                        "evidence_id":  "GT-REQ-001",
+                                                        "statement":  "Inactive users must be denied by both auto-login and permission filtering paths."
+                                                    }
+                                                ],
+                         "mapping":  [
+                                         {
+                                             "evidence_id":  "GT-CODE-001",
+                                             "file_path":  "src/documents/filters.py",
+                                             "line_start":  1047,
+                                             "line_end":  1051,
+                                             "requirement_evidence_ids":  [
+                                                                              "GT-REQ-001"
+                                                                          ],
+                                             "summary":  "Adds active-user checks to auto-login and permission filtering."
+                                         }
+                                     ],
+                         "review_focus":  [
+                                              {
+                                                  "question":  "Do all relevant authentication and filtering paths apply the active-user condition consistently?",
+                                                  "evidence_ids":  [
+                                                                       "GT-REQ-001",
+                                                                       "GT-CODE-001"
+                                                                   ]
+                                              }
+                                          ],
+                         "known_limitations":  [
+                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+                                               ]
+                     },
+    "freeze":  {
+                   "frozen_at":  "2026-08-12",
+                   "frozen_before_model_run":  true,
+                   "review_comments_used":  false,
+                   "generated_outputs_used":  false,
+                   "basis":  [
+                                 "pr_title",
+                                 "initial_patch",
+                                 "pr_description"
+                             ]
+               }
+}

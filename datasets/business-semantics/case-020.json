@@ -1,0 +1,85 @@
+{
+    "schema_version":  1,
+    "case_id":  "case-020",
+    "source":  {
+                   "repo_url":  "https://github.com/medusajs/medusa",
+                   "pr_url":  "https://github.com/medusajs/medusa/pull/16036",
+                   "base_sha":  "efa072f0286a6313127b31248b8a5bc791cabcb7",
+                   "head_sha":  "15351654f006f8361c0a969b33cae68e023304e9",
+                   "pr_state":  "merged",
+                   "license":  {
+                                   "spdx_id":  "MIT",
+                                   "name":  "MIT License (excluding Enterprise Edition materials)",
+                                   "url":  "https://github.com/medusajs/medusa/blob/15351654f006f8361c0a969b33cae68e023304e9/LICENSE"
+                               },
+                   "verified_at":  "2026-08-12"
+               },
+    "input_level":  "L2",
+    "size_bucket":  "medium",
+    "scenario_tags":  [
+                          "refunds",
+                          "payment_validation",
+                          "amount_boundary"
+                      ],
+    "input":  {
+                  "requirement":  {
+                                      "title":  "Reject non-positive refund and capture amounts",
+                                      "description":  "Refund and capture requests with zero or negative amounts must fail rather than treating zero as a full refund.",
+                                      "source_type":  "pr_description",
+                                      "source_url":  null,
+                                      "source_content_verified":  false
+                                  },
+                  "patch":  "diff --git a/.changeset/hungry-ends-chew.md b/.changeset/hungry-ends-chew.md\nnew file mode 100644\nindex 0000000000000..a9bb0982c9707\n--- /dev/null\n+++ b/.changeset/hungry-ends-chew.md\n@@ -0,0 +1,6 @@\n+---\n+\"@medusajs/payment\": patch\n+\"@medusajs/medusa\": patch\n+---\n+\n+fix(payment, medusa): reject refunds and captures of negative or 0 amount\ndiff --git a/integration-tests/http/__tests__/payment/admin/payment.spec.ts b/integration-tests/http/__tests__/payment/admin/payment.spec.ts\nindex c8ca4c3607fa8..04a01e4a906c1 100644\n--- a/integration-tests/http/__tests__/payment/admin/payment.spec.ts\n+++ b/integration-tests/http/__tests__/payment/admin/payment.spec.ts\n@@ -266,6 +266,46 @@ medusaIntegrationTestRunner({\n         )\n       })\n \n+      it(\"should reject a refund with an amount of 0\", async () =\u003e {\n+        const payment = order.payment_collections[0].payments[0]\n+\n+        await api.post(\n+          `/admin/payments/${payment.id}/capture`,\n+          undefined,\n+          adminHeaders\n+        )\n+\n+        const error = await api\n+          .post(\n+            `/admin/payments/${payment.id}/refund`,\n+            { amount: 0 },\n+            adminHeaders\n+          )\n+          .catch((e) =\u003e e)\n+\n+        expect(error.response.status).toEqual(400)\n+      })\n+\n+      it(\"should reject a refund with a negative amount\", async () =\u003e {\n+        const payment = order.payment_collections[0].payments[0]\n+\n+        await api.post(\n+          `/admin/payments/${payment.id}/capture`,\n+          undefined,\n+          adminHeaders\n+        )\n+\n+        const error = await api\n+          .post(\n+            `/admin/payments/${payment.id}/refund`,\n+            { amount: -50 },\n+            adminHeaders\n+          )\n+          .catch((e) =\u003e e)\n+\n+        expect(error.response.status).toEqual(400)\n+      })\n+\n       it(\"should issue multiple refunds\", async () =\u003e {\n         const payment = order.payment_collections[0].payments[0]\n \ndiff --git a/packages/medusa/src/api/admin/payments/validators.ts b/packages/medusa/src/api/admin/payments/validators.ts\nindex 78ab0660dd6b9..ea4f033a22a5c 100644\n--- a/packages/medusa/src/api/admin/payments/validators.ts\n+++ b/packages/medusa/src/api/admin/payments/validators.ts\n@@ -49,7 +49,7 @@ export type AdminCreatePaymentCaptureType = z.infer\u003c\n \u003e\n export const AdminCreatePaymentCapture = z\n   .object({\n-    amount: z.number().optional(),\n+    amount: z.number().positive().optional(),\n   })\n   .strict()\n \n@@ -58,7 +58,7 @@ export type AdminCreatePaymentRefundType = z.infer\u003c\n \u003e\n export const AdminCreatePaymentRefund = z\n   .object({\n-    amount: z.number().optional(),\n+    amount: z.number().positive().optional(),\n     refund_reason_id: z.string().optional(),\n     note: z.string().optional(),\n   })\ndiff --git a/packages/modules/payment/integration-tests/__tests__/services/payment-module/index.spec.ts b/packages/modules/payment/integration-tests/__tests__/services/payment-module/index.spec.ts\nindex bfca00923c0f6..8b88372fef09f 100644\n--- a/packages/modules/payment/integration-tests/__tests__/services/payment-module/index.spec.ts\n+++ b/packages/modules/payment/integration-tests/__tests__/services/payment-module/index.spec.ts\n@@ -1200,6 +1200,65 @@ moduleIntegrationTestRunner\u003cIPaymentModuleService\u003e({\n             )\n           })\n \n+          it(\"should throw if refund amount is 0\", async () =\u003e {\n+            await service.capturePayment({\n+              amount: 100,\n+              payment_id: \"pay-id-2\",\n+            })\n+\n+            const error = await service\n+              .refundPayment({\n+                amount: 0,\n+                payment_id: \"pay-id-2\",\n+              })\n+              .catch((e) =\u003e e)\n+\n+            expect(error.message).toEqual(\n+              \"Refund amount must be greater than 0.\"\n+            )\n+          })\n+\n+          it(\"should throw if refund amount is negative\", async () =\u003e {\n+            await service.capturePayment({\n+              amount: 100,\n+              payment_id: \"pay-id-2\",\n+            })\n+\n+            const error = await service\n+              .refundPayment({\n+                amount: -50,\n+                payment_id: \"pay-id-2\",\n+              })\n+              .catch((e) =\u003e e)\n+\n+            expect(error.message).toEqual(\n+              \"Refund amount must be greater than 0.\"\n+            )\n+          })\n+\n+          it(\"should fully refund the captured amount when no amount is passed\", async () =\u003e {\n+            await service.capturePayment({\n+              amount: 100,\n+              payment_id: \"pay-id-2\",\n+            })\n+\n+            const refundedPayment = await service.refundPayment({\n+              payment_id: \"pay-id-2\",\n+            })\n+\n+            expect(refundedPayment).toEqual(\n+              expect.objectContaining({\n+                id: \"pay-id-2\",\n+                amount: 100,\n+                refunds: [\n+                  expect.objectContaining({\n+                    amount: 100,\n+                  }),\n+                ],\n+              })\n+            )\n+          })\n+\n           it(\"should throw if total refunded amount is greater than captured amount\", async () =\u003e {\n             await service.capturePayment({\n               amount: 100,\ndiff --git a/packages/modules/payment/src/services/payment-module.ts b/packages/modules/payment/src/services/payment-module.ts\nindex daa81feca35d6..cc1a4136f8636 100644\n--- a/packages/modules/payment/src/services/payment-module.ts\n+++ b/packages/modules/payment/src/services/payment-module.ts\n@@ -789,9 +789,15 @@ export default class PaymentModuleService\n       return { isFullyCaptured: true }\n     }\n \n-    // If no custom amount is passed, we assume the full amount needs to be captured\n-    if (!data.amount) {\n+    // If no custom amount is passed, we assume the full amount needs to be\n+    // captured. An explicit amount, however, must be strictly positive.\n+    if (data.amount == null) {\n       data.amount = payment.amount as number\n+    } else if (MathBN.lte(data.amount, 0)) {\n+      throw new MedusaError(\n+        MedusaError.Types.INVALID_DATA,\n+        `Capture amount must be greater than 0.`\n+      )\n     }\n \n     const capturedAmount = payment.captures.reduce((captureAmount, next) =\u003e {\n@@ -930,8 +936,15 @@ export default class PaymentModuleService\n     data: CreateRefundDTO,\n     @MedusaContext() sharedContext: Context = {}\n   ): Promise\u003cInferEntityType\u003ctypeof Refund\u003e\u003e {\n-    if (!data.amount) {\n+    // If no amount is passed, we assume the full payment amount needs to be\n+    // refunded. An explicit amount, however, must be strictly positive.\n+    if (data.amount == null) {\n       data.amount = payment.amount as BigNumberInput\n+    } else if (MathBN.lte(data.amount, 0)) {\n+      throw new MedusaError(\n+        MedusaError.Types.INVALID_DATA,\n+        `Refund amount must be greater than 0.`\n+      )\n     }\n \n     const capturedAmount = payment.captures.reduce((captureAmount, next) =\u003e {",
+                  "input_sources":  [
+                                        "pr_title",
+                                        "initial_patch",
+                                        "pr_description"
+                                    ],
+                  "review_comments_included":  false,
+                  "generated_outputs_included":  false
+              },
+    "ground_truth":  {
+                         "requirement_points":  [
+                                                    {
+                                                        "evidence_id":  "GT-REQ-001",
+                                                        "statement":  "Refund and capture requests with zero or negative amounts must fail rather than treating zero as a full refund."
+                                                    }
+                                                ],
+                         "mapping":  [
+                                         {
+                                             "evidence_id":  "GT-CODE-001",
+                                             "file_path":  ".changeset/hungry-ends-chew.md",
+                                             "line_start":  1,
+                                             "line_end":  5,
+                                             "requirement_evidence_ids":  [
+                                                                              "GT-REQ-001"
+                                                                          ],
+                                             "summary":  "Adds non-positive amount validation to payment refund and capture paths."
+                                         }
+                                     ],
+                         "review_focus":  [
+                                              {
+                                                  "question":  "Are amount validation rules applied consistently to both refund and capture flows without changing valid partial operations?",
+                                                  "evidence_ids":  [
+                                                                       "GT-REQ-001",
+                                                                       "GT-CODE-001"
+                                                                   ]
+                                              }
+                                          ],
+                         "known_limitations":  [
+                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+                                               ]
+                     },
+    "freeze":  {
+                   "frozen_at":  "2026-08-12",
+                   "frozen_before_model_run":  true,
+                   "review_comments_used":  false,
+                   "generated_outputs_used":  false,
+                   "basis":  [
+                                 "pr_title",
+                                 "initial_patch",
+                                 "pr_description"
+                             ]
+               }
+}

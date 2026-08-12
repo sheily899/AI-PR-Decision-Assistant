@@ -1,0 +1,85 @@
+{
+    "schema_version":  1,
+    "case_id":  "case-023",
+    "source":  {
+                   "repo_url":  "https://github.com/getsentry/sentry",
+                   "pr_url":  "https://github.com/getsentry/sentry/pull/115886",
+                   "base_sha":  "9fc3e623a7b319917200e005d744ea33058f1c90",
+                   "head_sha":  "d6a77f3ed2a45b72277138d070596cd1fa07cf10",
+                   "pr_state":  "merged",
+                   "license":  {
+                                   "spdx_id":  "FSL-1.1-Apache-2.0",
+                                   "name":  "Functional Source License 1.1, Apache 2.0 Future License",
+                                   "url":  "https://github.com/getsentry/sentry/blob/d6a77f3ed2a45b72277138d070596cd1fa07cf10/LICENSE"
+                               },
+                   "verified_at":  "2026-08-12"
+               },
+    "input_level":  "L2",
+    "size_bucket":  "small",
+    "scenario_tags":  [
+                          "organization_permissions",
+                          "bulk_delete",
+                          "access_control"
+                      ],
+    "input":  {
+                  "requirement":  {
+                                      "title":  "Allow organization administrators to bulk delete session replays",
+                                      "description":  "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible.",
+                                      "source_type":  "pr_description",
+                                      "source_url":  null,
+                                      "source_content_verified":  false
+                                  },
+                  "patch":  "diff --git a/static/app/components/replays/table/deleteReplays.tsx b/static/app/components/replays/table/deleteReplays.tsx\nindex 860dfb2af7a8..b9e3ca5f98df 100644\n--- a/static/app/components/replays/table/deleteReplays.tsx\n+++ b/static/app/components/replays/table/deleteReplays.tsx\n@@ -63,9 +63,9 @@ export function DeleteReplays({selectedIds, replays, queryOptions}: Props) {\n           ? projects[0]?.id\n           : undefined,\n   });\n-  const hasOneProjectSelected = Boolean(project);\n \n-  const oneProjectEligible = hasOneProjectSelected || hasOnlyOneProject;\n+  // Only allow bulk delete if we have successfully resolved a project\n+  const oneProjectEligible = Boolean(project);\n \n   const {bulkDelete, hasAccess, queryOptionsToPayload} = useDeleteReplays({\n     projectSlug: project?.slug ?? \u0027\u0027,\n@@ -90,7 +90,9 @@ export function DeleteReplays({selectedIds, replays, queryOptions}: Props) {\n     \u003e\n       \u003cTooltip\n         disabled={!oneProjectEligible || hasAccess}\n-        title={t(\u0027You must have project:write or project:admin access to delete replays\u0027)}\n+        title={t(\n+          \u0027You must have project:write, project:admin, or org:admin access to delete replays\u0027\n+        )}\n       \u003e\n         \u003cButton\n           disabled={!oneProjectEligible || !hasAccess}\ndiff --git a/static/app/utils/replays/hooks/useDeleteReplays.tsx b/static/app/utils/replays/hooks/useDeleteReplays.tsx\nindex 1a7e5cdcfbf8..334163a01c65 100644\n--- a/static/app/utils/replays/hooks/useDeleteReplays.tsx\n+++ b/static/app/utils/replays/hooks/useDeleteReplays.tsx\n@@ -27,8 +27,10 @@ export function useDeleteReplays({projectSlug}: Props) {\n   const project = useProjectFromSlug({organization, projectSlug});\n   const hasWriteAccess = hasEveryAccess([\u0027project:write\u0027], {organization, project});\n   const hasAdminAccess = hasEveryAccess([\u0027project:admin\u0027], {organization, project});\n+  const hasOrgAdminAccess = hasEveryAccess([\u0027org:admin\u0027], {organization});\n \n-  const hasAccess = Boolean(projectSlug) \u0026\u0026 (hasWriteAccess || hasAdminAccess);\n+  const hasAccess =\n+    Boolean(projectSlug) \u0026\u0026 (hasWriteAccess || hasAdminAccess || hasOrgAdminAccess);\n \n   const {mutate} = useMutation({\n     mutationFn: ([data]: Vars) =\u003e {\ndiff --git a/static/app/utils/replays/useDeleteReplays.spec.tsx b/static/app/utils/replays/useDeleteReplays.spec.tsx\nindex 77a0a8476218..a6e1a675f87c 100644\n--- a/static/app/utils/replays/useDeleteReplays.spec.tsx\n+++ b/static/app/utils/replays/useDeleteReplays.spec.tsx\n@@ -1,3 +1,4 @@\n+import {OrganizationFixture} from \u0027sentry-fixture/organization\u0027;\n import {ProjectFixture} from \u0027sentry-fixture/project\u0027;\n \n import {renderHookWithProviders} from \u0027sentry-test/reactTestingLibrary\u0027;\n@@ -98,4 +99,84 @@ describe(\u0027useDeleteReplays\u0027, () =\u003e {\n       });\n     });\n   });\n+\n+  describe(\u0027hasAccess\u0027, () =\u003e {\n+    const project = ProjectFixture({access: []});\n+    const projectSlug = project.slug;\n+\n+    beforeEach(() =\u003e {\n+      const configstate = ConfigStore.getState();\n+      ConfigStore.loadInitialData({\n+        ...configstate,\n+        user: {\n+          ...configstate.user,\n+          options: {\n+            ...configstate.user?.options,\n+            timezone: \u0027America/New_York\u0027,\n+          },\n+        },\n+      });\n+\n+      ProjectsStore.loadInitialData([project]);\n+      MockApiClient.addMockResponse({\n+        url: \u0027/organizations/org-slug/projects/\u0027,\n+        body: [project],\n+      });\n+    });\n+\n+    it(\u0027should grant access to users with project:write\u0027, () =\u003e {\n+      const organization = OrganizationFixture({access: [\u0027project:write\u0027]});\n+\n+      const {result} = renderHookWithProviders(useDeleteReplays, {\n+        initialProps: {projectSlug},\n+        organization,\n+      });\n+\n+      expect(result.current.hasAccess).toBe(true);\n+    });\n+\n+    it(\u0027should grant access to users with project:admin\u0027, () =\u003e {\n+      const organization = OrganizationFixture({access: [\u0027project:admin\u0027]});\n+\n+      const {result} = renderHookWithProviders(useDeleteReplays, {\n+        initialProps: {projectSlug},\n+        organization,\n+      });\n+\n+      expect(result.current.hasAccess).toBe(true);\n+    });\n+\n+    it(\u0027should grant access to org owners with org:admin\u0027, () =\u003e {\n+      const organization = OrganizationFixture({access: [\u0027org:admin\u0027]});\n+\n+      const {result} = renderHookWithProviders(useDeleteReplays, {\n+        initialProps: {projectSlug},\n+        organization,\n+      });\n+\n+      expect(result.current.hasAccess).toBe(true);\n+    });\n+\n+    it(\u0027should deny access to users without proper permissions\u0027, () =\u003e {\n+      const organization = OrganizationFixture({access: [\u0027org:read\u0027]});\n+\n+      const {result} = renderHookWithProviders(useDeleteReplays, {\n+        initialProps: {projectSlug},\n+        organization,\n+      });\n+\n+      expect(result.current.hasAccess).toBe(false);\n+    });\n+\n+    it(\u0027should deny access when projectSlug is empty\u0027, () =\u003e {\n+      const organization = OrganizationFixture({access: [\u0027org:admin\u0027]});\n+\n+      const {result} = renderHookWithProviders(useDeleteReplays, {\n+        initialProps: {projectSlug: \u0027\u0027},\n+        organization,\n+      });\n+\n+      expect(result.current.hasAccess).toBe(false);\n+    });\n+  });\n });",
+                  "input_sources":  [
+                                        "pr_title",
+                                        "initial_patch",
+                                        "pr_description"
+                                    ],
+                  "review_comments_included":  false,
+                  "generated_outputs_included":  false
+              },
+    "ground_truth":  {
+                         "requirement_points":  [
+                                                    {
+                                                        "evidence_id":  "GT-REQ-001",
+                                                        "statement":  "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible."
+                                                    }
+                                                ],
+                         "mapping":  [
+                                         {
+                                             "evidence_id":  "GT-CODE-001",
+                                             "file_path":  "static/app/components/replays/table/deleteReplays.tsx",
+                                             "line_start":  63,
+                                             "line_end":  67,
+                                             "requirement_evidence_ids":  [
+                                                                              "GT-REQ-001"
+                                                                          ],
+                                             "summary":  "Extends bulk deletion eligibility to organization administrators and tightens project resolution."
+                                         }
+                                     ],
+                         "review_focus":  [
+                                              {
+                                                  "question":  "Do organization-level permission checks enable valid administrator deletion without incorrectly treating unresolved projects as eligible?",
+                                                  "evidence_ids":  [
+                                                                       "GT-REQ-001",
+                                                                       "GT-CODE-001"
+                                                                   ]
+                                              }
+                                          ],
+                         "known_limitations":  [
+                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+                                               ]
+                     },
+    "freeze":  {
+                   "frozen_at":  "2026-08-12",
+                   "frozen_before_model_run":  true,
+                   "review_comments_used":  false,
+                   "generated_outputs_used":  false,
+                   "basis":  [
+                                 "pr_title",
+                                 "initial_patch",
+                                 "pr_description"
+                             ]
+               }
+}

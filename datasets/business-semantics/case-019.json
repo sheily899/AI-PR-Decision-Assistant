@@ -1,0 +1,85 @@
+{
+    "schema_version":  1,
+    "case_id":  "case-019",
+    "source":  {
+                   "repo_url":  "https://github.com/wagtail/wagtail",
+                   "pr_url":  "https://github.com/wagtail/wagtail/pull/14461",
+                   "base_sha":  "c83ea1a4695089c0bbf45eace0c16c964ef8bba1",
+                   "head_sha":  "262ac9faf544a10a8ee6cd204f7837486e588e9d",
+                   "pr_state":  "merged",
+                   "license":  {
+                                   "spdx_id":  "BSD-3-Clause",
+                                   "name":  "BSD 3-Clause License",
+                                   "url":  "https://github.com/wagtail/wagtail/blob/262ac9faf544a10a8ee6cd204f7837486e588e9d/LICENSE"
+                               },
+                   "verified_at":  "2026-08-12"
+               },
+    "input_level":  "L2",
+    "size_bucket":  "medium",
+    "scenario_tags":  [
+                          "permission_policy",
+                          "application_startup",
+                          "cms"
+                      ],
+    "input":  {
+                  "requirement":  {
+                                      "title":  "Avoid fallback permission-policy registration during optional app startup",
+                                      "description":  "An optional application importing permissions before app readiness must not register a fallback policy that prevents the intended policy from being registered later.",
+                                      "source_type":  "pr_description",
+                                      "source_url":  null,
+                                      "source_content_verified":  false
+                                  },
+                  "patch":  "diff --git a/wagtail/contrib/redirects/permissions.py b/wagtail/contrib/redirects/permissions.py\nindex b5e3feaa5d33..d7ff02216198 100644\n--- a/wagtail/contrib/redirects/permissions.py\n+++ b/wagtail/contrib/redirects/permissions.py\n@@ -8,5 +8,20 @@\n     \"wagtail.contrib.redirects.permissions.permission_policy is deprecated. \"\n     \"Use wagtail.permissions.policy_registry.get_by_type(Redirect) instead.\",\n     RemovedInWagtail90Warning,\n+    stacklevel=2,\n )\n-permission_policy = policy_registry.get_by_type(Redirect)\n+# Do not use a fallback here, as it would prevent the real permission policy\n+# from being registered if there is code that imports this module before the\n+# app\u0027s ready() is called.\n+permission_policy = policy_registry.get_by_type(Redirect, fallback=False)\n+if not permission_policy:\n+    from wagtail.permission_policies import ModelPermissionPolicy\n+\n+    permission_policy = ModelPermissionPolicy(Redirect)\n+    warnings.warn(\n+        \"wagtail.contrib.redirects.permissions was imported before \"\n+        \"wagtail.contrib.redirects app is ready. Avoid importing \"\n+        \"wagtail.contrib.redirects.permissions at the module level.\",\n+        RuntimeWarning,\n+        stacklevel=2,\n+    )\ndiff --git a/wagtail/documents/apps.py b/wagtail/documents/apps.py\nindex 35a242fb3ec9..6414686f1a28 100644\n--- a/wagtail/documents/apps.py\n+++ b/wagtail/documents/apps.py\n@@ -2,7 +2,7 @@\n from django.db.models import ForeignKey\n from django.utils.translation import gettext_lazy as _\n \n-from . import get_document_model\n+from . import get_document_model, get_permission_policy\n \n \n class WagtailDocsAppConfig(AppConfig):\n@@ -13,10 +13,11 @@ class WagtailDocsAppConfig(AppConfig):\n \n     def ready(self):\n         from wagtail.documents.signal_handlers import register_signal_handlers\n-\n-        register_signal_handlers()\n+        from wagtail.permissions import register_permission_policy\n \n         Document = get_document_model()\n+        register_permission_policy(Document, get_permission_policy())\n+        register_signal_handlers()\n \n         from wagtail.admin.ui.fields import register_display_class\n \n@@ -27,9 +28,3 @@ def ready(self):\n         from wagtail.models.reference_index import ReferenceIndex\n \n         ReferenceIndex.register_model(Document)\n-\n-        from wagtail.permissions import register_permission_policy\n-\n-        from . import get_permission_policy\n-\n-        register_permission_policy(Document, get_permission_policy())\ndiff --git a/wagtail/documents/permissions.py b/wagtail/documents/permissions.py\nindex 69c1ee87aae9..dca349527603 100644\n--- a/wagtail/documents/permissions.py\n+++ b/wagtail/documents/permissions.py\n@@ -1,6 +1,6 @@\n import warnings\n \n-from wagtail.documents import get_document_model\n+from wagtail.documents import get_document_model, get_permission_policy\n from wagtail.permissions import policy_registry\n from wagtail.utils.deprecation import RemovedInWagtail90Warning\n \n@@ -8,5 +8,17 @@\n     \"wagtail.documents.permissions.permission_policy is deprecated. \"\n     \"Use wagtail.permissions.policy_registry.get_by_type(get_document_model()) instead.\",\n     RemovedInWagtail90Warning,\n+    stacklevel=2,\n )\n-permission_policy = policy_registry.get_by_type(get_document_model())\n+# Do not use a fallback here, as it would prevent the real permission policy\n+# from being registered if there is code that imports this module before the\n+# app\u0027s ready() is called.\n+permission_policy = policy_registry.get_by_type(get_document_model(), fallback=False)\n+if not permission_policy:\n+    permission_policy = get_permission_policy()\n+    warnings.warn(\n+        \"wagtail.documents.permissions was imported before wagtail.documents app is \"\n+        \"ready. Avoid importing wagtail.documents.permissions at the module level.\",\n+        RuntimeWarning,\n+        stacklevel=2,\n+    )\ndiff --git a/wagtail/images/apps.py b/wagtail/images/apps.py\nindex 806fb6e5bc77..f0454aea8c04 100644\n--- a/wagtail/images/apps.py\n+++ b/wagtail/images/apps.py\n@@ -2,7 +2,7 @@\n from django.db.models import ForeignKey\n from django.utils.translation import gettext_lazy as _\n \n-from . import checks, get_image_model  # NOQA: F401\n+from . import checks, get_image_model, get_permission_policy  # NOQA: F401\n \n \n class WagtailImagesAppConfig(AppConfig):\n@@ -13,6 +13,11 @@ class WagtailImagesAppConfig(AppConfig):\n     default_attrs = {}\n \n     def ready(self):\n+        from wagtail.permissions import register_permission_policy\n+\n+        Image = get_image_model()\n+        register_permission_policy(Image, get_permission_policy())\n+\n         from .signal_handlers import register_signal_handlers\n \n         register_signal_handlers()\n@@ -22,7 +27,6 @@ def ready(self):\n \n         from .widgets import AdminImageChooser\n \n-        Image = get_image_model()\n         register_form_field_override(\n             ForeignKey, to=Image, override={\"widget\": AdminImageChooser}\n         )\n@@ -46,9 +50,3 @@ def ready(self):\n         from wagtail.models.reference_index import ReferenceIndex\n \n         ReferenceIndex.register_model(Image)\n-\n-        from wagtail.permissions import register_permission_policy\n-\n-        from . import get_permission_policy\n-\n-        register_permission_policy(Image, get_permission_policy())\ndiff --git a/wagtail/images/permissions.py b/wagtail/images/permissions.py\nindex 72f440ba0951..00857763e61c 100644\n--- a/wagtail/images/permissions.py\n+++ b/wagtail/images/permissions.py\n@@ -1,6 +1,6 @@\n import warnings\n \n-from wagtail.images import get_image_model\n+from wagtail.images import get_image_model, get_permission_policy\n from wagtail.permissions import policy_registry\n from wagtail.utils.deprecation import RemovedInWagtail90Warning\n \n@@ -8,5 +8,17 @@\n     \"wagtail.images.permissions.permission_policy is deprecated. \"\n     \"Use wagtail.permissions.policy_registry.get_by_type(get_image_model()) instead.\",\n     RemovedInWagtail90Warning,\n+    stacklevel=2,\n )\n-permission_policy = policy_registry.get_by_type(get_image_model())\n+# Do not use a fallback here, as it would prevent the real permission policy\n+# from being registered if there is code that imports this module before the\n+# app\u0027s ready() is called.\n+permission_policy = policy_registry.get_by_type(get_image_model(), fallback=False)\n+if not permission_policy:\n+    permission_policy = get_permission_policy()\n+    warnings.warn(\n+        \"wagtail.images.permissions was imported before wagtail.images app is \"\n+        \"ready. Avoid importing wagtail.images.permissions at the module level.\",\n+        RuntimeWarning,\n+        stacklevel=2,\n+    )\ndiff --git a/wagtail/snippets/views/snippets.py b/wagtail/snippets/views/snippets.py\nindex 68badb2b8dcc..e85e5483a883 100644\n--- a/wagtail/snippets/views/snippets.py\n+++ b/wagtail/snippets/views/snippets.py\n@@ -45,7 +45,11 @@\n )\n from wagtail.permissions import policy_registry\n from wagtail.snippets.action_menu import SnippetActionMenu\n-from wagtail.snippets.models import SnippetAdminURLFinder, get_snippet_models\n+from wagtail.snippets.models import (\n+    SNIPPET_MODELS,\n+    SnippetAdminURLFinder,\n+    get_snippet_models,\n+)\n from wagtail.snippets.side_panels import SnippetStatusSidePanel\n from wagtail.snippets.views.chooser import SnippetChooserViewSet\n \n@@ -1235,13 +1239,15 @@ def snippets_model_check(app_configs, **kwargs):\n         checks.register(snippets_model_check, \"panels\")\n \n     def register_snippet_model(self):\n-        snippet_models = get_snippet_models()\n-        if self.model in snippet_models:\n+        # Do not use get_snippet_models here to avoid searching for hooks. We\n+        # only care if the model is already registered, not any other models\n+        # that may be registered later.\n+        if self.model in SNIPPET_MODELS:\n             raise ImproperlyConfigured(\n                 f\"The {self.model.__name__} model is already registered as a snippet\"\n             )\n-        snippet_models.append(self.model)\n-        snippet_models.sort(key=lambda x: x._meta.verbose_name)\n+        SNIPPET_MODELS.append(self.model)\n+        SNIPPET_MODELS.sort(key=lambda x: x._meta.verbose_name)\n \n     def on_register(self):\n         super().on_register()",
+                  "input_sources":  [
+                                        "pr_title",
+                                        "initial_patch",
+                                        "pr_description"
+                                    ],
+                  "review_comments_included":  false,
+                  "generated_outputs_included":  false
+              },
+    "ground_truth":  {
+                         "requirement_points":  [
+                                                    {
+                                                        "evidence_id":  "GT-REQ-001",
+                                                        "statement":  "An optional application importing permissions before app readiness must not register a fallback policy that prevents the intended policy from being registered later."
+                                                    }
+                                                ],
+                         "mapping":  [
+                                         {
+                                             "evidence_id":  "GT-CODE-001",
+                                             "file_path":  "wagtail/contrib/redirects/permissions.py",
+                                             "line_start":  8,
+                                             "line_end":  12,
+                                             "requirement_evidence_ids":  [
+                                                                              "GT-REQ-001"
+                                                                          ],
+                                             "summary":  "Adjusts permission-policy fallback behavior during optional-app initialization."
+                                         }
+                                     ],
+                         "review_focus":  [
+                                              {
+                                                  "question":  "Does the change avoid an incorrect fallback registration without hiding a genuinely misconfigured custom policy?",
+                                                  "evidence_ids":  [
+                                                                       "GT-REQ-001",
+                                                                       "GT-CODE-001"
+                                                                   ]
+                                              }
+                                          ],
+                         "known_limitations":  [
+                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+                                               ]
+                     },
+    "freeze":  {
+                   "frozen_at":  "2026-08-12",
+                   "frozen_before_model_run":  true,
+                   "review_comments_used":  false,
+                   "generated_outputs_used":  false,
+                   "basis":  [
+                                 "pr_title",
+                                 "initial_patch",
+                                 "pr_description"
+                             ]
+               }
+}
