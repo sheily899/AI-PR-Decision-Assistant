@@ -40,3 +40,13 @@ Each case runs both Diff-only (L3) and Requirement+Diff (L2) arms. New sessions 
    directional evidence, not a statistical test.
 4. Any schema degradation, invalid evidence citation, or failure to meet the gate ends this line of prompt work. The
    result must be documented; no second prompt iteration is permitted in this experiment.
+
+## Outcome (2026-08-12)
+
+The fixed run completed only 6 of 12 arms, with just case-008 forming a matched Diff-only / Requirement+Diff pair.
+Four of the six fixed cases produced at least one valid `EV-HUNK-*`-cited constraint in one completed arm, so the
+mechanism can produce evidence-grounded output. However, completed outputs included clearly irrelevant constraints,
+semantic precision was low, schema repairs occurred, and the incomplete arms prevent an attributable A/B result.
+
+The gate is therefore **not met**. The feature flag remains off by default; no n=11/n=23 regeneration or second prompt
+iteration is allowed under this protocol. The complete audit is in `docs/phase2-few-shot-ablation-outcome.md`.

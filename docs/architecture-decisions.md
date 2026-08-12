@@ -867,3 +867,10 @@ ANSI-wrapping helper.”。英文等价文本与审核日期被保存为原中�
 Inferred Constraint Precision 为未评分：历史 Requirement Interpreter 没有输出带 `EV-HUNK-*` 的代码
 派生约束。这使后续 six-case two-channel few-shot A/B 首次拥有可比较的、零预测基线；仍不得把该基线
 外推为模型总体代码理解能力不足。
+
+**局部 A/B 收尾（2026-08-12）：** 在预先固定的六个 case 上，two-channel few-shot 第二通道在
+case-001、case-002、case-004 和 case-008 至少一个 arm 生成了有效 `EV-HUNK-*` 引用，证明机制能
+输出可定位的代码派生约束；但仅 case-008 完成了成对运行，另外六个 arm 缺失，输出还出现无关语义和
+schema repair。因而不能将少量正向词法分数归因于该设计，也不能宣称改善了代码语义能力。按预注册
+止损条件，feature flag 保持默认关闭，不重跑 n=11/n=23，且不进行第二轮 prompt 调整。详见
+`docs/phase2-few-shot-ablation-outcome.md`。
