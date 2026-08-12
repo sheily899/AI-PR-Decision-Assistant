@@ -1,85 +1,86 @@
 {
-    "schema_version":  1,
-    "case_id":  "case-013",
-    "source":  {
-                   "repo_url":  "https://github.com/taigaio/taiga-back",
-                   "pr_url":  "https://github.com/taigaio/taiga-back/pull/249",
-                   "base_sha":  "4b023d8414fc675780c6aae9d541b538c5c71369",
-                   "head_sha":  "2bd4a3c9a63a41974425c4b58b40135f81a086b4",
-                   "pr_state":  "merged",
-                   "license":  {
-                                   "spdx_id":  "MPL-2.0",
-                                   "name":  "Mozilla Public License 2.0",
-                                   "url":  "https://github.com/taigaio/taiga-back/blob/2bd4a3c9a63a41974425c4b58b40135f81a086b4/LICENSE"
-                               },
-                   "verified_at":  "2026-08-12"
-               },
-    "input_level":  "L1",
-    "size_bucket":  "large",
-    "scenario_tags":  [
-                          "private_project",
-                          "authorization",
-                          "information_disclosure"
-                      ],
-    "input":  {
-                  "requirement":  {
-                                      "title":  "Protect private project filter data",
-                                      "description":  "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints.",
-                                      "source_type":  "github_issue",
-                                      "source_url":  "https://github.com/taigaio/taiga-back/issues/246",
-                                      "source_content_verified":  true
-                                  },
-                  "patch":  "diff --git a/taiga/projects/epics/api.py b/taiga/projects/epics/api.py\nindex 905692ace..2b8d6d04b 100644\n--- a/taiga/projects/epics/api.py\n+++ b/taiga/projects/epics/api.py\n@@ -148,6 +148,7 @@ def update(self, request, *args, **kwargs):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         statuses_filter_backends = (f for f in filter_backends if f != filters.StatusesFilter)\ndiff --git a/taiga/projects/epics/permissions.py b/taiga/projects/epics/permissions.py\nindex 6ef6c5f97..91a5b27a1 100644\n--- a/taiga/projects/epics/permissions.py\n+++ b/taiga/projects/epics/permissions.py\n@@ -20,7 +20,7 @@ class EpicPermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm(\u0027modify_epic\u0027, \u0027comment_epic\u0027)\n     destroy_perms = HasProjectPerm(\u0027delete_epic\u0027)\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm(\u0027view_epics\u0027)\n     csv_perms = AllowAny()\n     bulk_create_perms = HasProjectPerm(\u0027add_epic\u0027)\n     upvote_perms = IsAuthenticated() \u0026 HasProjectPerm(\u0027view_epics\u0027)\ndiff --git a/taiga/projects/issues/api.py b/taiga/projects/issues/api.py\nindex a3a7a3876..ec367f1d5 100644\n--- a/taiga/projects/issues/api.py\n+++ b/taiga/projects/issues/api.py\n@@ -183,6 +183,7 @@ def pre_conditions_on_save(self, obj):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         types_filter_backends = (f for f in filter_backends if f != filters.IssueTypesFilter)\ndiff --git a/taiga/projects/issues/permissions.py b/taiga/projects/issues/permissions.py\nindex 9ec83dd1c..c2f5d1143 100644\n--- a/taiga/projects/issues/permissions.py\n+++ b/taiga/projects/issues/permissions.py\n@@ -21,7 +21,7 @@ class IssuePermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm(\u0027modify_issue\u0027, \u0027comment_issue\u0027)\n     destroy_perms = HasProjectPerm(\u0027delete_issue\u0027)\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm(\u0027view_issues\u0027)\n     csv_perms = AllowAny()\n     bulk_create_perms = HasProjectPerm(\u0027add_issue\u0027)\n     bulk_update_milestone_perms = HasProjectPerm(\u0027modify_issue\u0027)\ndiff --git a/taiga/projects/tasks/api.py b/taiga/projects/tasks/api.py\nindex 34248ab35..fea57d862 100644\n--- a/taiga/projects/tasks/api.py\n+++ b/taiga/projects/tasks/api.py\n@@ -210,6 +210,7 @@ def update(self, request, *args, **kwargs):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         statuses_filter_backends = (f for f in filter_backends if f != filters.StatusesFilter)\ndiff --git a/taiga/projects/tasks/permissions.py b/taiga/projects/tasks/permissions.py\nindex 29a0a5d12..f20bc32f4 100644\n--- a/taiga/projects/tasks/permissions.py\n+++ b/taiga/projects/tasks/permissions.py\n@@ -20,7 +20,7 @@ class TaskPermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm(\u0027modify_task\u0027, \u0027comment_task\u0027)\n     destroy_perms = HasProjectPerm(\u0027delete_task\u0027)\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm(\u0027view_tasks\u0027)\n     csv_perms = AllowAny()\n     bulk_create_perms = HasProjectPerm(\u0027add_task\u0027)\n     bulk_update_order_perms = HasProjectPerm(\u0027modify_task\u0027)\ndiff --git a/taiga/projects/userstories/api.py b/taiga/projects/userstories/api.py\nindex ea5ddf1ed..5f27e3a09 100644\n--- a/taiga/projects/userstories/api.py\n+++ b/taiga/projects/userstories/api.py\n@@ -343,6 +343,7 @@ def update(self, request, *args, **kwargs):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         statuses_filter_backends = (f for f in filter_backends if f != filters.UserStoryStatusesFilter)\ndiff --git a/taiga/projects/userstories/permissions.py b/taiga/projects/userstories/permissions.py\nindex 2932727d6..abdf5cebc 100644\n--- a/taiga/projects/userstories/permissions.py\n+++ b/taiga/projects/userstories/permissions.py\n@@ -21,7 +21,7 @@ class UserStoryPermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm(\u0027modify_us\u0027, \u0027comment_us\u0027)\n     destroy_perms = HasProjectPerm(\u0027delete_us\u0027)\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm(\u0027view_us\u0027)\n     csv_perms = AllowAny()\n     bulk_create_perms = IsAuthenticated() \u0026 (HasProjectPerm(\u0027add_us_to_project\u0027) | HasProjectPerm(\u0027add_us\u0027))\n     bulk_update_order_perms = HasProjectPerm(\u0027modify_us\u0027)\ndiff --git a/tests/integration/test_epics.py b/tests/integration/test_epics.py\nindex 9b96c5ff4..9c45a84ce 100644\n--- a/tests/integration/test_epics.py\n+++ b/tests/integration/test_epics.py\n@@ -46,6 +46,26 @@ def test_get_valid_csv(client):\n     assert response.status_code == 200\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"epics-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_epics\"],\n+                               public_permissions=[\"view_epics\"])\n+\n+    url = reverse(\"epics-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n def test_custom_fields_csv_generation():\n     project = f.ProjectFactory.create(epics_csv_uuid=uuid.uuid4().hex)\n     attr = f.EpicCustomAttributeFactory.create(project=project, name=\"attr1\", description=\"desc\")\ndiff --git a/tests/integration/test_issues.py b/tests/integration/test_issues.py\nindex 050fb56ff..536227c8d 100644\n--- a/tests/integration/test_issues.py\n+++ b/tests/integration/test_issues.py\n@@ -527,18 +527,6 @@ def test_api_filters_data(client):\n \n     assert next(filter(lambda i: i[\u0027id\u0027] == priority0.id, response.data[\"priorities\"]))[\"count\"] == 2\n     assert next(filter(lambda i: i[\u0027id\u0027] == priority1.id, response.data[\"priorities\"]))[\"count\"] == 1\n-    assert next(filter(lambda i: i[\u0027id\u0027] == priority2.id, response.data[\"priorities\"]))[\"count\"] == 4\n-    assert next(filter(lambda i: i[\u0027id\u0027] == priority3.id, response.data[\"priorities\"]))[\"count\"] == 3\n-\n-    assert next(filter(lambda i: i[\u0027id\u0027] == severity0.id, response.data[\"severities\"]))[\"count\"] == 1\n-    assert next(filter(lambda i: i[\u0027id\u0027] == severity1.id, response.data[\"severities\"]))[\"count\"] == 4\n-    assert next(filter(lambda i: i[\u0027id\u0027] == severity2.id, response.data[\"severities\"]))[\"count\"] == 3\n-    assert next(filter(lambda i: i[\u0027id\u0027] == severity3.id, response.data[\"severities\"]))[\"count\"] == 2\n-\n-    assert next(filter(lambda i: i[\u0027name\u0027] == tag0, response.data[\"tags\"]))[\"count\"] == 1\n-    assert next(filter(lambda i: i[\u0027name\u0027] == tag1, response.data[\"tags\"]))[\"count\"] == 5\n-    assert next(filter(lambda i: i[\u0027name\u0027] == tag2, response.data[\"tags\"]))[\"count\"] == 4\n-    assert next(filter(lambda i: i[\u0027name\u0027] == tag3, response.data[\"tags\"]))[\"count\"] == 4\n \n     ## Filter ((status0 or status3) and type1)\n     response = client.get(url + \"\u0026status={},{}\u0026type={}\".format(status3.id, status0.id, type1.id))\n@@ -613,6 +601,26 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i[\u0027name\u0027] == tag3, response.data[\"tags\"]))[\"count\"] == 3\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"issues-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_issues\"],\n+                               public_permissions=[\"view_issues\"])\n+\n+    url = reverse(\"issues-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n def test_get_invalid_csv(client):\n     url = reverse(\"issues-csv\")\n     project = f.ProjectFactory.create(issues_csv_uuid=uuid.uuid4().hex)\ndiff --git a/tests/integration/test_tasks.py b/tests/integration/test_tasks.py\nindex 1f3164b69..19f31534e 100644\n--- a/tests/integration/test_tasks.py\n+++ b/tests/integration/test_tasks.py\n@@ -968,6 +968,26 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i[\u0027name\u0027] == tag3, response.data[\"tags\"]))[\"count\"] == 3\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"tasks-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_tasks\"],\n+                               public_permissions=[\"view_tasks\"])\n+\n+    url = reverse(\"tasks-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n def test_api_validator_assigned_to_when_update_tasks(client):\n     project = f.create_project(anon_permissions=list(map(lambda x: x[0], ANON_PERMISSIONS)),\n                                public_permissions=list(map(lambda x: x[0], ANON_PERMISSIONS)))\ndiff --git a/tests/integration/test_userstories.py b/tests/integration/test_userstories.py\nindex d9bc1f7e6..2e3a0ac06 100644\n--- a/tests/integration/test_userstories.py\n+++ b/tests/integration/test_userstories.py\n@@ -852,7 +852,6 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i[\u0027id\u0027] == user1.id, response.data[\"assigned_to\"]))[\"count\"] == 3\n     assert next(filter(lambda i: i[\u0027id\u0027] == user2.id, response.data[\"assigned_to\"]))[\"count\"] == 2\n     assert next(filter(lambda i: i[\u0027id\u0027] == user3.id, response.data[\"assigned_to\"]))[\"count\"] == 1\n-\n     assert next(filter(lambda i: i[\u0027id\u0027] == user1.id, response.data[\"assigned_users\"]))[\"count\"] == 5\n     assert next(filter(lambda i: i[\u0027id\u0027] == user2.id, response.data[\"assigned_users\"]))[\"count\"] == 2\n \n@@ -956,6 +955,26 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i[\u0027id\u0027] == epic2.id, response.data[\"epics\"]))[\"count\"] == 2\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"userstories-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_us\"],\n+                               public_permissions=[\"view_us\"])\n+\n+    url = reverse(\"userstories-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n \n @pytest.mark.parametrize(\"filter_name,collection,expected,exclude_expected,is_text\", [\n     (\u0027status\u0027, \u0027statuses\u0027, 3, 7, False),",
-                  "input_sources":  [
-                                        "pr_title",
-                                        "initial_patch",
-                                        "github_issue"
-                                    ],
-                  "review_comments_included":  false,
-                  "generated_outputs_included":  false
-              },
-    "ground_truth":  {
-                         "requirement_points":  [
-                                                    {
-                                                        "evidence_id":  "GT-REQ-001",
-                                                        "statement":  "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints."
-                                                    }
-                                                ],
-                         "mapping":  [
-                                         {
-                                             "evidence_id":  "GT-CODE-001",
-                                             "file_path":  "taiga/projects/epics/api.py",
-                                             "line_start":  148,
-                                             "line_end":  152,
-                                             "requirement_evidence_ids":  [
-                                                                              "GT-REQ-001"
-                                                                          ],
-                                             "summary":  "Adds permission enforcement to private-project filter-data access."
-                                         }
-                                     ],
-                         "review_focus":  [
-                                              {
-                                                  "question":  "Do all affected filter-data endpoints enforce project visibility before querying members and workflow configuration?",
-                                                  "evidence_ids":  [
-                                                                       "GT-REQ-001",
-                                                                       "GT-CODE-001"
-                                                                   ]
-                                              }
-                                          ],
-                         "known_limitations":  [
-                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
-                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
-                                               ]
-                     },
-    "freeze":  {
-                   "frozen_at":  "2026-08-12",
-                   "frozen_before_model_run":  true,
-                   "review_comments_used":  false,
-                   "generated_outputs_used":  false,
-                   "basis":  [
-                                 "pr_title",
-                                 "initial_patch",
-                                 "github_issue"
-                             ]
-               }
+  "schema_version": 1,
+  "case_id": "case-013",
+  "source": {
+    "repo_url": "https://github.com/taigaio/taiga-back",
+    "pr_url": "https://github.com/taigaio/taiga-back/pull/249",
+    "base_sha": "4b023d8414fc675780c6aae9d541b538c5c71369",
+    "head_sha": "2bd4a3c9a63a41974425c4b58b40135f81a086b4",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "MPL-2.0",
+      "name": "Mozilla Public License 2.0",
+      "url": "https://github.com/taigaio/taiga-back/blob/2bd4a3c9a63a41974425c4b58b40135f81a086b4/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L1",
+  "size_bucket": "large",
+  "scenario_tags": [
+    "private_project",
+    "authorization",
+    "information_disclosure"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Protect private project filter data",
+      "description": "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints.",
+      "source_type": "github_issue",
+      "source_url": "https://github.com/taigaio/taiga-back/issues/246",
+      "source_content_verified": true
+    },
+    "patch": "diff --git a/taiga/projects/epics/api.py b/taiga/projects/epics/api.py\nindex 905692ace..2b8d6d04b 100644\n--- a/taiga/projects/epics/api.py\n+++ b/taiga/projects/epics/api.py\n@@ -148,6 +148,7 @@ def update(self, request, *args, **kwargs):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         statuses_filter_backends = (f for f in filter_backends if f != filters.StatusesFilter)\ndiff --git a/taiga/projects/epics/permissions.py b/taiga/projects/epics/permissions.py\nindex 6ef6c5f97..91a5b27a1 100644\n--- a/taiga/projects/epics/permissions.py\n+++ b/taiga/projects/epics/permissions.py\n@@ -20,7 +20,7 @@ class EpicPermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm('modify_epic', 'comment_epic')\n     destroy_perms = HasProjectPerm('delete_epic')\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm('view_epics')\n     csv_perms = AllowAny()\n     bulk_create_perms = HasProjectPerm('add_epic')\n     upvote_perms = IsAuthenticated() & HasProjectPerm('view_epics')\ndiff --git a/taiga/projects/issues/api.py b/taiga/projects/issues/api.py\nindex a3a7a3876..ec367f1d5 100644\n--- a/taiga/projects/issues/api.py\n+++ b/taiga/projects/issues/api.py\n@@ -183,6 +183,7 @@ def pre_conditions_on_save(self, obj):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         types_filter_backends = (f for f in filter_backends if f != filters.IssueTypesFilter)\ndiff --git a/taiga/projects/issues/permissions.py b/taiga/projects/issues/permissions.py\nindex 9ec83dd1c..c2f5d1143 100644\n--- a/taiga/projects/issues/permissions.py\n+++ b/taiga/projects/issues/permissions.py\n@@ -21,7 +21,7 @@ class IssuePermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm('modify_issue', 'comment_issue')\n     destroy_perms = HasProjectPerm('delete_issue')\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm('view_issues')\n     csv_perms = AllowAny()\n     bulk_create_perms = HasProjectPerm('add_issue')\n     bulk_update_milestone_perms = HasProjectPerm('modify_issue')\ndiff --git a/taiga/projects/tasks/api.py b/taiga/projects/tasks/api.py\nindex 34248ab35..fea57d862 100644\n--- a/taiga/projects/tasks/api.py\n+++ b/taiga/projects/tasks/api.py\n@@ -210,6 +210,7 @@ def update(self, request, *args, **kwargs):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         statuses_filter_backends = (f for f in filter_backends if f != filters.StatusesFilter)\ndiff --git a/taiga/projects/tasks/permissions.py b/taiga/projects/tasks/permissions.py\nindex 29a0a5d12..f20bc32f4 100644\n--- a/taiga/projects/tasks/permissions.py\n+++ b/taiga/projects/tasks/permissions.py\n@@ -20,7 +20,7 @@ class TaskPermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm('modify_task', 'comment_task')\n     destroy_perms = HasProjectPerm('delete_task')\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm('view_tasks')\n     csv_perms = AllowAny()\n     bulk_create_perms = HasProjectPerm('add_task')\n     bulk_update_order_perms = HasProjectPerm('modify_task')\ndiff --git a/taiga/projects/userstories/api.py b/taiga/projects/userstories/api.py\nindex ea5ddf1ed..5f27e3a09 100644\n--- a/taiga/projects/userstories/api.py\n+++ b/taiga/projects/userstories/api.py\n@@ -343,6 +343,7 @@ def update(self, request, *args, **kwargs):\n     def filters_data(self, request, *args, **kwargs):\n         project_id = request.QUERY_PARAMS.get(\"project\", None)\n         project = get_object_or_error(Project, request.user, id=project_id)\n+        self.check_permissions(request, \"filters_data\", project)\n \n         filter_backends = self.get_filter_backends()\n         statuses_filter_backends = (f for f in filter_backends if f != filters.UserStoryStatusesFilter)\ndiff --git a/taiga/projects/userstories/permissions.py b/taiga/projects/userstories/permissions.py\nindex 2932727d6..abdf5cebc 100644\n--- a/taiga/projects/userstories/permissions.py\n+++ b/taiga/projects/userstories/permissions.py\n@@ -21,7 +21,7 @@ class UserStoryPermission(TaigaResourcePermission):\n     partial_update_perms = CommentAndOrUpdatePerm('modify_us', 'comment_us')\n     destroy_perms = HasProjectPerm('delete_us')\n     list_perms = AllowAny()\n-    filters_data_perms = AllowAny()\n+    filters_data_perms = HasProjectPerm('view_us')\n     csv_perms = AllowAny()\n     bulk_create_perms = IsAuthenticated() & (HasProjectPerm('add_us_to_project') | HasProjectPerm('add_us'))\n     bulk_update_order_perms = HasProjectPerm('modify_us')\ndiff --git a/tests/integration/test_epics.py b/tests/integration/test_epics.py\nindex 9b96c5ff4..9c45a84ce 100644\n--- a/tests/integration/test_epics.py\n+++ b/tests/integration/test_epics.py\n@@ -46,6 +46,26 @@ def test_get_valid_csv(client):\n     assert response.status_code == 200\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"epics-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_epics\"],\n+                               public_permissions=[\"view_epics\"])\n+\n+    url = reverse(\"epics-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n def test_custom_fields_csv_generation():\n     project = f.ProjectFactory.create(epics_csv_uuid=uuid.uuid4().hex)\n     attr = f.EpicCustomAttributeFactory.create(project=project, name=\"attr1\", description=\"desc\")\ndiff --git a/tests/integration/test_issues.py b/tests/integration/test_issues.py\nindex 050fb56ff..536227c8d 100644\n--- a/tests/integration/test_issues.py\n+++ b/tests/integration/test_issues.py\n@@ -527,18 +527,6 @@ def test_api_filters_data(client):\n \n     assert next(filter(lambda i: i['id'] == priority0.id, response.data[\"priorities\"]))[\"count\"] == 2\n     assert next(filter(lambda i: i['id'] == priority1.id, response.data[\"priorities\"]))[\"count\"] == 1\n-    assert next(filter(lambda i: i['id'] == priority2.id, response.data[\"priorities\"]))[\"count\"] == 4\n-    assert next(filter(lambda i: i['id'] == priority3.id, response.data[\"priorities\"]))[\"count\"] == 3\n-\n-    assert next(filter(lambda i: i['id'] == severity0.id, response.data[\"severities\"]))[\"count\"] == 1\n-    assert next(filter(lambda i: i['id'] == severity1.id, response.data[\"severities\"]))[\"count\"] == 4\n-    assert next(filter(lambda i: i['id'] == severity2.id, response.data[\"severities\"]))[\"count\"] == 3\n-    assert next(filter(lambda i: i['id'] == severity3.id, response.data[\"severities\"]))[\"count\"] == 2\n-\n-    assert next(filter(lambda i: i['name'] == tag0, response.data[\"tags\"]))[\"count\"] == 1\n-    assert next(filter(lambda i: i['name'] == tag1, response.data[\"tags\"]))[\"count\"] == 5\n-    assert next(filter(lambda i: i['name'] == tag2, response.data[\"tags\"]))[\"count\"] == 4\n-    assert next(filter(lambda i: i['name'] == tag3, response.data[\"tags\"]))[\"count\"] == 4\n \n     ## Filter ((status0 or status3) and type1)\n     response = client.get(url + \"&status={},{}&type={}\".format(status3.id, status0.id, type1.id))\n@@ -613,6 +601,26 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i['name'] == tag3, response.data[\"tags\"]))[\"count\"] == 3\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"issues-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_issues\"],\n+                               public_permissions=[\"view_issues\"])\n+\n+    url = reverse(\"issues-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n def test_get_invalid_csv(client):\n     url = reverse(\"issues-csv\")\n     project = f.ProjectFactory.create(issues_csv_uuid=uuid.uuid4().hex)\ndiff --git a/tests/integration/test_tasks.py b/tests/integration/test_tasks.py\nindex 1f3164b69..19f31534e 100644\n--- a/tests/integration/test_tasks.py\n+++ b/tests/integration/test_tasks.py\n@@ -968,6 +968,26 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i['name'] == tag3, response.data[\"tags\"]))[\"count\"] == 3\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"tasks-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_tasks\"],\n+                               public_permissions=[\"view_tasks\"])\n+\n+    url = reverse(\"tasks-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n def test_api_validator_assigned_to_when_update_tasks(client):\n     project = f.create_project(anon_permissions=list(map(lambda x: x[0], ANON_PERMISSIONS)),\n                                public_permissions=list(map(lambda x: x[0], ANON_PERMISSIONS)))\ndiff --git a/tests/integration/test_userstories.py b/tests/integration/test_userstories.py\nindex d9bc1f7e6..2e3a0ac06 100644\n--- a/tests/integration/test_userstories.py\n+++ b/tests/integration/test_userstories.py\n@@ -852,7 +852,6 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i['id'] == user1.id, response.data[\"assigned_to\"]))[\"count\"] == 3\n     assert next(filter(lambda i: i['id'] == user2.id, response.data[\"assigned_to\"]))[\"count\"] == 2\n     assert next(filter(lambda i: i['id'] == user3.id, response.data[\"assigned_to\"]))[\"count\"] == 1\n-\n     assert next(filter(lambda i: i['id'] == user1.id, response.data[\"assigned_users\"]))[\"count\"] == 5\n     assert next(filter(lambda i: i['id'] == user2.id, response.data[\"assigned_users\"]))[\"count\"] == 2\n \n@@ -956,6 +955,26 @@ def test_api_filters_data(client):\n     assert next(filter(lambda i: i['id'] == epic2.id, response.data[\"epics\"]))[\"count\"] == 2\n \n \n+def test_api_filters_data_private_project_is_forbidden(client):\n+    project = f.create_project(is_private=True, anon_permissions=[], public_permissions=[])\n+\n+    url = reverse(\"userstories-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 401\n+\n+\n+def test_api_filters_data_public_project_is_accessible_anonymously(client):\n+    project = f.create_project(is_private=False,\n+                               anon_permissions=[\"view_us\"],\n+                               public_permissions=[\"view_us\"])\n+\n+    url = reverse(\"userstories-filters-data\") + \"?project={}\".format(project.id)\n+    response = client.get(url)\n+\n+    assert response.status_code == 200\n+\n+\n \n @pytest.mark.parametrize(\"filter_name,collection,expected,exclude_expected,is_text\", [\n     ('status', 'statuses', 3, 7, False),",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "github_issue"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "taiga/projects/epics/api.py",
+        "line_start": 148,
+        "line_end": 152,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Adds permission enforcement to private-project filter-data access."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Do all affected filter-data endpoints enforce project visibility before querying members and workflow configuration?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ],
+    "requirement_label_origin": "explicit_input"
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "github_issue"
+    ]
+  }
 }

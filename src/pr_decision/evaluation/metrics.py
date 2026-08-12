@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from pr_decision.diff_parser import ParsedHunk, parse_unified_diff
-from pr_decision.models import StrictModel
+from pr_decision.models import Claim, StrictModel
 
 TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_]+")
 STOPWORDS = {"a", "an", "and", "for", "in", "is", "of", "on", "or", "the", "to", "with"}
@@ -31,6 +31,18 @@ class MetricValues(StrictModel):
     evidence_validity: float = Field(ge=0, le=1)
     unsupported_claim_rate: float = Field(ge=0, le=1)
     search_space_reduction: float = Field(ge=0, le=1)
+
+
+class RequirementCapabilityMetrics(StrictModel):
+    """Keep direct requirement extraction separate from code-semantic inference."""
+
+    explicit_requirement_recall: float | None = Field(default=None, ge=0, le=1)
+    explicit_label_status: Literal["available", "not_labeled"]
+    semantic_constraint_recall: float | None = Field(default=None, ge=0, le=1)
+    inferred_constraint_precision: float | None = Field(default=None, ge=0, le=1)
+    code_derived_label_status: Literal[
+        "available", "not_labeled", "not_comparable_language"
+    ]
 
 
 MetricName = Literal["requirement_recall", "mapping_precision", "focus_recall_at_3"]
@@ -141,6 +153,63 @@ def lexical_recall(reference: str, candidate: str) -> float:
     if not expected:
         return 1.0
     return len(expected & tokens(candidate)) / len(expected)
+
+
+def evaluate_requirement_capabilities(
+    claims: list[Claim],
+    *,
+    explicit_points: list[str] | None,
+    code_derived_constraints: list[str] | None,
+    code_derived_labels_comparable: bool = True,
+) -> RequirementCapabilityMetrics:
+    """Score explicit extraction and inferred semantic constraints independently."""
+    explicit_claims = [
+        claim.value for claim in claims if "EV-REQ-INPUT" in claim.evidence_ids
+    ]
+    inferred_claims = [
+        claim.value for claim in claims if any(item.startswith("EV-HUNK-") for item in claim.evidence_ids)
+    ]
+    explicit_text = "\n".join(explicit_claims)
+    inferred_text = "\n".join(inferred_claims)
+    explicit_recall = (
+        mean([lexical_recall(point, explicit_text) for point in explicit_points])
+        if explicit_points is not None
+        else None
+    )
+    explicit_status: Literal["available", "not_labeled"] = (
+        "available" if explicit_points is not None else "not_labeled"
+    )
+    if code_derived_constraints is None:
+        return RequirementCapabilityMetrics(
+            explicit_requirement_recall=explicit_recall,
+            explicit_label_status=explicit_status,
+            code_derived_label_status="not_labeled",
+        )
+    if not code_derived_labels_comparable:
+        return RequirementCapabilityMetrics(
+            explicit_requirement_recall=explicit_recall,
+            explicit_label_status=explicit_status,
+            code_derived_label_status="not_comparable_language",
+        )
+    semantic_recall = mean(
+        [lexical_recall(constraint, inferred_text) for constraint in code_derived_constraints]
+    )
+    precision = mean(
+        [
+            max(
+                (lexical_recall(constraint, claim) for constraint in code_derived_constraints),
+                default=0.0,
+            )
+            for claim in inferred_claims
+        ]
+    )
+    return RequirementCapabilityMetrics(
+        explicit_requirement_recall=explicit_recall,
+        explicit_label_status=explicit_status,
+        semantic_constraint_recall=semantic_recall,
+        inferred_constraint_precision=precision,
+        code_derived_label_status="available",
+    )
 
 
 def mean(values: list[float]) -> float:

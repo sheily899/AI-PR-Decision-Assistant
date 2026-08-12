@@ -69,7 +69,9 @@
     "code_semantics": {
       "status": "blind_frozen",
       "frozen_at": "2026-08-11",
-      "annotation_basis": ["initial_patch"],
+      "annotation_basis": [
+        "initial_patch"
+      ],
       "review_comments_used": false,
       "generated_outputs_used": false,
       "constraints": [
@@ -81,8 +83,10 @@
           "line_end": 116,
           "rationale": "The added destructor closes the embedded streams before the shared output object, matching the stated race-protection order."
         }
-      ]
-    }
+      ],
+      "annotation_language": "zh"
+    },
+    "requirement_label_origin": "code_derived"
   },
   "freeze": {
     "frozen_at": "2026-08-09",

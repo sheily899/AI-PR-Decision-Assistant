@@ -280,6 +280,24 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 并非删除历史阈值或事后改写既有 `hypothesis_status`。由于各任务定义、数据集与指标形式不完全相同，
 外部区间仅用于能力定位，不能被解读为统计显著性结论。
 
+#### 9.1.1 Requirement 标签与评分可比性契约（Phase 2）
+
+`Requirement Recall` 不得继续混合两类不同来源的标签。每个 Ground Truth 必须声明
+`requirement_label_origin`：`explicit_input` 表示作者提供的需求文本可直接支持该 requirement；
+`code_derived` 表示标注来自初始 Diff/代码行为，不得反向叙述为作者需求。
+
+评估报告在历史核心指标之外，必须并列展示：
+
+| 能力 | 对应标签 | 报告规则 |
+|---|---|---|
+| Explicit Requirement Recall | `explicit_input` requirement points | 仅在存在作者输入标签时计分；没有标签时写作 `not_labeled`，不得显示 0。 |
+| Semantic Constraint Recall | 运行前冻结的 `code_semantics.constraints` | 仅在标签来源、输出通道与自然语言可比较时计分。标签缺失写作 `not_labeled`；标签与输出语言不一致且未通过独立跨语言协议时写作 `not_comparable_language`，不得显示 0。 |
+| Inferred Constraint Precision | 同一组 code-derived constraints 与 Agent 实际输出的 inferred constraints | 仅在 Semantic Constraint Recall 可比较时计分；用于暴露无关补充，而非奖励更长的输出。 |
+
+`not_labeled` 和 `not_comparable_language` 是测量披露状态，不是模型失败。任何 few-shot、ISO 清单或
+其他 Requirement Interpreter 改造，都必须先在这三项可比较的标签契约上预注册局部 A/B；不得用历史
+混合 `Requirement Recall` 或跨语言词法分数宣称语义能力提升。
+
 核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 
 长期 North Star 仍是：在理解准确率不下降的前提下，将 Reviewer 达到可开始 Review 状态的时间降低至少 30%。未完成真实 Reviewer 的 counterbalanced 实验前，不得对外宣称已达成。

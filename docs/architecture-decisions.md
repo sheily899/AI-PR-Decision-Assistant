@@ -823,3 +823,39 @@ custom object 兼容”等宽泛需求，却遗漏 bytes/print 具体语义、cu
 46/46 个 session 成功生成。L1 与 L2 都显示 Requirement+Diff 对 Requirement Recall 有显著方向性提升（0.773/0.727），但 Mapping Precision 相对 Diff-only 均下降（0.303 vs 0.395；0.420 vs 0.470）。这支持“可审计需求来源帮助识别需求点”，不支持“需求输入已证明能稳定提升从需求到代码的映射”。与维护型 n=11 对比时，业务语义 Requirement Recall 更高而 Mapping Precision 更低，说明企业业务 PR 的规则到实现定位是产品当前更关键的能力缺口。
 
 这些结果仍是 n=12/n=11 的方向性证据，且受词法代理指标与远程模型重采样限制；不得作为统计显著结论，也不得将 L1 的高 Recall 宣称为端到端业务 Review 已可靠。业务语义数据集与本次分层报告在此冻结，后续 MVP 收尾不再新增评估轨道或通过新增案例改变结论。
+
+### ADR-014：将作者需求提取与代码派生约束分开计量，拒绝跨语言伪零分
+
+**状态：** Accepted
+
+**日期：** 2026-08-12
+
+#### 背景
+
+Ground Truth 审计确认了三类 Benchmark 的 requirement 标签并不等价：业务语义 L1/L2 的 requirement
+points 来自实际提供给 Agent 的 Issue/PR 需求文本；维护型 n=11 的 requirement points 则主要由初始
+patch 与代码行为推断。若继续用单一 `Requirement Recall`，一个分数会同时衡量“作者需求复述”与“从
+Diff 推导验收约束”，无法解释模型到底改善了什么。
+
+维护型 n=11 另有 16 条 output-blind `code_semantics` 标签，但标签是中文，已保存的 Agent session
+输出为英文。直接采用现有英文 token 的 lexical proxy 重算会得到 0.000；这反映的是语言分词不相交，
+而不是已证明的语义缺失。
+
+#### 决策
+
+数据契约新增 `ground_truth.requirement_label_origin` 与冻结 code-semantics 的
+`annotation_language`。评分器并列输出 Explicit Requirement Recall、Semantic Constraint Recall 和
+Inferred Constraint Precision，并对每项声明标签状态：`available`、`not_labeled` 或
+`not_comparable_language`。后两种状态必须显示为未评分，而非零分。
+
+#### 复算结果与后果
+
+在不重新调用模型的前提下重算保存 session：业务语义 n=23 的 Explicit Requirement Recall 为
+Diff-only `0.000`、Requirement+Diff `0.751`，该提升可以被解释为作者输入需求的提取增益；但它不能
+证明代码派生约束理解。维护型 n=11 没有 explicit-input 标签，且其 code-derived 标签与英文输出跨语言
+不可比，因此两种模式均报告为 `not_labeled` / `not_comparable_language`，而非把它们错误地记作 0。
+
+这意味着 Phase 2 的 few-shot 局部 A/B 尚不能诚实评估“细粒度代码语义是否提升”。继续前必须先经人工
+复核冻结一份与输出语言可比的代码约束参考标签，或单独验证一个跨语言语义 judge；两者都是新的测量
+变更，不能被伪装成 Agent prompt 优化。当前提交只建立边界与可审计报告，不修改 Agent 行为，也不把
+不可归因的改善归于任何单一 prompt 或模型改动。

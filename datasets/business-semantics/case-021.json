@@ -1,85 +1,86 @@
 {
-    "schema_version":  1,
-    "case_id":  "case-021",
-    "source":  {
-                   "repo_url":  "https://github.com/medusajs/medusa",
-                   "pr_url":  "https://github.com/medusajs/medusa/pull/15856",
-                   "base_sha":  "8df11805fc51f4818647da433021c4fa7f6004f1",
-                   "head_sha":  "270e7dbe42c5d2eed56135edba4ac4e0f0858661",
-                   "pr_state":  "merged",
-                   "license":  {
-                                   "spdx_id":  "MIT",
-                                   "name":  "MIT License (excluding Enterprise Edition materials)",
-                                   "url":  "https://github.com/medusajs/medusa/blob/270e7dbe42c5d2eed56135edba4ac4e0f0858661/LICENSE"
-                               },
-                   "verified_at":  "2026-08-12"
-               },
-    "input_level":  "L2",
-    "size_bucket":  "small",
-    "scenario_tags":  [
-                          "returns",
-                          "state_transition",
-                          "event_integrity"
-                      ],
-    "input":  {
-                  "requirement":  {
-                                      "title":  "Emit received-return events only for received returns",
-                                      "description":  "A return request must emit RETURN_REQUESTED; RETURN_RECEIVED may be emitted only when receive_now is true, so downstream refund and inventory handling is not triggered early.",
-                                      "source_type":  "pr_description",
-                                      "source_url":  null,
-                                      "source_content_verified":  false
-                                  },
-                  "patch":  "diff --git a/.changeset/return-received-event-receive-now.md b/.changeset/return-received-event-receive-now.md\nnew file mode 100644\nindex 0000000000000..2d7ecac943c3f\n--- /dev/null\n+++ b/.changeset/return-received-event-receive-now.md\n@@ -0,0 +1,5 @@\n+---\n+\"@medusajs/core-flows\": patch\n+---\n+\n+fix(core-flows): only emit RETURN_RECEIVED from createAndCompleteReturnOrderWorkflow when receive_now is true, so requested-only returns no longer trigger the received event\ndiff --git a/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts b/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts\nindex d93e0aa5c6dae..a138377d6e8ea 100644\n--- a/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts\n+++ b/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts\n@@ -7,6 +7,7 @@ import { medusaIntegrationTestRunner } from \"@medusajs/test-utils\"\n import {\n   FulfillmentSetDTO,\n   FulfillmentWorkflow,\n+  IEventBusModuleService,\n   IOrderModuleService,\n   IRegionModuleService,\n   IStockLocationService,\n@@ -19,6 +20,7 @@ import {\n import {\n   ContainerRegistrationKeys,\n   Modules,\n+  OrderWorkflowEvents,\n   RuleOperator,\n   remoteQueryObjectFromString,\n } from \"@medusajs/utils\"\n@@ -235,7 +237,11 @@ async function prepareDataFixtures({ container }) {\n   }\n }\n \n-async function createOrderFixture({ container, product }) {\n+async function createOrderFixture({\n+  container,\n+  product,\n+  withShippingMethodAdjustment = true,\n+}) {\n   const orderService: IOrderModuleService = container.resolve(Modules.ORDER)\n   let order = await orderService.createOrders({\n     region_id: \"test_region_id\",\n@@ -295,14 +301,18 @@ async function createOrderFixture({ container, product }) {\n             rate: 10,\n           },\n         ],\n-        adjustments: [\n-          {\n-            code: \"VIP_10\",\n-            amount: 1,\n-            description: \"VIP discount\",\n-            promotion_id: \"prom_123\",\n-          },\n-        ],\n+        ...(withShippingMethodAdjustment\n+          ? {\n+              adjustments: [\n+                {\n+                  code: \"VIP_10\",\n+                  amount: 1,\n+                  description: \"VIP discount\",\n+                  promotion_id: \"prom_123\",\n+                },\n+              ],\n+            }\n+          : {}),\n       },\n     ],\n     currency_code: \"usd\",\n@@ -491,6 +501,87 @@ medusaIntegrationTestRunner({\n         )\n       })\n \n+      it(\"should not emit RETURN_RECEIVED when receive_now is false\", async () =\u003e {\n+        const order = await createOrderFixture({ container, product })\n+        const reasons = await orderService.listReturnReasons({})\n+        const testReason = reasons.find(\n+          (r) =\u003e r.value.toLowerCase() === \"test child reason\"\n+        )!\n+\n+        const eventBusService = container.resolve\u003cIEventBusModuleService\u003e(\n+          Modules.EVENT_BUS\n+        )\n+        const emitSpy = jest.spyOn(eventBusService, \"emit\")\n+\n+        await createAndCompleteReturnOrderWorkflow(container).run({\n+          input: {\n+            order_id: order.id,\n+            return_shipping: { option_id: shippingOption.id },\n+            items: [\n+              { id: order.items![0].id, quantity: 1, reason_id: testReason.id },\n+            ],\n+          },\n+          throwOnError: true,\n+        })\n+\n+        const emittedEventNames = emitSpy.mock.calls.flatMap(([events]) =\u003e\n+          (Array.isArray(events) ? events : [events]).map((e) =\u003e e.name)\n+        )\n+\n+        expect(emittedEventNames).toContain(\n+          OrderWorkflowEvents.RETURN_REQUESTED\n+        )\n+        expect(emittedEventNames).not.toContain(\n+          OrderWorkflowEvents.RETURN_RECEIVED\n+        )\n+\n+        emitSpy.mockRestore()\n+      })\n+\n+      it(\"should emit RETURN_RECEIVED when receive_now is true\", async () =\u003e {\n+        // Uses an order without a shipping-method adjustment: receiving an\n+        // order that has one currently triggers a pre-existing versioning bug\n+        // (duplicate order_shipping_method_adjustment version), tracked in\n+        // medusajs/medusa#15959.\n+        const order = await createOrderFixture({\n+          container,\n+          product,\n+          withShippingMethodAdjustment: false,\n+        })\n+        const reasons = await orderService.listReturnReasons({})\n+        const testReason = reasons.find(\n+          (r) =\u003e r.value.toLowerCase() === \"test child reason\"\n+        )!\n+\n+        const eventBusService = container.resolve\u003cIEventBusModuleService\u003e(\n+          Modules.EVENT_BUS\n+        )\n+        const emitSpy = jest.spyOn(eventBusService, \"emit\")\n+\n+        await createAndCompleteReturnOrderWorkflow(container).run({\n+          input: {\n+            order_id: order.id,\n+            return_shipping: { option_id: shippingOption.id },\n+            items: [\n+              { id: order.items![0].id, quantity: 1, reason_id: testReason.id },\n+            ],\n+            receive_now: true,\n+          },\n+          throwOnError: true,\n+        })\n+\n+        const emittedEventNames = emitSpy.mock.calls.flatMap(([events]) =\u003e\n+          (Array.isArray(events) ? events : [events]).map((e) =\u003e e.name)\n+        )\n+\n+        expect(emittedEventNames).toContain(\n+          OrderWorkflowEvents.RETURN_REQUESTED\n+        )\n+        expect(emittedEventNames).toContain(OrderWorkflowEvents.RETURN_RECEIVED)\n+\n+        emitSpy.mockRestore()\n+      })\n+\n       it(\"should populate delivery_address on the return fulfillment with the stock location\u0027s address\", async () =\u003e {\n         const order = await createOrderFixture({ container, product })\n         const createReturnOrderData: OrderWorkflow.CreateOrderReturnWorkflowInput =\ndiff --git a/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts b/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts\nindex 6266f3db3d960..a482c84e5b004 100644\n--- a/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts\n+++ b/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts\n@@ -22,8 +22,8 @@ import {\n   createHook,\n   createStep,\n   createWorkflow,\n-  parallelize,\n   transform,\n+  when,\n } from \"@medusajs/framework/workflows-sdk\"\n import { pricingContextResult } from \"../../../cart/utils/schemas\"\n import {\n@@ -463,14 +463,15 @@ export const createAndCompleteReturnOrderWorkflow = createWorkflow(\n     )\n     receiveReturnStep(receiveItems)\n \n-    parallelize(\n-      emitEventStep({\n-        eventName: OrderWorkflowEvents.RETURN_REQUESTED,\n-        data: {\n-          order_id: order.id,\n-          return_id: returnCreated.id,\n-        },\n-      }).config({ name: \"emit-return-requested-event\" }),\n+    emitEventStep({\n+      eventName: OrderWorkflowEvents.RETURN_REQUESTED,\n+      data: {\n+        order_id: order.id,\n+        return_id: returnCreated.id,\n+      },\n+    }).config({ name: \"emit-return-requested-event\" })\n+\n+    when({ input }, ({ input }) =\u003e input.receive_now === true).then(() =\u003e\n       emitEventStep({\n         eventName: OrderWorkflowEvents.RETURN_RECEIVED,\n         data: {",
-                  "input_sources":  [
-                                        "pr_title",
-                                        "initial_patch",
-                                        "pr_description"
-                                    ],
-                  "review_comments_included":  false,
-                  "generated_outputs_included":  false
-              },
-    "ground_truth":  {
-                         "requirement_points":  [
-                                                    {
-                                                        "evidence_id":  "GT-REQ-001",
-                                                        "statement":  "A return request must emit RETURN_REQUESTED; RETURN_RECEIVED may be emitted only when receive_now is true, so downstream refund and inventory handling is not triggered early."
-                                                    }
-                                                ],
-                         "mapping":  [
-                                         {
-                                             "evidence_id":  "GT-CODE-001",
-                                             "file_path":  ".changeset/return-received-event-receive-now.md",
-                                             "line_start":  1,
-                                             "line_end":  5,
-                                             "requirement_evidence_ids":  [
-                                                                              "GT-REQ-001"
-                                                                          ],
-                                             "summary":  "Makes the received-return event conditional on the receive_now input."
-                                         }
-                                     ],
-                         "review_focus":  [
-                                              {
-                                                  "question":  "Does the workflow emit the correct event sequence for requested versus immediately received returns?",
-                                                  "evidence_ids":  [
-                                                                       "GT-REQ-001",
-                                                                       "GT-CODE-001"
-                                                                   ]
-                                              }
-                                          ],
-                         "known_limitations":  [
-                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
-                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
-                                               ]
-                     },
-    "freeze":  {
-                   "frozen_at":  "2026-08-12",
-                   "frozen_before_model_run":  true,
-                   "review_comments_used":  false,
-                   "generated_outputs_used":  false,
-                   "basis":  [
-                                 "pr_title",
-                                 "initial_patch",
-                                 "pr_description"
-                             ]
-               }
+  "schema_version": 1,
+  "case_id": "case-021",
+  "source": {
+    "repo_url": "https://github.com/medusajs/medusa",
+    "pr_url": "https://github.com/medusajs/medusa/pull/15856",
+    "base_sha": "8df11805fc51f4818647da433021c4fa7f6004f1",
+    "head_sha": "270e7dbe42c5d2eed56135edba4ac4e0f0858661",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "MIT",
+      "name": "MIT License (excluding Enterprise Edition materials)",
+      "url": "https://github.com/medusajs/medusa/blob/270e7dbe42c5d2eed56135edba4ac4e0f0858661/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "returns",
+    "state_transition",
+    "event_integrity"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Emit received-return events only for received returns",
+      "description": "A return request must emit RETURN_REQUESTED; RETURN_RECEIVED may be emitted only when receive_now is true, so downstream refund and inventory handling is not triggered early.",
+      "source_type": "pr_description",
+      "source_url": null,
+      "source_content_verified": false
+    },
+    "patch": "diff --git a/.changeset/return-received-event-receive-now.md b/.changeset/return-received-event-receive-now.md\nnew file mode 100644\nindex 0000000000000..2d7ecac943c3f\n--- /dev/null\n+++ b/.changeset/return-received-event-receive-now.md\n@@ -0,0 +1,5 @@\n+---\n+\"@medusajs/core-flows\": patch\n+---\n+\n+fix(core-flows): only emit RETURN_RECEIVED from createAndCompleteReturnOrderWorkflow when receive_now is true, so requested-only returns no longer trigger the received event\ndiff --git a/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts b/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts\nindex d93e0aa5c6dae..a138377d6e8ea 100644\n--- a/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts\n+++ b/integration-tests/modules/__tests__/order/workflows/create-complete-return.spec.ts\n@@ -7,6 +7,7 @@ import { medusaIntegrationTestRunner } from \"@medusajs/test-utils\"\n import {\n   FulfillmentSetDTO,\n   FulfillmentWorkflow,\n+  IEventBusModuleService,\n   IOrderModuleService,\n   IRegionModuleService,\n   IStockLocationService,\n@@ -19,6 +20,7 @@ import {\n import {\n   ContainerRegistrationKeys,\n   Modules,\n+  OrderWorkflowEvents,\n   RuleOperator,\n   remoteQueryObjectFromString,\n } from \"@medusajs/utils\"\n@@ -235,7 +237,11 @@ async function prepareDataFixtures({ container }) {\n   }\n }\n \n-async function createOrderFixture({ container, product }) {\n+async function createOrderFixture({\n+  container,\n+  product,\n+  withShippingMethodAdjustment = true,\n+}) {\n   const orderService: IOrderModuleService = container.resolve(Modules.ORDER)\n   let order = await orderService.createOrders({\n     region_id: \"test_region_id\",\n@@ -295,14 +301,18 @@ async function createOrderFixture({ container, product }) {\n             rate: 10,\n           },\n         ],\n-        adjustments: [\n-          {\n-            code: \"VIP_10\",\n-            amount: 1,\n-            description: \"VIP discount\",\n-            promotion_id: \"prom_123\",\n-          },\n-        ],\n+        ...(withShippingMethodAdjustment\n+          ? {\n+              adjustments: [\n+                {\n+                  code: \"VIP_10\",\n+                  amount: 1,\n+                  description: \"VIP discount\",\n+                  promotion_id: \"prom_123\",\n+                },\n+              ],\n+            }\n+          : {}),\n       },\n     ],\n     currency_code: \"usd\",\n@@ -491,6 +501,87 @@ medusaIntegrationTestRunner({\n         )\n       })\n \n+      it(\"should not emit RETURN_RECEIVED when receive_now is false\", async () => {\n+        const order = await createOrderFixture({ container, product })\n+        const reasons = await orderService.listReturnReasons({})\n+        const testReason = reasons.find(\n+          (r) => r.value.toLowerCase() === \"test child reason\"\n+        )!\n+\n+        const eventBusService = container.resolve<IEventBusModuleService>(\n+          Modules.EVENT_BUS\n+        )\n+        const emitSpy = jest.spyOn(eventBusService, \"emit\")\n+\n+        await createAndCompleteReturnOrderWorkflow(container).run({\n+          input: {\n+            order_id: order.id,\n+            return_shipping: { option_id: shippingOption.id },\n+            items: [\n+              { id: order.items![0].id, quantity: 1, reason_id: testReason.id },\n+            ],\n+          },\n+          throwOnError: true,\n+        })\n+\n+        const emittedEventNames = emitSpy.mock.calls.flatMap(([events]) =>\n+          (Array.isArray(events) ? events : [events]).map((e) => e.name)\n+        )\n+\n+        expect(emittedEventNames).toContain(\n+          OrderWorkflowEvents.RETURN_REQUESTED\n+        )\n+        expect(emittedEventNames).not.toContain(\n+          OrderWorkflowEvents.RETURN_RECEIVED\n+        )\n+\n+        emitSpy.mockRestore()\n+      })\n+\n+      it(\"should emit RETURN_RECEIVED when receive_now is true\", async () => {\n+        // Uses an order without a shipping-method adjustment: receiving an\n+        // order that has one currently triggers a pre-existing versioning bug\n+        // (duplicate order_shipping_method_adjustment version), tracked in\n+        // medusajs/medusa#15959.\n+        const order = await createOrderFixture({\n+          container,\n+          product,\n+          withShippingMethodAdjustment: false,\n+        })\n+        const reasons = await orderService.listReturnReasons({})\n+        const testReason = reasons.find(\n+          (r) => r.value.toLowerCase() === \"test child reason\"\n+        )!\n+\n+        const eventBusService = container.resolve<IEventBusModuleService>(\n+          Modules.EVENT_BUS\n+        )\n+        const emitSpy = jest.spyOn(eventBusService, \"emit\")\n+\n+        await createAndCompleteReturnOrderWorkflow(container).run({\n+          input: {\n+            order_id: order.id,\n+            return_shipping: { option_id: shippingOption.id },\n+            items: [\n+              { id: order.items![0].id, quantity: 1, reason_id: testReason.id },\n+            ],\n+            receive_now: true,\n+          },\n+          throwOnError: true,\n+        })\n+\n+        const emittedEventNames = emitSpy.mock.calls.flatMap(([events]) =>\n+          (Array.isArray(events) ? events : [events]).map((e) => e.name)\n+        )\n+\n+        expect(emittedEventNames).toContain(\n+          OrderWorkflowEvents.RETURN_REQUESTED\n+        )\n+        expect(emittedEventNames).toContain(OrderWorkflowEvents.RETURN_RECEIVED)\n+\n+        emitSpy.mockRestore()\n+      })\n+\n       it(\"should populate delivery_address on the return fulfillment with the stock location's address\", async () => {\n         const order = await createOrderFixture({ container, product })\n         const createReturnOrderData: OrderWorkflow.CreateOrderReturnWorkflowInput =\ndiff --git a/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts b/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts\nindex 6266f3db3d960..a482c84e5b004 100644\n--- a/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts\n+++ b/packages/core/core-flows/src/order/workflows/return/create-complete-return.ts\n@@ -22,8 +22,8 @@ import {\n   createHook,\n   createStep,\n   createWorkflow,\n-  parallelize,\n   transform,\n+  when,\n } from \"@medusajs/framework/workflows-sdk\"\n import { pricingContextResult } from \"../../../cart/utils/schemas\"\n import {\n@@ -463,14 +463,15 @@ export const createAndCompleteReturnOrderWorkflow = createWorkflow(\n     )\n     receiveReturnStep(receiveItems)\n \n-    parallelize(\n-      emitEventStep({\n-        eventName: OrderWorkflowEvents.RETURN_REQUESTED,\n-        data: {\n-          order_id: order.id,\n-          return_id: returnCreated.id,\n-        },\n-      }).config({ name: \"emit-return-requested-event\" }),\n+    emitEventStep({\n+      eventName: OrderWorkflowEvents.RETURN_REQUESTED,\n+      data: {\n+        order_id: order.id,\n+        return_id: returnCreated.id,\n+      },\n+    }).config({ name: \"emit-return-requested-event\" })\n+\n+    when({ input }, ({ input }) => input.receive_now === true).then(() =>\n       emitEventStep({\n         eventName: OrderWorkflowEvents.RETURN_RECEIVED,\n         data: {",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "A return request must emit RETURN_REQUESTED; RETURN_RECEIVED may be emitted only when receive_now is true, so downstream refund and inventory handling is not triggered early."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": ".changeset/return-received-event-receive-now.md",
+        "line_start": 1,
+        "line_end": 5,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Makes the received-return event conditional on the receive_now input."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Does the workflow emit the correct event sequence for requested versus immediately received returns?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ],
+    "requirement_label_origin": "explicit_input"
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ]
+  }
 }

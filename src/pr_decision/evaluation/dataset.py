@@ -97,18 +97,24 @@ class CodeSemanticsAnnotation(StrictModel):
     annotation_basis: list[Literal["initial_patch"]] = Field(default_factory=lambda: ["initial_patch"])
     review_comments_used: Literal[False] = False
     generated_outputs_used: Literal[False] = False
+    annotation_language: Literal["en", "zh"] | None = None
     constraints: list[CodeDerivedConstraintLabel] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def require_complete_frozen_labels(self) -> CodeSemanticsAnnotation:
-        if self.status == "blind_frozen" and (self.frozen_at is None or not self.constraints):
+        if self.status == "blind_frozen" and (
+            self.frozen_at is None or not self.constraints or self.annotation_language is None
+        ):
             raise ValueError("blind-frozen code semantics labels require a date and constraints")
-        if self.status == "pending_blind_annotation" and (self.frozen_at is not None or self.constraints):
+        if self.status == "pending_blind_annotation" and (
+            self.frozen_at is not None or self.constraints or self.annotation_language is not None
+        ):
             raise ValueError("pending code semantics labels must not contain frozen constraints")
         return self
 
 
 class GroundTruth(StrictModel):
+    requirement_label_origin: Literal["explicit_input", "code_derived"]
     requirement_points: list[RequirementLabel] = Field(min_length=1)
     mapping: list[MappingLabel] = Field(min_length=1)
     review_focus: list[FocusLabel] = Field(min_length=1, max_length=3)

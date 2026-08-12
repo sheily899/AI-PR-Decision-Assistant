@@ -69,7 +69,8 @@
     "known_limitations": [
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
-    ]
+    ],
+    "requirement_label_origin": "explicit_input"
   },
   "freeze": {
     "frozen_at": "2026-08-12",

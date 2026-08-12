@@ -9,7 +9,12 @@ import pytest
 from pr_decision.diff_parser import parse_unified_diff
 from pr_decision.evaluation import metrics as metrics_module
 from pr_decision.evaluation.dataset import DatasetValidationError
-from pr_decision.evaluation.metrics import EvidenceCandidate, MetricValues, audit_evidence
+from pr_decision.evaluation.metrics import (
+    EvidenceCandidate,
+    MetricValues,
+    audit_evidence,
+    evaluate_requirement_capabilities,
+)
 from pr_decision.evaluation.runner import SessionOutputs, _evaluate, run_requirement_ablation
 from pr_decision.models import (
     Claim,
@@ -236,6 +241,8 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     assert "CoEST traceability benchmarks" in markdown
     assert "`directional_gap`" in markdown
     assert "Schema Failure Rate" in markdown
+    assert "Requirement capability labels" in markdown
+    assert "`not_labeled` and `not_comparable_language`" in markdown
     assert "## 证据审计" in markdown
     assert "样本量限制" in markdown
     assert "真实 Reviewer 时间实验" in markdown
@@ -264,6 +271,24 @@ def test_requirement_ablation_scores_only_the_explicit_case_subset(tmp_path: Pat
     assert report.sample_size == 2
     assert [case.case_id for case in report.cases] == ["case-001", "case-003"]
     assert report.aggregate.failed_cases == []
+
+
+def test_requirement_ablation_aggregates_capability_metrics_by_mode(tmp_path: Path) -> None:
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root)
+
+    report = run_requirement_ablation(
+        MANIFEST,
+        sessions_root=sessions_root,
+        json_output=tmp_path / "report.json",
+        markdown_output=tmp_path / "report.md",
+    )
+
+    capabilities = report.aggregate.requirement_capabilities_by_mode["diff_only"]
+    assert capabilities.explicit_label_status == "not_labeled"
+    assert capabilities.explicit_requirement_recall is None
+    assert capabilities.code_derived_label_status == "not_comparable_language"
+    assert capabilities.semantic_constraint_recall is None
 
 
 def test_evidence_audit_rejects_unknown_file_and_out_of_hunk_line() -> None:
@@ -366,6 +391,64 @@ def test_mapping_precision_counts_only_files_cited_by_mapping_claims() -> None:
     result = _evaluate(case, "requirement_diff", outputs)
 
     assert result.metrics.mapping_precision == 1.0
+
+
+def test_requirement_capabilities_separate_explicit_and_code_derived_labels() -> None:
+    claims = [
+        Claim(
+            value="Only administrators may delete a script.",
+            confidence=0.9,
+            basis="explicit",
+            evidence_ids=["EV-REQ-INPUT"],
+        ),
+        Claim(
+            value="The delete handler must reject read-only API tokens.",
+            confidence=0.8,
+            basis="inferred",
+            evidence_ids=["EV-HUNK-001"],
+        ),
+    ]
+
+    metrics = evaluate_requirement_capabilities(
+        claims,
+        explicit_points=["Only administrators may delete a script."],
+        code_derived_constraints=["The delete handler must reject read-only API tokens."],
+    )
+
+    assert metrics.explicit_requirement_recall == 1.0
+    assert metrics.semantic_constraint_recall == 1.0
+    assert metrics.inferred_constraint_precision == 1.0
+    assert metrics.code_derived_label_status == "available"
+
+
+def test_requirement_capabilities_marks_missing_or_cross_language_labels_unscored() -> None:
+    claims = [
+        Claim(
+            value="The handler must reject read-only API tokens.",
+            confidence=0.8,
+            basis="inferred",
+            evidence_ids=["EV-HUNK-001"],
+        )
+    ]
+
+    missing_explicit = evaluate_requirement_capabilities(
+        claims,
+        explicit_points=None,
+        code_derived_constraints=None,
+    )
+    assert missing_explicit.explicit_requirement_recall is None
+    assert missing_explicit.explicit_label_status == "not_labeled"
+    assert missing_explicit.code_derived_label_status == "not_labeled"
+
+    cross_language = evaluate_requirement_capabilities(
+        claims,
+        explicit_points=None,
+        code_derived_constraints=["处理程序必须拒绝只读 API 令牌。"],
+        code_derived_labels_comparable=False,
+    )
+    assert cross_language.semantic_constraint_recall is None
+    assert cross_language.inferred_constraint_precision is None
+    assert cross_language.code_derived_label_status == "not_comparable_language"
 
 
 def test_one_failed_session_is_recorded_without_aborting_other_runs(tmp_path: Path) -> None:

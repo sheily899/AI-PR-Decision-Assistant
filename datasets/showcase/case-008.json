@@ -70,7 +70,9 @@
     "code_semantics": {
       "status": "blind_frozen",
       "frozen_at": "2026-08-11",
-      "annotation_basis": ["initial_patch"],
+      "annotation_basis": [
+        "initial_patch"
+      ],
       "review_comments_used": false,
       "generated_outputs_used": false,
       "constraints": [
@@ -90,8 +92,10 @@
           "line_end": 328,
           "rationale": "The Colorama wrapping branch is removed and the remaining branch delegates stripping to should_strip_ansi."
         }
-      ]
-    }
+      ],
+      "annotation_language": "zh"
+    },
+    "requirement_label_origin": "code_derived"
   },
   "freeze": {
     "frozen_at": "2026-08-09",

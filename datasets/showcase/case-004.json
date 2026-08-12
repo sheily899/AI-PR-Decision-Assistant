@@ -70,7 +70,9 @@
     "code_semantics": {
       "status": "blind_frozen",
       "frozen_at": "2026-08-11",
-      "annotation_basis": ["initial_patch"],
+      "annotation_basis": [
+        "initial_patch"
+      ],
       "review_comments_used": false,
       "generated_outputs_used": false,
       "constraints": [
@@ -82,8 +84,10 @@
           "line_end": 494,
           "rationale": "新增代码保存清理返回值，使用原始异常三元组调用 _close_with_exception_info，并在 pop_context 后返回该值。"
         }
-      ]
-    }
+      ],
+      "annotation_language": "zh"
+    },
+    "requirement_label_origin": "code_derived"
   },
   "freeze": {
     "frozen_at": "2026-08-09",

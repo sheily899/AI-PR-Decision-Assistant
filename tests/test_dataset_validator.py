@@ -79,6 +79,16 @@ def test_validator_rejects_incomplete_ground_truth(tmp_path: Path) -> None:
         validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 
+def test_validator_requires_requirement_label_origin(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-002.json").read_text(encoding="utf-8"))
+    case["ground_truth"].pop("requirement_label_origin")
+    case_path = tmp_path / "case-002.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="Field required"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
 def test_validator_rejects_l1_case_without_a_requirement_source_url(tmp_path: Path) -> None:
     case = json.loads((MANIFEST.parent / "case-001.json").read_text(encoding="utf-8"))
     case["input_level"] = "L1"
@@ -172,6 +182,16 @@ def test_validator_rejects_frozen_code_semantics_outside_the_changed_diff(tmp_pa
     case_path.write_text(json.dumps(case), encoding="utf-8")
 
     with pytest.raises(DatasetValidationError, match="code semantics label must cite"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_validator_requires_a_language_for_blind_frozen_code_semantics(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-003.json").read_text(encoding="utf-8"))
+    case["ground_truth"]["code_semantics"].pop("annotation_language")
+    case_path = tmp_path / "case-003.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="require a date and constraints"):
         validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 

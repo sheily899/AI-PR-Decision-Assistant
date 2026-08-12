@@ -1,85 +1,86 @@
 {
-    "schema_version":  1,
-    "case_id":  "case-018",
-    "source":  {
-                   "repo_url":  "https://github.com/frappe/erpnext",
-                   "pr_url":  "https://github.com/frappe/erpnext/pull/55667",
-                   "base_sha":  "a403e85918a8981e733392ddbf9b8fb0d46e2ac4",
-                   "head_sha":  "cdcf6a7851b936274551cc2f0df0d36b20449854",
-                   "pr_state":  "merged",
-                   "license":  {
-                                   "spdx_id":  "GPL-3.0",
-                                   "name":  "GNU General Public License v3.0",
-                                   "url":  "https://github.com/frappe/erpnext/blob/cdcf6a7851b936274551cc2f0df0d36b20449854/LICENSE"
-                               },
-                   "verified_at":  "2026-08-12"
-               },
-    "input_level":  "L2",
-    "size_bucket":  "small",
-    "scenario_tags":  [
-                          "approval_workflow",
-                          "role_permissions",
-                          "state_transition"
-                      ],
-    "input":  {
-                  "requirement":  {
-                                      "title":  "Restrict workflow editing to an allowed role",
-                                      "description":  "A workflow state configured with an allowed editing role must reject edits by users outside that role.",
-                                      "source_type":  "pr_description",
-                                      "source_url":  null,
-                                      "source_content_verified":  false
-                                  },
-                  "patch":  "diff --git a/erpnext/controllers/accounts_controller.py b/erpnext/controllers/accounts_controller.py\nindex 110b48346112..49a950fb5bf2 100644\n--- a/erpnext/controllers/accounts_controller.py\n+++ b/erpnext/controllers/accounts_controller.py\n@@ -8,7 +8,7 @@\n import frappe\n from frappe import _, bold, qb, throw\n from frappe.contacts.doctype.address.address import get_address_display\n-from frappe.model.workflow import get_workflow_name, is_transition_condition_satisfied\n+from frappe.model.workflow import get_workflow_name\n from frappe.query_builder import Criterion, DocType\n from frappe.query_builder.custom import ConstantColumn\n from frappe.query_builder.functions import Abs, Sum\n@@ -3853,7 +3853,9 @@ def validate_and_delete_children(parent, data, ordered_item=None) -\u003e bool:\n \n \n @frappe.whitelist()\n-def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname=\"items\"):\n+def update_child_qty_rate(\n+\tparent_doctype: str, trans_items: str, parent_doctype_name: str, child_docname: str = \"items\"\n+):\n \tfrom erpnext.buying.doctype.supplier_quotation.supplier_quotation import get_purchased_items\n \tfrom erpnext.selling.doctype.quotation.quotation import get_ordered_items\n \n@@ -3879,14 +3881,12 @@ def validate_workflow_conditions(doc):\n \t\tcurrent_state = doc.get(workflow_doc.workflow_state_field)\n \t\troles = frappe.get_roles()\n \n-\t\ttransitions = []\n-\t\tfor transition in workflow_doc.transitions:\n-\t\t\tif transition.next_state == current_state and transition.allowed in roles:\n-\t\t\t\tif not is_transition_condition_satisfied(transition, doc):\n-\t\t\t\t\tcontinue\n-\t\t\t\ttransitions.append(transition.as_dict())\n+\t\tallowed = any(\n+\t\t\tstate.state == current_state and (not state.allow_edit or state.allow_edit in roles)\n+\t\t\tfor state in workflow_doc.states\n+\t\t)\n \n-\t\tif not transitions:\n+\t\tif not allowed:\n \t\t\tfrappe.throw(\n \t\t\t\t_(\"You are not allowed to update as per the conditions set in {} Workflow.\").format(\n \t\t\t\t\tget_link_to_form(\"Workflow\", workflow)\ndiff --git a/erpnext/selling/doctype/sales_order/test_sales_order.py b/erpnext/selling/doctype/sales_order/test_sales_order.py\nindex c7585df93fde..3da58733edbe 100644\n--- a/erpnext/selling/doctype/sales_order/test_sales_order.py\n+++ b/erpnext/selling/doctype/sales_order/test_sales_order.py\n@@ -721,6 +721,40 @@ def test_update_child_qty_rate_with_workflow(self):\n \t\tworkflow.is_active = 0\n \t\tworkflow.save()\n \n+\tdef test_update_child_qty_rate_follows_allow_edit(self):\n+\t\tfrom frappe.model.workflow import apply_workflow\n+\n+\t\tworkflow = make_sales_order_edit_perm_workflow()\n+\t\tso = make_sales_order(item_code=\"_Test Item\", qty=1, rate=150, do_not_submit=1)\n+\t\tapply_workflow(so, \"Approve\")\n+\n+\t\ttrans_item = json.dumps(\n+\t\t\t[{\"item_code\": \"_Test Item\", \"rate\": 150, \"qty\": 2, \"docname\": so.items[0].name}]\n+\t\t)\n+\n+\t\tmover = \"test@example.com\"\n+\t\tmover_user = frappe.get_doc(\"User\", mover)\n+\t\tmover_user.add_roles(\"Sales User\", \"Test Junior Approver\")\n+\t\twith self.set_user(mover):\n+\t\t\t# transitioned the doc into Approved but is not the configured editor\n+\t\t\tself.assertRaises(\n+\t\t\t\tfrappe.ValidationError, update_child_qty_rate, \"Sales Order\", trans_item, so.name\n+\t\t\t)\n+\n+\t\teditor = \"test2@example.com\"\n+\t\teditor_user = frappe.get_doc(\"User\", editor)\n+\t\teditor_user.add_roles(\"Sales User\", \"Test Approver\")\n+\t\twith self.set_user(editor):\n+\t\t\t# Test Approver is the \"Only Allow Edit For\" role on Approved\n+\t\t\tupdate_child_qty_rate(\"Sales Order\", trans_item, so.name)\n+\t\t\tso.reload()\n+\t\t\tself.assertEqual(so.items[0].qty, 2)\n+\n+\t\tmover_user.remove_roles(\"Sales User\", \"Test Junior Approver\", \"Test Approver\")\n+\t\teditor_user.remove_roles(\"Sales User\", \"Test Junior Approver\", \"Test Approver\")\n+\t\tworkflow.is_active = 0\n+\t\tworkflow.save()\n+\n \tdef test_material_request_for_product_bundle(self):\n \t\t# Create the Material Request from the sales order for the Packing Items\n \t\t# Check whether the material request has the correct packing item or not.\n@@ -2888,3 +2922,41 @@ def make_sales_order_workflow():\n \tworkflow.insert(ignore_permissions=True)\n \n \treturn workflow\n+\n+\n+def make_sales_order_edit_perm_workflow():\n+\tif frappe.db.exists(\"Workflow\", \"SO Edit Perm Workflow\"):\n+\t\tdoc = frappe.get_doc(\"Workflow\", \"SO Edit Perm Workflow\")\n+\t\tdoc.set(\"is_active\", 1)\n+\t\tdoc.save()\n+\t\treturn doc\n+\n+\tfrappe.get_doc(doctype=\"Role\", role_name=\"Test Junior Approver\").insert(ignore_if_duplicate=True)\n+\tfrappe.get_doc(doctype=\"Role\", role_name=\"Test Approver\").insert(ignore_if_duplicate=True)\n+\tfrappe.cache().hdel(\"roles\", frappe.session.user)\n+\n+\tworkflow = frappe.get_doc(\n+\t\t{\n+\t\t\t\"doctype\": \"Workflow\",\n+\t\t\t\"workflow_name\": \"SO Edit Perm Workflow\",\n+\t\t\t\"document_type\": \"Sales Order\",\n+\t\t\t\"workflow_state_field\": \"workflow_state\",\n+\t\t\t\"is_active\": 1,\n+\t\t\t\"send_email_alert\": 0,\n+\t\t}\n+\t)\n+\tworkflow.append(\"states\", dict(state=\"Pending\", allow_edit=\"All\"))\n+\tworkflow.append(\"states\", dict(state=\"Approved\", allow_edit=\"Test Approver\", doc_status=1))\n+\tworkflow.append(\n+\t\t\"transitions\",\n+\t\tdict(\n+\t\t\tstate=\"Pending\",\n+\t\t\taction=\"Approve\",\n+\t\t\tnext_state=\"Approved\",\n+\t\t\tallowed=\"Test Junior Approver\",\n+\t\t\tallow_self_approval=1,\n+\t\t),\n+\t)\n+\tworkflow.insert(ignore_permissions=True)\n+\n+\treturn workflow",
-                  "input_sources":  [
-                                        "pr_title",
-                                        "initial_patch",
-                                        "pr_description"
-                                    ],
-                  "review_comments_included":  false,
-                  "generated_outputs_included":  false
-              },
-    "ground_truth":  {
-                         "requirement_points":  [
-                                                    {
-                                                        "evidence_id":  "GT-REQ-001",
-                                                        "statement":  "A workflow state configured with an allowed editing role must reject edits by users outside that role."
-                                                    }
-                                                ],
-                         "mapping":  [
-                                         {
-                                             "evidence_id":  "GT-CODE-001",
-                                             "file_path":  "erpnext/controllers/accounts_controller.py",
-                                             "line_start":  8,
-                                             "line_end":  12,
-                                             "requirement_evidence_ids":  [
-                                                                              "GT-REQ-001"
-                                                                          ],
-                                             "summary":  "Implements role-aware workflow edit checks."
-                                         }
-                                     ],
-                         "review_focus":  [
-                                              {
-                                                  "question":  "Is the role restriction applied to every workflow edit path while preserving permitted transitions?",
-                                                  "evidence_ids":  [
-                                                                       "GT-REQ-001",
-                                                                       "GT-CODE-001"
-                                                                   ]
-                                              }
-                                          ],
-                         "known_limitations":  [
-                                                   "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
-                                                   "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
-                                               ]
-                     },
-    "freeze":  {
-                   "frozen_at":  "2026-08-12",
-                   "frozen_before_model_run":  true,
-                   "review_comments_used":  false,
-                   "generated_outputs_used":  false,
-                   "basis":  [
-                                 "pr_title",
-                                 "initial_patch",
-                                 "pr_description"
-                             ]
-               }
+  "schema_version": 1,
+  "case_id": "case-018",
+  "source": {
+    "repo_url": "https://github.com/frappe/erpnext",
+    "pr_url": "https://github.com/frappe/erpnext/pull/55667",
+    "base_sha": "a403e85918a8981e733392ddbf9b8fb0d46e2ac4",
+    "head_sha": "cdcf6a7851b936274551cc2f0df0d36b20449854",
+    "pr_state": "merged",
+    "license": {
+      "spdx_id": "GPL-3.0",
+      "name": "GNU General Public License v3.0",
+      "url": "https://github.com/frappe/erpnext/blob/cdcf6a7851b936274551cc2f0df0d36b20449854/LICENSE"
+    },
+    "verified_at": "2026-08-12"
+  },
+  "input_level": "L2",
+  "size_bucket": "small",
+  "scenario_tags": [
+    "approval_workflow",
+    "role_permissions",
+    "state_transition"
+  ],
+  "input": {
+    "requirement": {
+      "title": "Restrict workflow editing to an allowed role",
+      "description": "A workflow state configured with an allowed editing role must reject edits by users outside that role.",
+      "source_type": "pr_description",
+      "source_url": null,
+      "source_content_verified": false
+    },
+    "patch": "diff --git a/erpnext/controllers/accounts_controller.py b/erpnext/controllers/accounts_controller.py\nindex 110b48346112..49a950fb5bf2 100644\n--- a/erpnext/controllers/accounts_controller.py\n+++ b/erpnext/controllers/accounts_controller.py\n@@ -8,7 +8,7 @@\n import frappe\n from frappe import _, bold, qb, throw\n from frappe.contacts.doctype.address.address import get_address_display\n-from frappe.model.workflow import get_workflow_name, is_transition_condition_satisfied\n+from frappe.model.workflow import get_workflow_name\n from frappe.query_builder import Criterion, DocType\n from frappe.query_builder.custom import ConstantColumn\n from frappe.query_builder.functions import Abs, Sum\n@@ -3853,7 +3853,9 @@ def validate_and_delete_children(parent, data, ordered_item=None) -> bool:\n \n \n @frappe.whitelist()\n-def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname=\"items\"):\n+def update_child_qty_rate(\n+\tparent_doctype: str, trans_items: str, parent_doctype_name: str, child_docname: str = \"items\"\n+):\n \tfrom erpnext.buying.doctype.supplier_quotation.supplier_quotation import get_purchased_items\n \tfrom erpnext.selling.doctype.quotation.quotation import get_ordered_items\n \n@@ -3879,14 +3881,12 @@ def validate_workflow_conditions(doc):\n \t\tcurrent_state = doc.get(workflow_doc.workflow_state_field)\n \t\troles = frappe.get_roles()\n \n-\t\ttransitions = []\n-\t\tfor transition in workflow_doc.transitions:\n-\t\t\tif transition.next_state == current_state and transition.allowed in roles:\n-\t\t\t\tif not is_transition_condition_satisfied(transition, doc):\n-\t\t\t\t\tcontinue\n-\t\t\t\ttransitions.append(transition.as_dict())\n+\t\tallowed = any(\n+\t\t\tstate.state == current_state and (not state.allow_edit or state.allow_edit in roles)\n+\t\t\tfor state in workflow_doc.states\n+\t\t)\n \n-\t\tif not transitions:\n+\t\tif not allowed:\n \t\t\tfrappe.throw(\n \t\t\t\t_(\"You are not allowed to update as per the conditions set in {} Workflow.\").format(\n \t\t\t\t\tget_link_to_form(\"Workflow\", workflow)\ndiff --git a/erpnext/selling/doctype/sales_order/test_sales_order.py b/erpnext/selling/doctype/sales_order/test_sales_order.py\nindex c7585df93fde..3da58733edbe 100644\n--- a/erpnext/selling/doctype/sales_order/test_sales_order.py\n+++ b/erpnext/selling/doctype/sales_order/test_sales_order.py\n@@ -721,6 +721,40 @@ def test_update_child_qty_rate_with_workflow(self):\n \t\tworkflow.is_active = 0\n \t\tworkflow.save()\n \n+\tdef test_update_child_qty_rate_follows_allow_edit(self):\n+\t\tfrom frappe.model.workflow import apply_workflow\n+\n+\t\tworkflow = make_sales_order_edit_perm_workflow()\n+\t\tso = make_sales_order(item_code=\"_Test Item\", qty=1, rate=150, do_not_submit=1)\n+\t\tapply_workflow(so, \"Approve\")\n+\n+\t\ttrans_item = json.dumps(\n+\t\t\t[{\"item_code\": \"_Test Item\", \"rate\": 150, \"qty\": 2, \"docname\": so.items[0].name}]\n+\t\t)\n+\n+\t\tmover = \"test@example.com\"\n+\t\tmover_user = frappe.get_doc(\"User\", mover)\n+\t\tmover_user.add_roles(\"Sales User\", \"Test Junior Approver\")\n+\t\twith self.set_user(mover):\n+\t\t\t# transitioned the doc into Approved but is not the configured editor\n+\t\t\tself.assertRaises(\n+\t\t\t\tfrappe.ValidationError, update_child_qty_rate, \"Sales Order\", trans_item, so.name\n+\t\t\t)\n+\n+\t\teditor = \"test2@example.com\"\n+\t\teditor_user = frappe.get_doc(\"User\", editor)\n+\t\teditor_user.add_roles(\"Sales User\", \"Test Approver\")\n+\t\twith self.set_user(editor):\n+\t\t\t# Test Approver is the \"Only Allow Edit For\" role on Approved\n+\t\t\tupdate_child_qty_rate(\"Sales Order\", trans_item, so.name)\n+\t\t\tso.reload()\n+\t\t\tself.assertEqual(so.items[0].qty, 2)\n+\n+\t\tmover_user.remove_roles(\"Sales User\", \"Test Junior Approver\", \"Test Approver\")\n+\t\teditor_user.remove_roles(\"Sales User\", \"Test Junior Approver\", \"Test Approver\")\n+\t\tworkflow.is_active = 0\n+\t\tworkflow.save()\n+\n \tdef test_material_request_for_product_bundle(self):\n \t\t# Create the Material Request from the sales order for the Packing Items\n \t\t# Check whether the material request has the correct packing item or not.\n@@ -2888,3 +2922,41 @@ def make_sales_order_workflow():\n \tworkflow.insert(ignore_permissions=True)\n \n \treturn workflow\n+\n+\n+def make_sales_order_edit_perm_workflow():\n+\tif frappe.db.exists(\"Workflow\", \"SO Edit Perm Workflow\"):\n+\t\tdoc = frappe.get_doc(\"Workflow\", \"SO Edit Perm Workflow\")\n+\t\tdoc.set(\"is_active\", 1)\n+\t\tdoc.save()\n+\t\treturn doc\n+\n+\tfrappe.get_doc(doctype=\"Role\", role_name=\"Test Junior Approver\").insert(ignore_if_duplicate=True)\n+\tfrappe.get_doc(doctype=\"Role\", role_name=\"Test Approver\").insert(ignore_if_duplicate=True)\n+\tfrappe.cache().hdel(\"roles\", frappe.session.user)\n+\n+\tworkflow = frappe.get_doc(\n+\t\t{\n+\t\t\t\"doctype\": \"Workflow\",\n+\t\t\t\"workflow_name\": \"SO Edit Perm Workflow\",\n+\t\t\t\"document_type\": \"Sales Order\",\n+\t\t\t\"workflow_state_field\": \"workflow_state\",\n+\t\t\t\"is_active\": 1,\n+\t\t\t\"send_email_alert\": 0,\n+\t\t}\n+\t)\n+\tworkflow.append(\"states\", dict(state=\"Pending\", allow_edit=\"All\"))\n+\tworkflow.append(\"states\", dict(state=\"Approved\", allow_edit=\"Test Approver\", doc_status=1))\n+\tworkflow.append(\n+\t\t\"transitions\",\n+\t\tdict(\n+\t\t\tstate=\"Pending\",\n+\t\t\taction=\"Approve\",\n+\t\t\tnext_state=\"Approved\",\n+\t\t\tallowed=\"Test Junior Approver\",\n+\t\t\tallow_self_approval=1,\n+\t\t),\n+\t)\n+\tworkflow.insert(ignore_permissions=True)\n+\n+\treturn workflow",
+    "input_sources": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ],
+    "review_comments_included": false,
+    "generated_outputs_included": false
+  },
+  "ground_truth": {
+    "requirement_points": [
+      {
+        "evidence_id": "GT-REQ-001",
+        "statement": "A workflow state configured with an allowed editing role must reject edits by users outside that role."
+      }
+    ],
+    "mapping": [
+      {
+        "evidence_id": "GT-CODE-001",
+        "file_path": "erpnext/controllers/accounts_controller.py",
+        "line_start": 8,
+        "line_end": 12,
+        "requirement_evidence_ids": [
+          "GT-REQ-001"
+        ],
+        "summary": "Implements role-aware workflow edit checks."
+      }
+    ],
+    "review_focus": [
+      {
+        "question": "Is the role restriction applied to every workflow edit path while preserving permitted transitions?",
+        "evidence_ids": [
+          "GT-REQ-001",
+          "GT-CODE-001"
+        ]
+      }
+    ],
+    "known_limitations": [
+      "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
+      "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
+    ],
+    "requirement_label_origin": "explicit_input"
+  },
+  "freeze": {
+    "frozen_at": "2026-08-12",
+    "frozen_before_model_run": true,
+    "review_comments_used": false,
+    "generated_outputs_used": false,
+    "basis": [
+      "pr_title",
+      "initial_patch",
+      "pr_description"
+    ]
+  }
 }

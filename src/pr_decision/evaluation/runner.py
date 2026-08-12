@@ -12,7 +12,9 @@ from pr_decision.evaluation.metrics import (
     EvidenceCandidate,
     MetricJudgment,
     MetricValues,
+    RequirementCapabilityMetrics,
     audit_evidence,
+    evaluate_requirement_capabilities,
     judge_core_metrics,
     lexical_recall,
     mean,
@@ -45,6 +47,7 @@ class CostRecord(StrictModel):
 class CaseRun(StrictModel):
     mode: Mode
     metrics: MetricValues
+    requirement_capabilities: RequirementCapabilityMetrics
     evidence_audit: list[EvidenceAudit]
     cost: CostRecord
     conservative_degradation: bool
@@ -64,6 +67,7 @@ class FailedCase(StrictModel):
 
 class Aggregate(StrictModel):
     by_mode: dict[str, MetricValues]
+    requirement_capabilities_by_mode: dict[str, RequirementCapabilityMetrics]
     cost_by_mode: dict[str, CostRecord]
     failed_cases: list[FailedCase]
     conservative_degradation_cases: list[str]
@@ -145,6 +149,9 @@ def run_requirement_ablation(
         cases=results,
         aggregate=Aggregate(
             by_mode=by_mode,
+            requirement_capabilities_by_mode={
+                mode: _aggregate_requirement_capabilities(results, mode) for mode in MODES
+            },
             cost_by_mode=cost_by_mode,
             failed_cases=failures,
             conservative_degradation_cases=conservative_degradation,
@@ -284,9 +291,27 @@ def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
         ),
     )
     observed = outputs.metrics
+    code_semantics = truth.get("code_semantics", {})
+    code_constraints = (
+        [item["statement"] for item in code_semantics.get("constraints", [])]
+        if code_semantics.get("status") == "blind_frozen"
+        else None
+    )
+    code_labels_comparable = code_semantics.get("annotation_language") in {None, "en"}
+    explicit_points = (
+        [item["statement"] for item in truth["requirement_points"]]
+        if truth.get("requirement_label_origin") == "explicit_input"
+        else None
+    )
     return CaseRun(
         mode=mode,
         metrics=metrics,
+        requirement_capabilities=evaluate_requirement_capabilities(
+            outputs.requirement.claims,
+            explicit_points=explicit_points,
+            code_derived_constraints=code_constraints,
+            code_derived_labels_comparable=code_labels_comparable,
+        ),
         evidence_audit=audits,
         cost=CostRecord(
             inference_calls=observed.structured_action_attempts,
@@ -323,6 +348,45 @@ def _aggregate_cost(cases: list[CaseResult], mode: Mode) -> CostRecord:
         schema_failures=round(mean([item.schema_failures for item in values])),
         schema_failure_rate=mean([item.schema_failure_rate for item in values]),
         repair_retries=round(mean([item.repair_retries for item in values])),
+    )
+
+
+def _aggregate_requirement_capabilities(
+    cases: list[CaseResult], mode: Mode
+) -> RequirementCapabilityMetrics:
+    values = [
+        run.requirement_capabilities
+        for case in cases
+        for run in case.runs
+        if run.mode == mode
+    ]
+    explicit_available = [item for item in values if item.explicit_label_status == "available"]
+    available = [item for item in values if item.code_derived_label_status == "available"]
+    has_cross_language_labels = any(
+        item.code_derived_label_status == "not_comparable_language" for item in values
+    )
+    return RequirementCapabilityMetrics(
+        explicit_requirement_recall=mean(
+            [item.explicit_requirement_recall or 0.0 for item in explicit_available]
+        ) if explicit_available else None,
+        explicit_label_status="available" if explicit_available else "not_labeled",
+        semantic_constraint_recall=(
+            mean([item.semantic_constraint_recall or 0.0 for item in available])
+            if available
+            else None
+        ),
+        inferred_constraint_precision=(
+            mean([item.inferred_constraint_precision or 0.0 for item in available])
+            if available
+            else None
+        ),
+        code_derived_label_status=(
+            "available"
+            if available
+            else "not_comparable_language"
+            if has_cross_language_labels
+            else "not_labeled"
+        ),
     )
 
 
@@ -376,6 +440,41 @@ def render_markdown(report: EvaluationReport) -> str:
             f"| {labels[mode]} | {metric.requirement_recall:.3f} | "
             f"{metric.mapping_precision:.3f} | {metric.focus_recall_at_3:.3f} | "
             f"{metric.evidence_validity:.3f} | {cost.schema_failure_rate:.3f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Requirement capability labels",
+            "",
+            (
+                "These scores keep author-provided requirements separate from Diff-derived "
+                "semantic constraints. `not_labeled` and `not_comparable_language` are "
+                "disclosure states, not zero scores."
+            ),
+            "",
+            "| Mode | Explicit Requirement Recall | Explicit Label Status | Semantic Constraint Recall | Inferred Constraint Precision | Code-derived Label Status |",
+            "|---|---:|---|---:|---:|---|",
+        ]
+    )
+    for mode, capabilities in report.aggregate.requirement_capabilities_by_mode.items():
+        explicit = (
+            f"{capabilities.explicit_requirement_recall:.3f}"
+            if capabilities.explicit_requirement_recall is not None
+            else "not scored"
+        )
+        semantic = (
+            f"{capabilities.semantic_constraint_recall:.3f}"
+            if capabilities.semantic_constraint_recall is not None
+            else "not scored"
+        )
+        precision = (
+            f"{capabilities.inferred_constraint_precision:.3f}"
+            if capabilities.inferred_constraint_precision is not None
+            else "not scored"
+        )
+        lines.append(
+            f"| {labels[mode]} | {explicit} | {capabilities.explicit_label_status} | "
+            f"{semantic} | {precision} | {capabilities.code_derived_label_status} |"
         )
     lines.extend(
         [
