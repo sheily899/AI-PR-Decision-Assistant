@@ -23,28 +23,28 @@ describe("ReviewDetail", () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(completedDetail), { status: 200 }));
     render(<ReviewDetail reviewId="review-1" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("Review decision brief")).toBeInTheDocument();
+    expect(await screen.findByText("审阅决策简报")).toBeInTheDocument();
     expect(screen.getByText("Only administrators may refund.")).toBeInTheDocument();
-    expect(screen.getByText("Security: high")).toBeInTheDocument();
-    expect(screen.getByText("Code-derived constraints")).toBeInTheDocument();
+    expect(screen.getByText("安全等级：高")).toBeInTheDocument();
+    expect(screen.getByText("代码派生约束")).toBeInTheDocument();
     expect(screen.getByText("The helper returns bytes.")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /service\.py:2/ })[0]);
-    expect(screen.getByRole("dialog", { name: "Code evidence" })).toHaveTextContent("return order.refund()");
+    expect(screen.getByRole("dialog", { name: "代码证据" })).toHaveTextContent("return order.refund()");
   });
 
   it("discloses a conservative degradation instead of rendering a successful conclusion", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...completedDetail, status: "conservative_degradation", briefAvailable: false, limitations: ["A required artifact could not be validated."], requirements: [], mapping: { claims: [], evidence: [], coverageStatus: null, omittedFiles: [] }, focus: [], trace: [] }), { status: 200 }));
     render(<ReviewDetail reviewId="review-2" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("Review output is deliberately limited")).toBeInTheDocument();
+    expect(await screen.findByText("审阅输出已按限制收敛")).toBeInTheDocument();
     expect(screen.getByText("A required artifact could not be validated.")).toBeInTheDocument();
-    expect(screen.queryByText("Top review focus")).not.toBeInTheDocument();
+    expect(screen.queryByText("优先审阅问题")).not.toBeInTheDocument();
   });
 
   it("shows a safe failure state when the local analysis fails", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...completedDetail, status: "failed", briefAvailable: false, limitations: ["The local analysis runtime was unavailable."], requirements: [], mapping: { claims: [], evidence: [], coverageStatus: null, omittedFiles: [] }, focus: [], trace: [] }), { status: 200 }));
     render(<ReviewDetail reviewId="review-3" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("Analysis did not complete")).toBeInTheDocument();
+    expect(await screen.findByText("分析未完成")).toBeInTheDocument();
   });
 });

@@ -177,12 +177,12 @@ def render_brief(
 ) -> str:
     evidence = mapping.evidence[0]
     return (
-        "# Decision Brief\n\n"
-        "## Requirement\n\n"
+        "# 审阅决策简报\n\n"
+        "## 需求理解\n\n"
         f"{requirements.claims[0].value}\n\n"
-        "## Code location\n\n"
+        "## 代码位置\n\n"
         f"`{evidence.file_path}:{evidence.line_start}`\n\n"
-        "## Reviewer question\n\n"
+        "## 审阅者问题\n\n"
         f"{risk.reviewer_questions[0].value}\n"
     )
 

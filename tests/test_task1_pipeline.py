@@ -65,7 +65,7 @@ def test_cli_generates_four_schema_valid_artifacts_and_review_brief(tmp_path: Pa
     brief = (output_dir / "brief.md").read_text(encoding="utf-8")
     assert "Python 3" in brief
     assert "SensReader/python/SensorData.py" in brief
-    assert "Reviewer question" in brief
+    assert "审阅者问题" in brief
 
 
 def test_change_mapper_rejects_missing_requirement_state() -> None:

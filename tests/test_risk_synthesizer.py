@@ -165,10 +165,10 @@ def test_risk_brief_is_rendered_deterministically_from_structured_output() -> No
     assert result.risk_assessment is not None
     brief = render_risk_brief(result.risk_assessment, mapping())
 
-    assert "## Top Review Focus" in brief
+    assert "## 优先审阅问题" in brief
     assert "refunds.py:10-12" in brief
     assert "Does the changed path still enforce" in brief
-    assert "Counter-evidence" in brief
+    assert "反证" in brief
 
 
 def test_task7_risk_contract_passes_the_existing_quality_gate() -> None:

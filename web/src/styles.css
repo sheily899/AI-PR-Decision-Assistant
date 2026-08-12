@@ -1,5 +1,35 @@
 @import "tailwindcss";
 
+/* Warm-paper visual system: quiet surfaces, high-contrast ink, dark code only. */
+:root { color: #302b24; background: #f5f0e5; }
+body { background: #f5f0e5; color: #302b24; }
+.app-shell, .detail-shell { background: #f5f0e5; color: #302b24; }
+.sidebar { background: #eae0ca; border-color: #d3c5a9; }
+.brand, .page-header h1, .detail-header h1, h2, h3, label, strong { color: #302b24; }
+.local-note, .lede, .panel-heading p, .empty-source, .privacy-note, .readiness-caption, .result-heading p, .mapping-summary p, .trace-row p, .drawer-empty { color: #6d6255; }
+.eyebrow, .section-index, .optional { color: #87612b; }
+.panel, .readiness-panel, .timeline-panel, .result-section, .progress-panel, .limitation-panel, .requirement-card, .mapping-claim, .constraint-card, .focus-card, .trace-row, .empty-detail, .loading-detail { background: #fffaf0; border-color: #ded2bd; box-shadow: none; }
+.panel:hover, .requirement-card:hover, .mapping-claim:hover, .constraint-card:hover, .focus-card:hover { border-color: #b89761; }
+input, textarea, select { color: #302b24; background: #fffdf8; border-color: #cdbd9e; }
+input:focus, textarea:focus, select:focus { border-color: #8b642d; outline-color: #8b642d; box-shadow: 0 0 0 3px rgb(139 100 45 / 18%); }
+.code-input, .evidence-drawer pre { color: #f8f0df; background: #30291f; border-color: #4a4033; }
+.input-footer, .source-card, .provider-choice { border-color: #ded2bd; }
+.file-button, .download-button, .primary-action { background: #825a25; color: #fffaf0; border-color: #825a25; }
+.file-button:hover, .download-button:hover, .primary-action:hover { background: #674518; border-color: #674518; }
+.secondary-action, .text-button, .remove-button, .back-link { color: #74501f; border-color: #cdbd9e; background: #f8efd9; }
+.secondary-action:hover, .text-button:hover, .remove-button:hover, .back-link:hover { background: #f0dfba; color: #57380f; }
+.server-chip, .task-status, .basis, .level-badge, .card-meta span, .priority, .security-label, .trace-valid, .trace-invalid { border-color: #d3c5a9; background: #f2e5c9; color: #62471f; }
+.status-dot { background: #56805f; }.status-dot.pending { background: #b07524; }.status-dot.neutral { background: #8b8274; }
+.level-l0, .error-message, .trace-invalid { background: #f8e1d7; color: #843d2d; }
+.level-l1, .level-l2, .level-l3, .recommendations { background: #f7edda; }
+.evidence-links button { color: #76501c; border-color: #cdbd9e; background: #f8efd9; }
+.evidence-links button:hover { background: #f0dfba; }
+.mapping-summary { background: #f4ead7; border-color: #ded2bd; }
+.counter-evidence, .trace-result { background: #f4ead7; color: #5f5141; }
+.evidence-drawer { background: #fffaf0; border-color: #d3c5a9; }
+.drawer-header { border-color: #ded2bd; }
+.nav-item.active { background: #f6ecd7; color: #5d3f14; }.nav-item:hover { background: #f5e9d1; }.nav-item.muted { color: #938879; }
+
 :root { color: #e8ecef; background: #101316; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: #101316; }

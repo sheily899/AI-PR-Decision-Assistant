@@ -208,7 +208,7 @@ def test_create_review_runs_pipeline_persists_session_and_exposes_brief(
     brief = review_client.get(f"/api/reviews/{review_id}/brief")
     assert brief.status_code == 200
     assert "attachment" in brief.headers["content-disposition"]
-    assert "## Top Review Focus" in brief.text
+    assert "## 优先审阅问题" in brief.text
 
 
 def test_optional_code_semantics_persists_a_separate_artifact_and_detail_view(
@@ -246,7 +246,7 @@ def test_optional_code_semantics_persists_a_separate_artifact_and_detail_view(
     ]
 
     brief = review_client.get(f"/api/reviews/{review_id}/brief")
-    assert "## Code-derived Constraints (Experimental)" in brief.text
+    assert "## 代码派生约束（实验性）" in brief.text
 
 
 def test_completed_review_exposes_read_only_detail_artifacts_for_the_workbench(
