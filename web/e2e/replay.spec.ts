@@ -3,17 +3,18 @@ import { expect, test } from "@playwright/test";
 test("公开回放展示预计算的中文决策简报且不请求 API", async ({ page }) => {
   const apiRequests: string[] = [];
   page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/")) apiRequests.push(request.url()); });
-  await page.goto("/#replay/case-001");
+  await page.goto("/#replay/case-003");
   await expect(page.locator(".detail-header .eyebrow")).toHaveText("示例结果");
   await expect(page.getByRole("heading", { name: "审阅结果" })).toBeVisible();
   await expect(page.locator(".timeline-panel")).toHaveCount(0);
-  await expect(page.locator(".requirement-card")).toHaveCSS("background-color", "rgb(255, 250, 240)");
-  await expect(page.locator(".requirement-card h3")).toHaveCSS("color", "rgb(41, 37, 31)");
+  await expect(page.locator(".requirement-card")).toHaveCount(3);
+  await expect(page.locator(".requirement-card").first()).toHaveCSS("background-color", "rgb(255, 250, 240)");
+  await expect(page.locator(".requirement-card h3").first()).toHaveCSS("color", "rgb(41, 37, 31)");
   await expect(page.locator(".focus-card .counter-evidence").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByText("分析轨迹")).toHaveCount(0);
-  await expect(page.getByText("Do all consumers of color_data")).toBeVisible();
-  await page.getByRole("button", { name: /SensorData\.py:15/ }).first().click();
-  await expect(page.getByRole("dialog", { name: "代码片段" })).toContainText("b''.join");
+  await expect(page.getByText("是否存在能绕过规则类型隔离校验的路径")).toBeVisible();
+  await page.getByRole("button", { name: /promotion_rule_create\.py:31/ }).first().click();
+  await expect(page.getByRole("dialog", { name: "代码片段" })).toContainText("PromotionRuleInput");
   expect(apiRequests).toEqual([]);
 });
 
