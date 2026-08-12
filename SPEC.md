@@ -142,8 +142,8 @@ session。局部验证未显示其能补回目标细粒度语义，且暴露出�
 Risk 输入或评估口径。它仅接收 Change Mapper claim 已实际引用的 Diff hunk 正文及其 `EV-HUNK-*`，输出独立的
 `CodeDerivedConstraint`。每条约束必须使用 `basis=inferred`、只引用输入的 Diff evidence，并用 rationale 指向具体代码
 表达式或控制流；它不得被称为作者需求、确定 Bug 或安全漏洞。API 使用可选 `includeCodeSemantics` 请求字段；完成的
-结果只写入独立 `code-semantics.json`、Detail 的 `codeDerivedConstraints` 和 Brief 的实验小节。实验失败不得阻断核心
-三 Agent 的完成状态，也不得影响 Risk 输出。
+结果只写入独立 `code-semantics.json` 与 Detail API 的 `codeDerivedConstraints`。它不进入用户结果页或
+`brief.md`，以免将尚未验证价值的实验性推断混入审阅结论。实验失败不得阻断核心三 Agent 的完成状态，也不得影响 Risk 输出。
 
 ### 6.1 有界工具
 

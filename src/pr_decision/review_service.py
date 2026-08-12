@@ -264,11 +264,9 @@ class ReviewTaskService:
 
             output_dir = self._sessions_root / review_id
             brief = render_risk_brief(
-                risk.risk_assessment,
+                requirement.requirement_set,
                 mapping.mapping,
-                code_semantics.constraints
-                if code_semantics is not None and code_semantics.status == "completed"
-                else None,
+                risk.risk_assessment,
             )
             SessionStore(output_dir).persist(
                 session_id=review_id,

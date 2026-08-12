@@ -163,12 +163,32 @@ def test_risk_brief_is_rendered_deterministically_from_structured_output() -> No
     )
 
     assert result.risk_assessment is not None
-    brief = render_risk_brief(result.risk_assessment, mapping())
+    brief = render_risk_brief(requirements(), mapping(), result.risk_assessment)
 
-    assert "## 优先审阅问题" in brief
+    assert "# 审阅决策简报" in brief
+    assert "## 需求理解" in brief
+    assert "## 相关代码" in brief
+    assert "## 建议重点确认" in brief
     assert "refunds.py:10-12" in brief
     assert "Does the changed path still enforce" in brief
-    assert "反证" in brief
+    assert "需确认" in brief
+    assert "FOCUS-001" not in brief
+    assert "not_assessable" not in brief
+
+
+def test_risk_brief_hides_internal_gate_reasons_and_experimental_constraints() -> None:
+    low_confidence = focus(confidence=0.59)
+    result = RiskSynthesizer(
+        provider=FakeProvider([final_action(low_confidence)])
+    ).run(requirements=requirements(), mapping=mapping())
+
+    assert result.risk_assessment is not None
+    brief = render_risk_brief(requirements(), mapping(), result.risk_assessment)
+
+    assert "## 限制说明" in brief
+    assert "置信度不足" in brief
+    assert "confidence_below_0.60" not in brief
+    assert "代码派生约束" not in brief
 
 
 def test_task7_risk_contract_passes_the_existing_quality_gate() -> None:

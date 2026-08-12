@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.context_resolver import ContextResolver, InvalidContextStateError
 from pr_decision.models import (
     Claim,
@@ -166,24 +167,7 @@ def run_pipeline(case_path: Path, output_dir: Path) -> None:
     _write_model(output_dir / "mapping.json", mapping)
     _write_model(output_dir / "risk.json", risk)
     (output_dir / "brief.md").write_text(
-        render_brief(requirements, mapping, risk), encoding="utf-8"
-    )
-
-
-def render_brief(
-    requirements: RequirementSet,
-    mapping: MappingResult,
-    risk: RiskAssessment,
-) -> str:
-    evidence = mapping.evidence[0]
-    return (
-        "# 审阅决策简报\n\n"
-        "## 需求理解\n\n"
-        f"{requirements.claims[0].value}\n\n"
-        "## 代码位置\n\n"
-        f"`{evidence.file_path}:{evidence.line_start}`\n\n"
-        "## 审阅者问题\n\n"
-        f"{risk.reviewer_questions[0].value}\n"
+        render_risk_brief(requirements, mapping, risk), encoding="utf-8"
     )
 
 

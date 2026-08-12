@@ -301,7 +301,11 @@ def _run_case(
         requirement=requirement.requirement_set,
         mapping=mapping.mapping,
         risk=risk.risk_assessment,
-        brief=render_risk_brief(risk.risk_assessment, mapping.mapping),
+        brief=render_risk_brief(
+            requirement.requirement_set,
+            mapping.mapping,
+            risk.risk_assessment,
+        ),
         tool_trace=traces,
         metrics=metrics,
     )

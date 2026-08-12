@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from pr_decision.cli import _rerender_brief
 from pr_decision.pipeline import (
     InvalidUpstreamStateError,
     MissingUpstreamStateError,
@@ -65,12 +66,40 @@ def test_cli_generates_four_schema_valid_artifacts_and_review_brief(tmp_path: Pa
     brief = (output_dir / "brief.md").read_text(encoding="utf-8")
     assert "Python 3" in brief
     assert "SensReader/python/SensorData.py" in brief
-    assert "审阅者问题" in brief
+    assert "## 建议重点确认" in brief
 
 
 def test_change_mapper_rejects_missing_requirement_state() -> None:
     with pytest.raises(MissingUpstreamStateError, match="RequirementSet"):
         StubChangeMapper().run(requirements=None, patch="valid diff")
+
+
+def test_rerender_brief_rewrites_an_existing_session_without_model_access(tmp_path: Path) -> None:
+    output_dir = tmp_path / "smoke"
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = str(PROJECT_ROOT / "src")
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pr_decision.cli",
+            "analyze",
+            "--case",
+            str(CASE_PATH),
+            "--output",
+            str(output_dir),
+        ],
+        cwd=PROJECT_ROOT,
+        env=environment,
+        check=True,
+    )
+    (output_dir / "brief.md").write_text("legacy Brief", encoding="utf-8")
+
+    _rerender_brief(output_dir)
+
+    brief = (output_dir / "brief.md").read_text(encoding="utf-8")
+    assert "# 审阅决策简报" in brief
+    assert "legacy Brief" not in brief
 
 
 def test_cli_returns_l0_result_for_a_case_without_a_valid_diff(tmp_path: Path) -> None:
