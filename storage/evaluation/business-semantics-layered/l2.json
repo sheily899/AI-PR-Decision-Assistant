@@ -1,0 +1,1506 @@
+{
+  "schema_version": 1,
+  "evaluation_kind": "deterministic_offline_proxy",
+  "ablation": "requirement",
+  "sample_size": 11,
+  "cases": [
+    {
+      "case_id": "case-007",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.0,
+            "mapping_precision": 0.0,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 1,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 1.0,
+            "mapping_precision": 0.25,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 1,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-008",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.10526315789473684,
+            "mapping_precision": 0.0,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.9799498746867168
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.8421052631578947,
+            "mapping_precision": 0.0,
+            "focus_recall_at_3": 0.23529411764705882,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.9899749373433584
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-009",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.0,
+            "mapping_precision": 1.0,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.6111111111111112
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.6363636363636364,
+            "mapping_precision": 0.2,
+            "focus_recall_at_3": 0.125,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.5
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-009",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-010",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.05,
+            "mapping_precision": 0.5,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.3,
+            "mapping_precision": 0.5,
+            "focus_recall_at_3": 0.21052631578947367,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-017",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.0,
+            "mapping_precision": 1.0,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-009",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-010",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.7272727272727273,
+            "mapping_precision": 0.5,
+            "focus_recall_at_3": 0.18181818181818182,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-009",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-010",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 1,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-018",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.07692307692307693,
+            "mapping_precision": 0.5,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.3076923076923077,
+            "mapping_precision": 0.5,
+            "focus_recall_at_3": 0.36363636363636365,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-019",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.0,
+            "mapping_precision": 0.16666666666666666,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-009",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-010",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-011",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-012",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-013",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-014",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.9473684210526315,
+            "mapping_precision": 1.0,
+            "focus_recall_at_3": 0.3333333333333333,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-009",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-010",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-011",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-012",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-013",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-014",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 1,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-020",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.0,
+            "mapping_precision": 0.5,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 1,
+            "schema_failure_rate": 0.25,
+            "repair_retries": 1
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.46153846153846156,
+            "mapping_precision": 0.0,
+            "focus_recall_at_3": 0.06666666666666667,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 5,
+            "tool_calls": 1,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 1,
+            "schema_failure_rate": 0.2,
+            "repair_retries": 1
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-021",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.047619047619047616,
+            "mapping_precision": 1.0,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.8571428571428571,
+            "mapping_precision": 1.0,
+            "focus_recall_at_3": 0.09090909090909091,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-022",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.08333333333333333,
+            "mapping_precision": 0.16666666666666666,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 1,
+            "schema_failure_rate": 0.25,
+            "repair_retries": 1
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 0.9166666666666666,
+            "mapping_precision": 0.3333333333333333,
+            "focus_recall_at_3": 0.2727272727272727,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-006",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-007",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-008",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 4,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 1,
+            "schema_failure_rate": 0.25,
+            "repair_retries": 1
+          },
+          "conservative_degradation": false
+        }
+      ]
+    },
+    {
+      "case_id": "case-023",
+      "runs": [
+        {
+          "mode": "diff_only",
+          "metrics": {
+            "requirement_recall": 0.0,
+            "mapping_precision": 0.3333333333333333,
+            "focus_recall_at_3": 0.0,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": true
+        },
+        {
+          "mode": "requirement_diff",
+          "metrics": {
+            "requirement_recall": 1.0,
+            "mapping_precision": 0.3333333333333333,
+            "focus_recall_at_3": 0.1875,
+            "evidence_validity": 1.0,
+            "unsupported_claim_rate": 0.0,
+            "search_space_reduction": 0.0
+          },
+          "evidence_audit": [
+            {
+              "evidence_id": "EV-HUNK-001",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-002",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-003",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-004",
+              "valid": true,
+              "reason": "valid"
+            },
+            {
+              "evidence_id": "EV-HUNK-005",
+              "valid": true,
+              "reason": "valid"
+            }
+          ],
+          "cost": {
+            "inference_calls": 3,
+            "tool_calls": 0,
+            "latency_ms": 0.0,
+            "estimated_input_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "schema_failures": 0,
+            "schema_failure_rate": 0.0,
+            "repair_retries": 0
+          },
+          "conservative_degradation": false
+        }
+      ]
+    }
+  ],
+  "aggregate": {
+    "by_mode": {
+      "diff_only": {
+        "requirement_recall": 0.03301260143365406,
+        "mapping_precision": 0.4696969696969697,
+        "focus_recall_at_3": 0.0,
+        "evidence_validity": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "search_space_reduction": 0.14464190779980254
+      },
+      "requirement_diff": {
+        "requirement_recall": 0.7269227582624711,
+        "mapping_precision": 0.4196969696969697,
+        "focus_recall_at_3": 0.18794648568431285,
+        "evidence_validity": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "search_space_reduction": 0.1354522670312144
+      }
+    },
+    "cost_by_mode": {
+      "diff_only": {
+        "inference_calls": 3,
+        "tool_calls": 0,
+        "latency_ms": 0.0,
+        "estimated_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "schema_failures": 0,
+        "schema_failure_rate": 0.045454545454545456,
+        "repair_retries": 0
+      },
+      "requirement_diff": {
+        "inference_calls": 4,
+        "tool_calls": 0,
+        "latency_ms": 0.0,
+        "estimated_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "schema_failures": 0,
+        "schema_failure_rate": 0.04090909090909091,
+        "repair_retries": 0
+      }
+    },
+    "failed_cases": [],
+    "conservative_degradation_cases": [
+      "case-007:diff_only",
+      "case-008:diff_only",
+      "case-009:diff_only",
+      "case-010:diff_only",
+      "case-017:diff_only",
+      "case-018:diff_only",
+      "case-019:diff_only",
+      "case-020:diff_only",
+      "case-021:diff_only",
+      "case-022:diff_only",
+      "case-023:diff_only"
+    ],
+    "below_release_gate_cases": [
+      "case-007:diff_only",
+      "case-007:requirement_diff",
+      "case-008:diff_only",
+      "case-008:requirement_diff",
+      "case-009:diff_only",
+      "case-009:requirement_diff",
+      "case-010:diff_only",
+      "case-010:requirement_diff",
+      "case-017:diff_only",
+      "case-017:requirement_diff",
+      "case-018:diff_only",
+      "case-018:requirement_diff",
+      "case-019:diff_only",
+      "case-019:requirement_diff",
+      "case-020:diff_only",
+      "case-020:requirement_diff",
+      "case-021:diff_only",
+      "case-021:requirement_diff",
+      "case-022:diff_only",
+      "case-022:requirement_diff",
+      "case-023:diff_only",
+      "case-023:requirement_diff"
+    ],
+    "hypothesis_status": "not_supported",
+    "metric_judgments": [
+      {
+        "metric_name": "requirement_recall",
+        "current_value": 0.7269227582624711,
+        "baseline_value": 0.03301260143365406,
+        "relative_trend": "improved",
+        "reference_source": "TraceLLM (Alturayeif et al., 2026, DOI 10.1007/s00766-026-00460-1): optimized binary traceability recall is approximately 0.60-0.70; this harder PR-intent task uses a calibrated 0.35-0.40 phase target.",
+        "reference_range": [
+          0.35,
+          0.4
+        ],
+        "judgment_level": "competitive",
+        "rationale": "0.727 reaches or exceeds the reference upper bound 0.40."
+      },
+      {
+        "metric_name": "mapping_precision",
+        "current_value": 0.4196969696969697,
+        "baseline_value": 0.4696969696969697,
+        "relative_trend": "regressed",
+        "reference_source": "CoEST traceability benchmarks (Albergate, EasyClinic, SMOS, eTour, iTrust): best reported F1 commonly falls around 0.35-0.58; used as a contextual reference, not as an identical precision measure.",
+        "reference_range": [
+          0.35,
+          0.58
+        ],
+        "judgment_level": "directional_gap",
+        "rationale": "0.420 is regressed relative to the baseline 0.470, but remains 0.000 below the reference lower bound 0.35."
+      },
+      {
+        "metric_name": "focus_recall_at_3",
+        "current_value": 0.18794648568431285,
+        "baseline_value": 0.0,
+        "relative_trend": "improved",
+        "reference_source": "No reliable external academic reference was identified; current Focus Recall@3 is a lexical proxy and may undercount semantic matches.",
+        "reference_range": null,
+        "judgment_level": "no_external_reference",
+        "rationale": "Report the relative trend only; do not make an absolute pass/fail judgment."
+      }
+    ]
+  },
+  "limitations": [
+    "Only 11 public cases; results are directional, not statistically significant.",
+    "Scores are deterministic lexical proxies over real Agent Session outputs.",
+    "Provider token counts, monetary cost, and end-to-end latency are not captured yet.",
+    "No real Reviewer timing experiment was performed."
+  ]
+}

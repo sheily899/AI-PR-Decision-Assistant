@@ -20,6 +20,7 @@ def repository_snapshot(repo_url: str, base_sha: str) -> Iterator[Path]:
         root = Path(temporary_directory) / "repository"
         try:
             _run_git("init", "--quiet", str(root))
+            _run_git("-C", str(root), "config", "core.longpaths", "true")
             _run_git("-C", str(root), "remote", "add", "origin", repo_url)
             _run_git(
                 "-C",

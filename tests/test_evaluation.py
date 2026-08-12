@@ -249,6 +249,23 @@ def test_requirement_ablation_writes_auditable_case_and_aggregate_reports(
     assert "宁可少说、不乱说" in markdown
 
 
+def test_requirement_ablation_scores_only_the_explicit_case_subset(tmp_path: Path) -> None:
+    sessions_root = tmp_path / "sessions"
+    _write_sessions(sessions_root)
+
+    report = run_requirement_ablation(
+        MANIFEST,
+        sessions_root=sessions_root,
+        json_output=tmp_path / "report.json",
+        markdown_output=tmp_path / "report.md",
+        case_ids={"case-001", "case-003"},
+    )
+
+    assert report.sample_size == 2
+    assert [case.case_id for case in report.cases] == ["case-001", "case-003"]
+    assert report.aggregate.failed_cases == []
+
+
 def test_evidence_audit_rejects_unknown_file_and_out_of_hunk_line() -> None:
     patch = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n"
 

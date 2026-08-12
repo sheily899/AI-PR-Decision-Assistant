@@ -7,9 +7,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
+import pr_decision.evaluation.repository_snapshot as snapshot_module
 import pr_decision.evaluation.sessions as sessions_module
 from pr_decision.evaluation.repository_snapshot import repository_snapshot
-from pr_decision.evaluation.sessions import _run_case, generate_requirement_sessions
+from pr_decision.evaluation.sessions import (
+    _run_case,
+    generate_requirement_sessions,
+    resolve_evaluation_input_levels,
+)
 from pr_decision.model_provider import FakeProvider
 
 
@@ -19,6 +24,30 @@ def test_evaluation_mode_distinguishes_source_provenance_from_effective_input_le
         "L2",
     )
     assert sessions_module.evaluation_input_levels("L2", mode="diff_only") == ("L2", "L3")
+
+
+def test_session_levels_are_resolved_from_the_actual_mode_inputs() -> None:
+    case = {
+        "input_level": "L1",
+        "input": {
+            "requirement": {
+                "title": "Documented rule",
+                "description": "The issue defines the expected access rule.",
+                "source_type": "github_issue",
+            },
+            "patch": (
+                "diff --git a/module.py b/module.py\n"
+                "--- a/module.py\n"
+                "+++ b/module.py\n"
+                "@@ -1 +1 @@\n"
+                "-old\n"
+                "+new\n"
+            ),
+        },
+    }
+
+    assert resolve_evaluation_input_levels(case, mode="requirement_diff") == ("L1", "L1")
+    assert resolve_evaluation_input_levels(case, mode="diff_only") == ("L1", "L3")
 
 
 def test_evaluation_run_injects_repo_root_and_enables_change_mapper_tools(
@@ -160,6 +189,27 @@ def test_repository_snapshot_checks_out_base_sha_read_only_and_cleans_up(
     assert not snapshot_path.exists()
 
 
+def test_repository_snapshot_enables_git_long_paths_before_checkout(monkeypatch) -> None:
+    commands: list[tuple[str, ...]] = []
+    expected_sha = "a" * 40
+
+    def fake_run_git(*arguments: str) -> SimpleNamespace:
+        commands.append(arguments)
+        if arguments[:2] == ("init", "--quiet"):
+            Path(arguments[2]).mkdir()
+        if arguments[-2:] == ("rev-parse", "HEAD"):
+            return SimpleNamespace(stdout=f"{expected_sha}\n")
+        return SimpleNamespace(stdout="")
+
+    monkeypatch.setattr(snapshot_module, "_run_git", fake_run_git)
+    monkeypatch.setattr(snapshot_module, "_set_file_writes", lambda *_args, **_kwargs: None)
+
+    with repository_snapshot("https://github.com/example/project", expected_sha):
+        pass
+
+    assert any(command[-3:] == ("config", "core.longpaths", "true") for command in commands)
+
+
 def test_session_generation_uses_one_temporary_base_snapshot_for_both_modes(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -205,6 +255,11 @@ def test_session_generation_uses_one_temporary_base_snapshot_for_both_modes(
         "DeepSeekProvider",
         lambda model: SimpleNamespace(name="fake-model"),
     )
+    monkeypatch.setattr(
+        sessions_module,
+        "resolve_evaluation_input_levels",
+        lambda _case, *, mode: ("L2", "L3" if mode == "diff_only" else "L2"),
+    )
     monkeypatch.setattr(sessions_module, "_run_case", fake_run_case)
 
     outputs = generate_requirement_sessions(
@@ -220,6 +275,124 @@ def test_session_generation_uses_one_temporary_base_snapshot_for_both_modes(
         tmp_path / "sessions" / "case-001" / "requirement_diff",
     ]
     assert not snapshot.exists()
+
+
+def test_session_generation_records_one_failed_arm_and_continues_batch(
+    tmp_path: Path, monkeypatch
+) -> None:
+    cases = [
+        {
+            "case_id": "case-001",
+            "source": {"repo_url": "https://github.com/example/one", "base_sha": "a" * 40},
+        },
+        {
+            "case_id": "case-002",
+            "source": {"repo_url": "https://github.com/example/two", "base_sha": "b" * 40},
+        },
+    ]
+
+    @contextmanager
+    def fake_snapshot(_repo_url: str, _base_sha: str):
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir(exist_ok=True)
+        try:
+            yield snapshot
+        finally:
+            snapshot.rmdir()
+
+    def fake_run_case(raw_case: dict, *, mode: str, **_kwargs: object) -> None:
+        if raw_case["case_id"] == "case-001" and mode == "diff_only":
+            raise RuntimeError("simulated provider outage")
+
+    monkeypatch.setattr(
+        sessions_module,
+        "load_validated_cases",
+        lambda _manifest_path: [SimpleNamespace(model_dump=lambda mode, item=item: item) for item in cases],
+    )
+    monkeypatch.setattr(sessions_module, "repository_snapshot", fake_snapshot)
+    monkeypatch.setattr(
+        sessions_module,
+        "DeepSeekProvider",
+        lambda model: SimpleNamespace(name="fake-model"),
+    )
+    monkeypatch.setattr(
+        sessions_module,
+        "resolve_evaluation_input_levels",
+        lambda _case, *, mode: ("L2", "L3" if mode == "diff_only" else "L2"),
+    )
+    monkeypatch.setattr(sessions_module, "_run_case", fake_run_case)
+
+    outputs = generate_requirement_sessions(
+        tmp_path / "manifest.jsonl", tmp_path / "sessions"
+    )
+
+    assert len(outputs) == 3
+    report = json.loads(
+        (tmp_path / "sessions" / "generation-report.json").read_text(encoding="utf-8")
+    )
+    assert report["attempted_arms"] == 4
+    assert report["completed_arms"] == 3
+    assert report["failed_cases"] == [
+        {
+            "case_id": "case-001",
+            "mode": "diff_only",
+            "error_type": "RuntimeError",
+            "message": "simulated provider outage",
+        }
+    ]
+
+
+def test_session_generation_resumes_without_overwriting_a_complete_arm(
+    tmp_path: Path, monkeypatch
+) -> None:
+    case = {
+        "case_id": "case-001",
+        "source": {"repo_url": "https://github.com/example/one", "base_sha": "a" * 40},
+    }
+    existing = tmp_path / "sessions" / "case-001" / "diff_only"
+    existing.mkdir(parents=True)
+    (existing / "manifest.json").write_text("{}\n", encoding="utf-8")
+    attempted_modes: list[str] = []
+
+    @contextmanager
+    def fake_snapshot(_repo_url: str, _base_sha: str):
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir()
+        try:
+            yield snapshot
+        finally:
+            snapshot.rmdir()
+
+    def fake_run_case(_case: dict, *, mode: str, **_kwargs: object) -> None:
+        attempted_modes.append(mode)
+
+    monkeypatch.setattr(
+        sessions_module,
+        "load_validated_cases",
+        lambda _manifest_path: [SimpleNamespace(model_dump=lambda mode: case)],
+    )
+    monkeypatch.setattr(sessions_module, "repository_snapshot", fake_snapshot)
+    monkeypatch.setattr(
+        sessions_module,
+        "DeepSeekProvider",
+        lambda model: SimpleNamespace(name="fake-model"),
+    )
+    monkeypatch.setattr(
+        sessions_module,
+        "resolve_evaluation_input_levels",
+        lambda _case, *, mode: ("L2", "L3" if mode == "diff_only" else "L2"),
+    )
+    monkeypatch.setattr(sessions_module, "_is_complete_session", lambda output: output == existing)
+    monkeypatch.setattr(sessions_module, "_run_case", fake_run_case)
+
+    outputs = generate_requirement_sessions(tmp_path / "manifest.jsonl", tmp_path / "sessions")
+
+    assert attempted_modes == ["requirement_diff"]
+    assert existing in outputs
+    report = json.loads(
+        (tmp_path / "sessions" / "generation-report.json").read_text(encoding="utf-8")
+    )
+    assert report["resumed_arms"] == 1
 
 
 def _git(repository: Path, *arguments: str) -> subprocess.CompletedProcess[str]:

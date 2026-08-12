@@ -95,8 +95,17 @@ def run_requirement_ablation(
     sessions_root: Path = Path("storage/evaluation/sessions"),
     json_output: Path,
     markdown_output: Path,
+    case_ids: set[str] | None = None,
 ) -> EvaluationReport:
     cases = [case.model_dump(mode="json") for case in load_validated_cases(manifest_path)]
+    if case_ids is not None:
+        cases = [case for case in cases if case["case_id"] in case_ids]
+        unknown_case_ids = case_ids - {case["case_id"] for case in cases}
+        if unknown_case_ids:
+            raise ValueError(
+                "Requested case IDs are absent from the validated manifest: "
+                + ", ".join(sorted(unknown_case_ids))
+            )
     results: list[CaseResult] = []
     failures: list[FailedCase] = []
     for case in cases:

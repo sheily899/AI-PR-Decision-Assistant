@@ -801,3 +801,25 @@ custom object 兼容”等宽泛需求，却遗漏 bytes/print 具体语义、cu
 最终受控 DeepSeek 验证使用 case-011 与合成 control-missing fixture：两个场景的首轮都注入不在 selected Diff evidence 中的 `invented_symbol`。两次均记录 `tool_preflight_rejections=1`、`tool_argument_repairs=1` 且没有让该错误执行 handler。case-011 的下一轮基于 Diff 直接 `final`，这是模型在完整 Diff 已足够时作出的可审计选择；合成 fixture 的下一轮正确转向 `check_control_nearby`，参数 accepted，并返回 nearby control 的受限观察。另一次未注入错误的 case-011 真实 run 也得到 accepted 的 `check_control_nearby` trace。故本线索已获得“错误反馈可进入下一轮、模型可利用反馈作出有效后续 action、工具可返回有效观察”的证据。
 
 **最终建议：** 本线索在 MVP 阶段正式收尾；不再调整 Prompt 或工具参数逻辑。可以在用户确认后执行 `python -m pr_decision.evaluation generate-sessions --manifest datasets/showcase/manifest.jsonl --sessions-root storage/evaluation/sessions-pro --model deepseek-v4-pro` 重新生成 11 个 case × 2 modes 的 22 组 session，随后运行 `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement --sessions-root storage/evaluation/sessions-pro --json-output storage/evaluation/evaluation-report.json --markdown-output docs/evaluation-report.md` 重写聚合报告。该操作会覆盖 `storage/evaluation/sessions-pro` 下的 22 个 session 产物并改变评估报告输入，必须在执行前由用户确认。
+
+### ADR-013：以可审计来源分层冻结业务语义 Benchmark，并将结论限定为分项能力证据
+
+**状态：** Accepted
+
+**日期：** 2026-08-12
+
+#### 背景
+
+此前 n=11 维护型 Benchmark 的需求输入审计表明，全部案例实际属于 L2：需求文本来自 PR 描述或其等价整理，而非独立正式需求文档。因此“Requirement+Diff 优于 Diff-only”的既有结果只能解释为“更完整的需求描述文本有帮助”，不能外推为“正式需求文档有帮助”。同时，该数据集集中于开源维护类改动，不能验证企业业务规则场景。
+
+#### 决策与执行
+
+新建独立的 `datasets/business-semantics/` 轨道，保持与维护型 n=11 分离。每条 case 在模型运行前冻结 Ground Truth、SHA、License、来源 URL 和来源等级；L1 仅限 `source_content_verified=true` 的独立 GitHub Issue/design source，L2 仅使用 PR description。扩展统一 validator 强制检查 L1 的来源类型、公开 URL、冻结依据和模型运行前冻结标记，避免把“看起来像正式需求的改写文本”误标为 L1。
+
+评估时不再把 23 个 case 合并为一个总数字：L1（n=12）和 L2（n=11）分别对比 Diff-only/L3 与 Requirement+Diff 的真实运行时 Context Resolver 等级；全体 Diff-only 仅作为业务语义领域的基础难度观察。所有 failed/degraded case 保留在报告中。评分使用既有 `MetricJudgment` 三档框架，保留历史 `hypothesis_status` 作为兼容字段，但不再用它概括分化的指标结果。
+
+#### 结果与影响
+
+46/46 个 session 成功生成。L1 与 L2 都显示 Requirement+Diff 对 Requirement Recall 有显著方向性提升（0.773/0.727），但 Mapping Precision 相对 Diff-only 均下降（0.303 vs 0.395；0.420 vs 0.470）。这支持“可审计需求来源帮助识别需求点”，不支持“需求输入已证明能稳定提升从需求到代码的映射”。与维护型 n=11 对比时，业务语义 Requirement Recall 更高而 Mapping Precision 更低，说明企业业务 PR 的规则到实现定位是产品当前更关键的能力缺口。
+
+这些结果仍是 n=12/n=11 的方向性证据，且受词法代理指标与远程模型重采样限制；不得作为统计显著结论，也不得将 L1 的高 Recall 宣称为端到端业务 Review 已可靠。业务语义数据集与本次分层报告在此冻结，后续 MVP 收尾不再新增评估轨道或通过新增案例改变结论。
