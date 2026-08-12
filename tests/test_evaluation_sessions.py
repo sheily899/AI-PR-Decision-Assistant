@@ -237,11 +237,13 @@ def test_session_generation_uses_one_temporary_base_snapshot_for_both_modes(
         output_dir: Path,
         provider,
         repo_root: Path,
+        enable_code_derived_constraints: bool = False,
     ) -> None:
         assert raw_case == case
         assert output_dir.parent.name == case["case_id"]
         assert provider.name == "fake-model"
         assert repo_root.is_dir()
+        assert enable_code_derived_constraints is False
         observed.append((mode, repo_root))
 
     monkeypatch.setattr(
@@ -275,6 +277,62 @@ def test_session_generation_uses_one_temporary_base_snapshot_for_both_modes(
         tmp_path / "sessions" / "case-001" / "requirement_diff",
     ]
     assert not snapshot.exists()
+
+
+def test_session_generation_can_target_cases_and_enable_code_constraints(
+    tmp_path: Path, monkeypatch
+) -> None:
+    cases = [
+        {"case_id": "case-001", "source": {"repo_url": "repo", "base_sha": "a" * 40}},
+        {"case_id": "case-002", "source": {"repo_url": "repo", "base_sha": "b" * 40}},
+    ]
+    observed: list[tuple[str, str, bool]] = []
+
+    @contextmanager
+    def fake_snapshot(_repo_url: str, _base_sha: str):
+        yield tmp_path
+
+    def fake_run_case(
+        raw_case: dict,
+        *,
+        mode: str,
+        output_dir: Path,
+        provider,
+        repo_root: Path,
+        enable_code_derived_constraints: bool = False,
+    ) -> None:
+        observed.append((raw_case["case_id"], mode, enable_code_derived_constraints))
+        output_dir.mkdir(parents=True)
+        for artifact in sessions_module.SESSION_ARTIFACTS:
+            path = output_dir / artifact
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        sessions_module,
+        "load_validated_cases",
+        lambda _manifest: [SimpleNamespace(model_dump=lambda mode, item=item: item) for item in cases],
+    )
+    monkeypatch.setattr(sessions_module, "repository_snapshot", fake_snapshot)
+    monkeypatch.setattr(sessions_module, "DeepSeekProvider", lambda model: SimpleNamespace(name=model))
+    monkeypatch.setattr(
+        sessions_module,
+        "resolve_evaluation_input_levels",
+        lambda *_args, **_kwargs: ("L2", "L2"),
+    )
+    monkeypatch.setattr(sessions_module, "_run_case", fake_run_case)
+
+    generate_requirement_sessions(
+        tmp_path / "manifest.jsonl",
+        tmp_path / "sessions",
+        case_ids={"case-002"},
+        enable_code_derived_constraints=True,
+    )
+
+    assert observed == [
+        ("case-002", "diff_only", True),
+        ("case-002", "requirement_diff", True),
+    ]
 
 
 def test_session_generation_records_one_failed_arm_and_continues_batch(

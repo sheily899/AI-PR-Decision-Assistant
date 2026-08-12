@@ -303,6 +303,10 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 0.000 是可比较的输出结构基线：Requirement Interpreter 尚未产出引用 `EV-HUNK-*` 的代码派生约束；
 Inferred Constraint Precision 在没有预测时必须显示为未评分，而非 0。
 
+候选 two-channel few-shot Requirement Interpreter 必须保持 feature flag 默认关闭；其局部 A/B 的固定案例、
+指标和止损条件见 `docs/phase2-few-shot-ablation-protocol.md`。在该局部实验达到预注册门槛前，不得改变
+默认 Agent 路径或重新生成全量 n=11/n=23 session。
+
 核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 
 长期 North Star 仍是：在理解准确率不下降的前提下，将 Reviewer 达到可开始 Review 状态的时间降低至少 30%。未完成真实 Reviewer 的 counterbalanced 实验前，不得对外宣称已达成。

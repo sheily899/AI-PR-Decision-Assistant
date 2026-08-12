@@ -68,10 +68,23 @@ def resolve_evaluation_input_levels(
 
 
 def generate_requirement_sessions(
-    manifest_path: Path, sessions_root: Path, *, model: str = "deepseek-v4-flash"
+    manifest_path: Path,
+    sessions_root: Path,
+    *,
+    model: str = "deepseek-v4-flash",
+    case_ids: set[str] | None = None,
+    enable_code_derived_constraints: bool = False,
 ) -> list[Path]:
     """Generate local, schema-validated Agent Sessions for the core ablation."""
     cases = [case.model_dump(mode="json") for case in load_validated_cases(manifest_path)]
+    if case_ids is not None:
+        cases = [case for case in cases if case["case_id"] in case_ids]
+        unknown_case_ids = case_ids - {case["case_id"] for case in cases}
+        if unknown_case_ids:
+            raise ValueError(
+                "Requested case IDs are absent from the validated manifest: "
+                + ", ".join(sorted(unknown_case_ids))
+            )
     outputs: list[Path] = []
     failed_cases: list[dict[str, str]] = []
     input_level_comparisons: list[dict[str, str | bool]] = []
@@ -148,6 +161,7 @@ def generate_requirement_sessions(
                             output_dir=output,
                             provider=DeepSeekProvider(model=model),
                             repo_root=repo_root,
+                            enable_code_derived_constraints=enable_code_derived_constraints,
                         )
                     except (OSError, RuntimeError, ValueError, TypeError) as error:
                         # Continue with every remaining evaluation arm.
@@ -242,6 +256,7 @@ def _run_case(
     output_dir: Path,
     provider: ModelProvider,
     repo_root: Path,
+    enable_code_derived_constraints: bool = False,
 ) -> None:
     source_input_level, effective_input_level = resolve_evaluation_input_levels(case, mode=mode)
     supplied_requirement = case["input"]["requirement"]
@@ -251,10 +266,14 @@ def _run_case(
         else "No authored requirement was supplied. Infer only cautious change intent from the Diff."
     )
     source_id = "EV-REQ-INPUT" if mode == "requirement_diff" else "EV-DIFF-ONLY-INPUT"
-    requirement = RequirementInterpreter(provider=provider).run(
+    requirement = RequirementInterpreter(
+        provider=provider,
+        enable_code_derived_constraints=enable_code_derived_constraints,
+    ).run(
         input_level="L1" if effective_input_level == "L1" else "L2",
         requirement_text=requirement_text,
         source_evidence_id=source_id,
+        patch=case["input"]["patch"] if enable_code_derived_constraints else None,
     )
     if requirement.requirement_set is None:
         raise RuntimeError(f"{case['case_id']}:{mode}: requirement agent degraded")

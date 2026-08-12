@@ -190,6 +190,117 @@ def test_iso_25010_checklist_is_disabled_by_default_even_with_a_diff_summary() -
     assert [event.action for event in result.trace] == ["final"]
 
 
+def test_code_derived_constraint_pass_is_opt_in_and_cites_only_diff_evidence() -> None:
+    provider = FakeProvider(
+        [
+            final_action(
+                basis="inferred",
+                source_id="REQ-SOURCE-001",
+                value="The CLI must format option defaults safely.",
+            ),
+            {
+                "action": "final",
+                "result": {
+                    "points": [
+                        {
+                            "requirement_id": "REQ-CODE-001",
+                            "statement": {
+                                "value": "Only string empty defaults are rendered as quoted empty values.",
+                                "confidence": 0.83,
+                                "basis": "inferred",
+                                "evidence_ids": ["EV-HUNK-001"],
+                            },
+                            "acceptance_criteria": [
+                                {
+                                    "given": "a non-string default object",
+                                    "when": "help text is formatted",
+                                    "then": "custom equality with an empty string is not invoked",
+                                }
+                            ],
+                            "inference_reason": "The selected hunk adds a string type guard before the empty-string comparison.",
+                        }
+                    ]
+                },
+                "reason": "The Diff supports one distinct code-derived constraint.",
+            },
+        ]
+    )
+
+    result = RequirementInterpreter(
+        provider=provider,
+        enable_code_derived_constraints=True,
+    ).run(
+        input_level="L2",
+        requirement_text="Format CLI option defaults safely.",
+        source_evidence_id="REQ-SOURCE-001",
+        patch=(
+            "diff --git a/core.py b/core.py\n--- a/core.py\n+++ b/core.py\n"
+            "@@ -1 +1 @@\n-old\n+if isinstance(default_value, str) and default_value == \"\":\n"
+        ),
+    )
+
+    assert result.status == "completed"
+    assert result.requirement_set is not None
+    assert len(result.requirement_set.points) == 2
+    code_point = result.requirement_set.points[1]
+    assert code_point.statement.evidence_ids == ["EV-HUNK-001"]
+    assert code_point.inference_reason is not None
+    assert len(provider.contexts) == 2
+
+
+def test_code_derived_constraint_pass_rejects_requirement_evidence() -> None:
+    provider = FakeProvider(
+        [
+            final_action(
+                basis="inferred",
+                source_id="REQ-SOURCE-001",
+                value="The CLI must format option defaults safely.",
+            ),
+            {
+                "action": "final",
+                "result": {
+                    "points": [
+                        {
+                            "requirement_id": "REQ-CODE-001",
+                            "statement": {
+                                "value": "An invalid code constraint.",
+                                "confidence": 0.83,
+                                "basis": "inferred",
+                                "evidence_ids": ["REQ-SOURCE-001"],
+                            },
+                            "acceptance_criteria": [
+                                {"given": "x", "when": "y", "then": "z"}
+                            ],
+                            "inference_reason": "Incorrect evidence source.",
+                        }
+                    ]
+                },
+                "reason": "Attempt a requirement-evidence constraint.",
+            },
+            {
+                "action": "final",
+                "result": {"points": []},
+                "reason": "No Diff-only constraint remains after the evidence correction.",
+            },
+        ]
+    )
+
+    result = RequirementInterpreter(
+        provider=provider,
+        enable_code_derived_constraints=True,
+    ).run(
+        input_level="L2",
+        requirement_text="Format CLI option defaults safely.",
+        source_evidence_id="REQ-SOURCE-001",
+        patch="diff --git a/core.py b/core.py\n--- a/core.py\n+++ b/core.py\n@@ -1 +1 @@\n-old\n+new\n",
+    )
+
+    assert result.status == "completed"
+    assert result.requirement_set is not None
+    assert len(result.requirement_set.points) == 1
+    assert result.requirement_set.points[0].statement.evidence_ids == ["REQ-SOURCE-001"]
+
+
 def test_model_can_choose_different_action_sequences_for_two_cases() -> None:
     high_risk = RequirementInterpreter(
         provider=FakeProvider(

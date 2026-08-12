@@ -35,6 +35,8 @@ def main() -> int:
     generate.add_argument(
         "--model", choices=["deepseek-v4-flash", "deepseek-v4-pro"], default="deepseek-v4-flash"
     )
+    generate.add_argument("--case-id", action="append", dest="case_ids")
+    generate.add_argument("--enable-code-derived-constraints", action="store_true")
     run.add_argument(
         "--markdown-output",
         type=Path,
@@ -54,7 +56,11 @@ def main() -> int:
 
     if args.command == "generate-sessions":
         for output in generate_requirement_sessions(
-            args.manifest, args.sessions_root, model=args.model
+            args.manifest,
+            args.sessions_root,
+            model=args.model,
+            case_ids=set(args.case_ids) if args.case_ids else None,
+            enable_code_derived_constraints=args.enable_code_derived_constraints,
         ):
             print(output)
         return 0
