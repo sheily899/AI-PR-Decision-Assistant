@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from pr_decision.api import app
+from pr_decision.api import _task_response, app
 from pr_decision.model_provider import FakeProvider
-from pr_decision.review_service import ReviewTaskService
+from pr_decision.review_service import ReviewTaskService, ReviewTaskSnapshot
 
 CLIENT = TestClient(app)
 VALID_PATCH = """diff --git a/service.py b/service.py
@@ -18,6 +18,20 @@ index 1111111..2222222 100644
      return None
 """
 FIXTURE_REPO = Path(__file__).parent / "fixtures" / "code_repo"
+
+
+def test_task_response_hides_internal_confidence_gate_from_reviewers() -> None:
+    response = _task_response(
+        ReviewTaskSnapshot(
+            review_id="review-1",
+            status="conservative_degradation",
+            input_level="L2",
+            limitations=["confidence_below_0.60"],
+        )
+    )
+
+    assert response.limitations == ["候选结论的置信度不足，因此未列入重点确认项。"]
+    assert "confidence_below_0.60" not in " ".join(response.limitations)
 
 
 def _scripted_provider() -> FakeProvider:

@@ -475,7 +475,19 @@ def _review_service() -> ReviewTaskService:
 
 
 def _task_response(snapshot: ReviewTaskSnapshot) -> ReviewTaskResponse:
-    return ReviewTaskResponse.model_validate(snapshot.model_dump())
+    response = snapshot.model_dump()
+    response["limitations"] = [
+        _reviewer_limitation(item) for item in snapshot.limitations
+    ]
+    return ReviewTaskResponse.model_validate(response)
+
+
+def _reviewer_limitation(value: str) -> str:
+    """Translate internal quality-gate reasons at the browser boundary only."""
+    return {
+        "confidence_below_0.60": "候选结论的置信度不足，因此未列入重点确认项。",
+        "counter_evidence_failed": "存在需要进一步核实的反向证据，因此未列入重点确认项。",
+    }.get(value, value)
 
 
 def _detail_response(
