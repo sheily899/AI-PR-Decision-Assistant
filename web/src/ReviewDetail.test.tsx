@@ -2,7 +2,7 @@
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ReviewDetail } from "./ReviewDetail";
+import { Detail, ReviewDetail } from "./ReviewDetail";
 
 const completedDetail = {
   reviewId: "review-1", status: "complete", inputLevel: "L1", limitations: [], briefAvailable: true,
@@ -23,22 +23,29 @@ describe("ReviewDetail", () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(completedDetail), { status: 200 }));
     render(<ReviewDetail reviewId="review-1" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("审阅决策简报")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "审阅结果" })).toBeInTheDocument();
     expect(screen.getByText("Only administrators may refund.")).toBeInTheDocument();
-    expect(screen.getByText("安全等级：高")).toBeInTheDocument();
-    expect(screen.getByText("代码派生约束")).toBeInTheDocument();
+    expect(screen.getByText("安全风险：高")).toBeInTheDocument();
+    expect(screen.getByText("代码行为提示")).toBeInTheDocument();
     expect(screen.getByText("The helper returns bytes.")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /service\.py:2/ })[0]);
-    expect(screen.getByRole("dialog", { name: "代码证据" })).toHaveTextContent("return order.refund()");
+    expect(screen.getByRole("dialog", { name: "代码片段" })).toHaveTextContent("return order.refund()");
+  });
+
+  it("hides technical trace and non-applicable security metadata in a public replay", () => {
+    render(<ReviewDetail reviewId="replay-1" replayDetail={{ ...completedDetail, focus: [{ ...completedDetail.focus[0], securitySeverity: "not_applicable" }] } as Detail} onBack={vi.fn()} />);
+
+    expect(screen.queryByText("分析轨迹")).not.toBeInTheDocument();
+    expect(screen.queryByText(/安全风险/)).not.toBeInTheDocument();
   });
 
   it("discloses a conservative degradation instead of rendering a successful conclusion", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...completedDetail, status: "conservative_degradation", briefAvailable: false, limitations: ["A required artifact could not be validated."], requirements: [], mapping: { claims: [], evidence: [], coverageStatus: null, omittedFiles: [] }, focus: [], trace: [] }), { status: 200 }));
     render(<ReviewDetail reviewId="review-2" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("审阅输出已按限制收敛")).toBeInTheDocument();
+    expect(await screen.findByText("结果存在限制")).toBeInTheDocument();
     expect(screen.getByText("A required artifact could not be validated.")).toBeInTheDocument();
-    expect(screen.queryByText("优先审阅问题")).not.toBeInTheDocument();
+    expect(screen.queryByText("建议重点确认")).not.toBeInTheDocument();
   });
 
   it("shows a safe failure state when the local analysis fails", async () => {

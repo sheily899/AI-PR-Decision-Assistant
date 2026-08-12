@@ -41,3 +41,16 @@ body, .app-shell, .detail-shell { background: var(--canvas); color: var(--ink); 
 .status-complete { color: #305a3d; border-color: #a9c2aa; }.status-failed { color: #813e2f; border-color: #d9aaa0; }.status-conservative_degradation { color: #75531e; border-color: #d5bf93; }.review-question { border-left-color: #b88942; }
 .input-footer { color: var(--ink-muted); }.input-footer, .source-card, .experimental-option { border-color: var(--border); }.provider-unavailable { color: #776d60; }.provider-unavailable span { color: #8b6730; }.experimental-option span { color: var(--ink-muted); }
 .evidence-drawer { background: #fffaf0; border-color: #cfc1a9; box-shadow: -16px 0 40px rgb(72 57 34 / 12%); }.drawer-header button { color: var(--ink); border-color: #cfc1a9; background: #f8eedb; }.evidence-drawer pre, .code-input { color: #3b3225; background: #f6ecd8; border-color: #d5c4a6; }
+
+/* Form fields are a third, light layer—not code blocks. */
+input:not([type="radio"]):not([type="checkbox"]), textarea, select { color: var(--ink); background: #fffdf8; border-color: #d6c8b0; }
+input::placeholder, textarea::placeholder { color: #9a8e7d; opacity: 1; }
+input:focus, textarea:focus, select:focus { border-color: #9a7132; box-shadow: 0 0 0 3px rgb(154 113 50 / 14%); }
+label, legend { color: #453c31; }.optional { color: #887963; }.required { color: #9a7132; }
+.code-input { background: #f6ecd8; color: #3b3225; }
+.page-header h1, .detail-header h1 { font-size: clamp(2.1rem, 3.2vw, 3.1rem); line-height: 1.12; letter-spacing: -.04em; }
+.page-header .lede, .detail-header .lede { font-size: 1rem; line-height: 1.65; }
+.panel h2, .result-heading h2 { font-size: 1.15rem; line-height: 1.35; }.panel-heading p:not(.section-index), .result-heading p:not(.section-index) { font-size: .875rem; }
+.section-index { display: none; }.result-heading { grid-template-columns: 1fr; gap: 0; margin-bottom: 1rem; }
+.panel { border-radius: 10px; }.requirement-card, .mapping-claim, .focus-card, .constraint-card { border-radius: 8px; }
+.sidebar .nav-item.active { background: #e9dcc0; color: #3e301c; }.sidebar .nav-item.muted { color: #847866; }

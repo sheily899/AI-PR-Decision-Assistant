@@ -44,5 +44,5 @@ describe("App", () => {
     const user = userEvent.setup(); vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(L3_PREFLIGHT), { status: 200 })); render(<App />);
     await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH); await user.click(screen.getByRole("button", { name: "检查输入就绪度" })); expect(await screen.findByRole("button", { name: "开始分析" })).toBeEnabled(); await user.click(screen.getByRole("button", { name: /添加来源/ })); await user.type(screen.getByRole("textbox", { name: "内容" }), "退款授权要求"); expect(screen.getByRole("button", { name: "开始分析" })).toBeDisabled();
   });
-  it("公开回放不调用本地 API", async () => { window.location.hash = "replay/case-001"; const fetchMock = vi.spyOn(window, "fetch"); render(<App />); expect(await screen.findByText(/公开回放/)).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "审阅决策简报" })).toBeInTheDocument(); expect(fetchMock).not.toHaveBeenCalled(); });
+  it("公开回放不调用本地 API", async () => { window.location.hash = "replay/case-001"; const fetchMock = vi.spyOn(window, "fetch"); render(<App />); expect(await screen.findByText("示例结果")).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "审阅结果" })).toBeInTheDocument(); expect(fetchMock).not.toHaveBeenCalled(); });
 });

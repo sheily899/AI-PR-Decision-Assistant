@@ -73,9 +73,9 @@ Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3
 | 新建 Review | PR 基本信息、可添加的需求来源卡片、Diff 粘贴/`.patch` 上传、可选本地仓库路径、输入就绪度 | L1/L2/L3 可继续；L0 阻断并给出可修正原因 |
 | Review 详情 | 分析阶段时间线；完成后展示概览、需求理解、代码映射、Review Focus、分析过程和导出 | queued/running、needs_input、complete、conservative_degradation、failed |
 
-结果页面面向 Reviewer 决策，而不是 JSON 调试：需求点显示来源与 `explicit`/`inferred`；代码映射显示文件、行号、Diff 片段和 Evidence；每个 Review Focus 必须分开显示审查优先级与条件性安全严重度、Reviewer Question、反证和限制。`tool-trace.jsonl` 先转为可读阶段/工具事件表，再允许技术用户下载原始产物。点击 Evidence 在只读 Diff 抽屉中定位片段；页面不渲染或执行输入、模型输出或仓库中的任何 HTML/代码。
+结果页面面向 Reviewer 决策，而不是 JSON 调试：需求点显示来源与 `explicit`/`inferred`；代码映射显示文件、行号、Diff 片段和 Evidence；每个 Review Focus 必须分开显示审查优先级与条件性安全严重度、Reviewer Question、反证和限制。`tool-trace.jsonl` 先转为可读阶段/工具事件表，再允许技术用户下载原始产物。点击 Evidence 在只读 Diff 抽屉中定位片段；页面不渲染或执行输入、模型输出或仓库中的任何 HTML/代码。公共回放默认隐藏输入等级、内部运行轨迹、Schema/修复状态和“不适用”的安全标签，只保留能帮助理解审阅结论的内容。
 
-视觉设计采用克制的暖纸张工作台：奶黄/米白作为阅读表面、深墨色作为正文、低饱和棕金作为操作强调色；仅代码与 Diff 区域使用深色等宽底，以保持代码层级。不得采用通用聊天框、夸张渐变、过度圆角或以颜色单独表达风险状态；桌面端使用主内容与证据抽屉，窄屏改为全屏抽屉，并保持键盘可访问、状态文字和足够对比度。
+视觉设计采用克制的暖纸张工作台：奶黄/米白作为阅读表面、深墨色作为正文、低饱和棕金作为操作强调色；表单、卡片、代码与 Diff 都使用浅暖色分层，以等宽字体、边框和留白区分代码，而非大面积深色底。不得采用通用聊天框、夸张渐变、过度圆角或以颜色单独表达风险状态；桌面端使用主内容与证据抽屉，窄屏改为全屏抽屉，并保持键盘可访问、状态文字和足够对比度。
 
 面向用户的固定界面文案、状态与确定性 `brief.md` 模板使用中文；模型生成的需求、映射、风险 claim 与原始 Evidence 保持其原文，不进行机器翻译，以免破坏可审计的语义与来源对应关系。
 
@@ -320,7 +320,7 @@ Inferred Constraint Precision 在没有预测时必须显示为未评分，而�
 
 Public Replay 仅发布经过筛选的公开 fixture 与预计算的、只读的 Decision Brief；它复用结果工作台的
 展示层，但不得调用 `/api`、远程模型、Local Provider 或本地仓库，也不得接受用户 Diff、需求文本或
-API Key。Replay 页必须明确标识为 `PUBLIC REPLAY`，并链接到公开 PR 来源。部署 workflow 必须在
+API Key。Replay 页以“示例结果”标识，并链接到公开 PR 来源；不得以内部输入等级、运行轨迹或原始产物状态干扰阅读。部署 workflow 必须在
 GitHub Pages 上构建静态 `web/dist`，不注入模型密钥；浏览器回归至少验证 Replay 能展示 Evidence、
 能打开代码片段且不产生 `/api/*` 请求。真实分析入口只保留在本地 Workbench。
 
