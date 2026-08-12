@@ -39,12 +39,13 @@ describe("ReviewDetail", () => {
     expect(screen.queryByText(/安全风险/)).not.toBeInTheDocument();
   });
 
-  it("uses concise Chinese labels for the processing record", async () => {
+  it("does not expose raw processing records in the reviewer-facing workspace", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(completedDetail), { status: 200 }));
     render(<ReviewDetail reviewId="review-1" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("已完成：生成审阅结果")).toBeInTheDocument();
-    expect(screen.queryByText("已完成一部分分析")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "审阅结果" })).toBeInTheDocument();
+    expect(screen.queryByText("处理记录")).not.toBeInTheDocument();
+    expect(screen.queryByText("Mapped the changed function.")).not.toBeInTheDocument();
   });
 
   it("discloses a conservative degradation instead of rendering a successful conclusion", async () => {

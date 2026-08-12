@@ -60,7 +60,7 @@ Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3
   → 需求理解：提取可验证需求点和信息缺口
   → 代码映射：关联 Diff/代码证据与受限工具观察
   → 风险综合：生成 Reviewer 应优先验证的问题与反证
-  → 结果工作台：查看 Brief、证据定位、限制、可读 Trace，并导出报告
+  → 结果工作台：查看 Brief、证据定位、限制，并导出报告
 ```
 
 ### 3.4 Review 工作台信息架构
@@ -71,7 +71,7 @@ Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3
 |---|---|---|
 | Review 列表 | 本地历史任务、标题、创建时间、输入等级、状态和最高关注优先级；新建入口 | 空列表、草稿、分析中、完成、保守降级、失败 |
 | 新建 Review | PR 基本信息、可添加的需求来源卡片、Diff 粘贴/`.patch` 上传、可选本地仓库路径、输入就绪度 | L1/L2/L3 可继续；L0 阻断并给出可修正原因 |
-| Review 详情 | 分析阶段时间线；完成后展示概览、需求理解、代码映射、Review Focus、分析过程和导出 | queued/running、needs_input、complete、conservative_degradation、failed |
+| Review 详情 | 分析阶段时间线；完成后展示概览、需求理解、代码映射、Review Focus 和导出 | queued/running、needs_input、complete、conservative_degradation、failed |
 
 结果页面面向 Reviewer 决策，而不是 JSON 调试：需求点显示来源与 `explicit`/`inferred`；代码映射显示文件、行号、Diff 片段和 Evidence；每个 Review Focus 必须分开显示审查优先级与条件性安全严重度、Reviewer Question、反证和限制。`tool-trace.jsonl` 先转为可读阶段/工具事件表，再允许技术用户下载原始产物。点击 Evidence 在只读 Diff 抽屉中定位片段；页面不渲染或执行输入、模型输出或仓库中的任何 HTML/代码。公共回放默认隐藏输入等级、内部运行轨迹、Schema/修复状态和“不适用”的安全标签，只保留能帮助理解审阅结论的内容。
 
