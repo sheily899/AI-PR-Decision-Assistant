@@ -21,3 +21,11 @@ test("新建审阅的标题说明使用完整内容宽度", async ({ page }) => 
   await page.goto("/");
   await expect(page.locator(".panel-heading").first()).toHaveCSS("display", "block");
 });
+
+test("公开示例库使用独立的浅色目录布局", async ({ page }) => {
+  await page.goto("/#replay");
+  await expect(page.getByRole("heading", { name: "审阅示例库" })).toBeVisible();
+  await expect(page.locator(".replay-entry")).toHaveCount(1);
+  await expect(page.locator(".replay-entry")).toHaveCSS("background-color", "rgb(255, 250, 240)");
+  await expect(page.getByRole("link", { name: "查看示例" })).toHaveCSS("background-color", "rgb(117, 83, 30)");
+});
