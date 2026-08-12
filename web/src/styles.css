@@ -54,3 +54,12 @@ label, legend { color: #453c31; }.optional { color: #887963; }.required { color:
 .section-index { display: none; }.result-heading { grid-template-columns: 1fr; gap: 0; margin-bottom: 1rem; }
 .panel { border-radius: 10px; }.requirement-card, .mapping-claim, .focus-card, .constraint-card { border-radius: 8px; }
 .sidebar .nav-item.active { background: #e9dcc0; color: #3e301c; }.sidebar .nav-item.muted { color: #847866; }
+
+/* A hidden index must not leave a narrow grid column for Chinese headings. */
+.panel-heading { display: block; min-width: 0; }
+.panel-heading > div { min-width: 0; }
+.panel-heading h2, .panel-heading p { overflow-wrap: break-word; }
+.source-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 1rem; }
+
+/* Evidence context is supporting text, not a second coloured callout. */
+.counter-evidence { margin: 1.25rem 0 0 !important; padding: .875rem 0 0; background: transparent !important; border-top: 1px solid var(--border); }

@@ -9,9 +9,15 @@ test("公开回放展示预计算的中文决策简报且不请求 API", async (
   await expect(page.locator(".timeline-panel")).toHaveCount(0);
   await expect(page.locator(".requirement-card")).toHaveCSS("background-color", "rgb(255, 250, 240)");
   await expect(page.locator(".requirement-card h3")).toHaveCSS("color", "rgb(41, 37, 31)");
+  await expect(page.locator(".focus-card .counter-evidence").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByText("分析轨迹")).toHaveCount(0);
   await expect(page.getByText("Do all consumers of color_data")).toBeVisible();
   await page.getByRole("button", { name: /SensorData\.py:15/ }).first().click();
   await expect(page.getByRole("dialog", { name: "代码片段" })).toContainText("b''.join");
   expect(apiRequests).toEqual([]);
+});
+
+test("新建审阅的标题说明使用完整内容宽度", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".panel-heading").first()).toHaveCSS("display", "block");
 });
