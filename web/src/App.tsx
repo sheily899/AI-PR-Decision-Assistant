@@ -1,6 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 
 import { ReviewDetail } from "./ReviewDetail";
+import { REPLAY_CASES, replayCaseFromHash } from "./replayData";
 
 type SourceKind = "prd" | "jira" | "tapd" | "feishu" | "github_issue" | "commit_message";
 type InputLevel = "L0" | "L1" | "L2" | "L3";
@@ -54,15 +55,22 @@ const LEVEL_COPY: Record<InputLevel, { title: string; detail: string }> = {
 
 export function App() {
   const [reviewRoute, setReviewRoute] = useState<string | null>(() => reviewIdFromHash());
+  const [replayRoute, setReplayRoute] = useState(() => replayCaseFromHash());
 
   useEffect(() => {
-    const syncRoute = () => setReviewRoute(reviewIdFromHash());
+    const syncRoute = () => { setReviewRoute(reviewIdFromHash()); setReplayRoute(replayCaseFromHash()); };
     window.addEventListener("hashchange", syncRoute);
     return () => window.removeEventListener("hashchange", syncRoute);
   }, []);
 
   if (reviewRoute) return <ReviewDetail reviewId={reviewRoute} onBack={() => { window.location.hash = "new-review"; }} />;
+  if (replayRoute) return <ReviewDetail reviewId={replayRoute.detail.reviewId} replayDetail={replayRoute.detail} onBack={() => { window.location.hash = "replay"; }} />;
+  if (window.location.hash === "#replay") return <ReplayCatalogue />;
   return <NewReview onReviewCreated={(reviewId) => { window.location.hash = `reviews/${reviewId}`; }} />;
+}
+
+function ReplayCatalogue() {
+  return <main className="detail-shell"><header className="detail-header"><div><p className="eyebrow">PUBLIC REPLAY</p><h1>Auditable review examples</h1><p className="lede">Precomputed public fixtures only. This page never calls a model, reads a local repository, or accepts API keys.</p></div><a className="download-button" href="#new-review">Open local workbench</a></header><section className="result-section"><div className="requirement-grid">{REPLAY_CASES.map((item) => <article className="requirement-card" key={item.id}><div className="card-meta"><span>{item.id}</span><span>public fixture</span></div><h2>{item.title}</h2><p>Read the reviewer-facing decision brief, evidence, and structured trace.</p><p><a className="download-button" href={`#replay/${item.id}`}>Open replay</a></p><p><a className="back-link" href={item.sourceUrl} target="_blank" rel="noreferrer">View source PR</a></p></article>)}</div></section></main>;
 }
 
 function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) => void }) {

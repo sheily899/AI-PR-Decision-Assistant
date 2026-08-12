@@ -314,6 +314,14 @@ Inferred Constraint Precision 在没有预测时必须显示为未评分，而�
 
 核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 
+#### 9.2 Public Replay 与浏览器回归（D8）
+
+Public Replay 仅发布经过筛选的公开 fixture 与预计算的、只读的 Decision Brief；它复用结果工作台的
+展示层，但不得调用 `/api`、远程模型、Local Provider 或本地仓库，也不得接受用户 Diff、需求文本或
+API Key。Replay 页必须明确标识为 `PUBLIC REPLAY`，并链接到公开 PR 来源。部署 workflow 必须在
+GitHub Pages 上构建静态 `web/dist`，不注入模型密钥；浏览器回归至少验证 Replay 能展示 Evidence、
+能打开代码片段且不产生 `/api/*` 请求。真实分析入口只保留在本地 Workbench。
+
 长期 North Star 仍是：在理解准确率不下降的前提下，将 Reviewer 达到可开始 Review 状态的时间降低至少 30%。未完成真实 Reviewer 的 counterbalanced 实验前，不得对外宣称已达成。
 
 ## 10. 技术栈与可扩展边界

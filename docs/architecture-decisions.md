@@ -874,3 +874,22 @@ case-001、case-002、case-004 和 case-008 至少一个 arm 生成了有效 `EV
 schema repair。因而不能将少量正向词法分数归因于该设计，也不能宣称改善了代码语义能力。按预注册
 止损条件，feature flag 保持默认关闭，不重跑 n=11/n=23，且不进行第二轮 prompt 调整。详见
 `docs/phase2-few-shot-ablation-outcome.md`。
+
+### ADR-015：将公开演示限定为预计算、无模型调用的 Replay
+
+**状态：** Accepted
+
+**日期：** 2026-08-12
+
+#### 决策
+
+GitHub Pages 只部署 `web/dist` 中的公开 Replay fixture，复用 `ReviewDetail` 的 reviewer-facing 呈现，
+但通过静态 `replayData` 注入数据，不请求本地 `/api`。Replay 不提供新建任务、Diff 上传、本地仓库路径、
+Provider 或 API Key；真实分析仅保留在本地 Workbench。CI workflow 在部署前运行 Vitest、构建静态产物，
+并用 Playwright 覆盖“打开 Replay、查看 Evidence、没有 `/api` 请求”。
+
+#### 后果
+
+公开访客可以审阅产品的证据链与交互，而不会把公开 Pages 误解为可处理私有代码的 SaaS，或让 API Key/
+本地数据暴露进入发布物。Replay 证明的是可解释的展示与可复现 fixture，不证明在线模型能力或真实
+Reviewer 时间收益。

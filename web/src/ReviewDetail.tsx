@@ -1,24 +1,25 @@
 import { useEffect, useState } from "react";
 
-type TaskStatus = "waiting_input" | "running" | "complete" | "conservative_degradation" | "failed";
+export type TaskStatus = "waiting_input" | "running" | "complete" | "conservative_degradation" | "failed";
 
 interface ClaimView { value: string; confidence: number; basis: string; evidenceIds: string[]; }
 interface EvidenceView { evidenceId: string; filePath: string; lineStart: number; lineEnd: number; source: string; excerpt: string | null; }
 interface FocusView { focusId: string; statement: string; confidence: number; basis: string; evidenceIds: string[]; reviewerQuestion: string; counterEvidence: string[]; reviewStatus: string; attentionPriority: string; securitySeverity: string; }
 interface TraceView { sequence: number; action: string | null; toolName: string | null; reason: string | null; schemaValid: boolean; repairRetry: boolean; policyResult: string; toolResultSummary: string | null; }
 interface CodeDerivedConstraintView { constraintId: string; statement: string; confidence: number; evidenceIds: string[]; rationale: string; }
-interface Detail { reviewId: string; status: TaskStatus; inputLevel: string; limitations: string[]; briefAvailable: boolean; events: Array<{ sequence: number; status: string; phase: string; message: string }>; requirements: Array<{ requirementId: string; statement: string; confidence: number; basis: string; acceptanceCriteria: string[] }>; mapping: { claims: ClaimView[]; evidence: EvidenceView[]; coverageStatus: string | null; omittedFiles: string[] }; focus: FocusView[]; codeDerivedConstraints: CodeDerivedConstraintView[]; trace: TraceView[]; }
+export interface Detail { reviewId: string; status: TaskStatus; inputLevel: string; limitations: string[]; briefAvailable: boolean; events: Array<{ sequence: number; status: string; phase: string; message: string }>; requirements: Array<{ requirementId: string; statement: string; confidence: number; basis: string; acceptanceCriteria: string[] }>; mapping: { claims: ClaimView[]; evidence: EvidenceView[]; coverageStatus: string | null; omittedFiles: string[] }; focus: FocusView[]; codeDerivedConstraints: CodeDerivedConstraintView[]; trace: TraceView[]; }
 
 const PHASE_LABELS: Record<string, string> = {
   queued: "Queued", requirement_interpretation: "Requirement understanding", change_mapping: "Change mapping", risk_synthesis: "Risk synthesis", code_semantic_reconciliation: "Code semantics", complete: "Decision brief", degraded: "Conservative stop", failed: "Analysis unavailable", context_resolution: "Input required",
 };
 
-export function ReviewDetail({ reviewId, onBack }: { reviewId: string; onBack: () => void }) {
-  const [detail, setDetail] = useState<Detail | null>(null);
+export function ReviewDetail({ reviewId, onBack, replayDetail }: { reviewId: string; onBack: () => void; replayDetail?: Detail }) {
+  const [detail, setDetail] = useState<Detail | null>(replayDetail ?? null);
   const [error, setError] = useState<string | null>(null);
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceView | null>(null);
 
   useEffect(() => {
+    if (replayDetail) return;
     if (detail && detail.status !== "running") return;
     let active = true;
     async function load() {
@@ -32,7 +33,7 @@ export function ReviewDetail({ reviewId, onBack }: { reviewId: string; onBack: (
     void load();
     const timer = window.setInterval(() => { void load(); }, 1000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [reviewId, detail?.status]);
+  }, [reviewId, detail?.status, replayDetail]);
 
   if (error) return <main className="detail-shell"><button className="back-link" onClick={onBack}>← New review</button><div className="empty-detail"><h1>Review unavailable</h1><p>{error}</p></div></main>;
   if (!detail) return <main className="detail-shell"><p className="eyebrow">LOCAL REVIEW</p><div className="loading-detail"><span className="status-dot pending" /> Loading the local task…</div></main>;
@@ -41,8 +42,8 @@ export function ReviewDetail({ reviewId, onBack }: { reviewId: string; onBack: (
   const isTerminal = detail.status !== "running";
   return <main className="detail-shell">
     <header className="detail-header">
-      <div><button className="back-link" onClick={onBack}>← New review</button><p className="eyebrow">LOCAL REVIEW · {detail.inputLevel}</p><h1>{isTerminal ? "Review decision brief" : "Analysis in progress"}</h1><p className="lede">{statusCopy(detail.status)} This workbench shows validated artifacts, not raw model JSON.</p></div>
-      <div className="detail-actions">{detail.briefAvailable ? <a className="download-button" href={`/api/reviews/${reviewId}/brief`}>Download Brief ↓</a> : null}<span className={`task-status status-${detail.status}`}>{detail.status.replace("_", " ")}</span></div>
+      <div><button className="back-link" onClick={onBack}>← {replayDetail ? "Replay catalogue" : "New review"}</button><p className="eyebrow">{replayDetail ? "PUBLIC REPLAY" : "LOCAL REVIEW"} · {detail.inputLevel}</p><h1>{isTerminal ? "Review decision brief" : "Analysis in progress"}</h1><p className="lede">{statusCopy(detail.status)} This workbench shows validated artifacts, not raw model JSON.</p></div>
+      <div className="detail-actions">{detail.briefAvailable && !replayDetail ? <a className="download-button" href={`/api/reviews/${reviewId}/brief`}>Download Brief ↓</a> : null}<span className={`task-status status-${detail.status}`}>{detail.status.replace("_", " ")}</span></div>
     </header>
 
     <section className="timeline-panel" aria-label="Analysis progress"><p className="eyebrow">ANALYSIS CHAIN</p><ol className="phase-timeline">{detail.events.map((event) => <li key={event.sequence}><span className={event.status === "running" ? "timeline-dot active" : "timeline-dot"} /><div><strong>{PHASE_LABELS[event.phase] ?? event.phase}</strong><p>{event.message}</p></div></li>)}</ol></section>

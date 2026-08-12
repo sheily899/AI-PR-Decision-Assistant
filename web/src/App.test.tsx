@@ -175,4 +175,15 @@ describe("App", () => {
 
     expect(screen.getByRole("button", { name: "Start review" })).toBeDisabled();
   });
+
+  it("opens a public replay without calling the local API", async () => {
+    window.location.hash = "replay/case-001";
+    const fetchMock = vi.spyOn(window, "fetch");
+
+    render(<App />);
+
+    expect(await screen.findByText(/PUBLIC REPLAY/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Review decision brief" })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

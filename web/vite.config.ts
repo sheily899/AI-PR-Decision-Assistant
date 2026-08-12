@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  base: process.env.GITHUB_ACTIONS ? "/AI-PR-Decision-Assistant/" : "/",
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
@@ -12,5 +13,6 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    exclude: ["e2e/**", "node_modules/**", "dist/**"],
   },
 });

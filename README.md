@@ -16,6 +16,18 @@ ReviewLens 是一个本地优先、证据可追溯的 AI Code Review 工作台�
 
 ## 快速开始
 
+### 公开 Replay（无需 API Key）
+
+GitHub Pages 发布的是只读 Replay：它只包含经筛选的公开 PR fixture 与预计算结果，**不会**调用模型、
+读取本地仓库、接收 Diff 或访问任何 API Key。部署完成后可从仓库的 Pages 地址打开
+`#replay/case-001`；本地开发时可运行 `pnpm dev --dir web` 后访问同一路由。
+
+真实分析仍只在本地 Workbench 中执行，且 Remote Provider 必须在每次运行前由用户明确授权。
+
+仓库已提供 `.github/workflows/deploy-replay.yml`：推送到 `master` 后会运行前端测试、构建
+`web/dist` 并部署至 GitHub Pages。首次启用时，在 GitHub repository Settings → Pages 中把
+Source 设为 **GitHub Actions**；该 workflow 不使用也不需要任何模型或 API Key secret。
+
 ### 1. 安装后端依赖
 
 ```powershell
@@ -57,6 +69,7 @@ pnpm dev --dir web
 | `python -m ruff check .` | 运行 Ruff 检查 |
 | `pnpm test --dir web` | 运行前端测试 |
 | `pnpm build --dir web` | 构建前端 |
+| `pnpm test:e2e --dir web` | 对公开 Replay 执行 Playwright 浏览器回归 |
 | `python scripts/validate_dataset.py datasets/showcase/manifest.jsonl` | 校验冻结 Benchmark 数据集 |
 | `python -m pr_decision.evaluation run --manifest datasets/showcase/manifest.jsonl --ablation requirement --sessions-root storage/evaluation/sessions-pro-toolloop-final-l3 --json-output storage/evaluation/evaluation-report-pro-toolloop-final-l3.json --markdown-output docs/evaluation-report.md` | 以现有 L3/L2 n=11 Session 重评分，不调用模型 |
 
