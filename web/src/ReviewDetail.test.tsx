@@ -52,9 +52,18 @@ describe("ReviewDetail", () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...completedDetail, status: "conservative_degradation", briefAvailable: false, limitations: ["A required artifact could not be validated."], requirements: [], mapping: { claims: [], evidence: [], coverageStatus: null, omittedFiles: [] }, focus: [], trace: [] }), { status: 200 }));
     render(<ReviewDetail reviewId="review-2" onBack={vi.fn()} />);
 
-    expect(await screen.findByText("结果存在限制")).toBeInTheDocument();
+    expect(await screen.findByText("审阅范围与限制")).toBeInTheDocument();
     expect(screen.getByText("A required artifact could not be validated.")).toBeInTheDocument();
     expect(screen.queryByText("建议重点确认")).not.toBeInTheDocument();
+  });
+
+  it("shows reviewer-facing limits without downgrading a completed review", async () => {
+    vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...completedDetail, status: "complete", limitations: ["候选结论的置信度不足，因此未列入重点确认项。"] }), { status: 200 }));
+    render(<ReviewDetail reviewId="review-4" onBack={vi.fn()} />);
+
+    expect(await screen.findByText("审阅范围与限制")).toBeInTheDocument();
+    expect(screen.getByText("候选结论的置信度不足，因此未列入重点确认项。")).toBeInTheDocument();
+    expect(screen.queryByText("结果存在限制")).not.toBeInTheDocument();
   });
 
   it("shows a safe failure state when the local analysis fails", async () => {

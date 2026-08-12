@@ -381,3 +381,106 @@ def test_create_review_redacts_provider_failure_from_task_status(
     assert created.status_code == 202
     assert created.json()["status"] == "failed"
     assert "secret" not in " ".join(created.json()["limitations"])
+
+
+def test_create_review_stays_complete_when_only_risk_limitations_remain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    focus = {
+        "focus_id": "FOCUS-001",
+        "claim": {
+            "value": "The changed refund path may not preserve the administrator check.",
+            "confidence": 0.59,
+            "basis": "inferred",
+            "evidence_ids": ["EV-REQ-INPUT", "EV-HUNK-001"],
+        },
+        "reviewer_question": "Does every entry point validate administrator access?",
+        "counter_evidence": ["No nearby guard was observed."],
+        "review_status": "passed",
+        "attention_priority": "P1",
+        "security_severity": "high",
+    }
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "reason": "The supplied PRD states one explicit requirement.",
+                "result": {
+                    "points": [
+                        {
+                            "requirement_id": "REQ-001",
+                            "statement": {
+                                "value": "Only administrators may refund an order.",
+                                "confidence": 0.9,
+                                "basis": "explicit",
+                                "evidence_ids": ["EV-REQ-INPUT"],
+                            },
+                            "acceptance_criteria": [
+                                {
+                                    "given": "a non-administrator",
+                                    "when": "a refund is requested",
+                                    "then": "the refund is denied",
+                                }
+                            ],
+                        }
+                    ]
+                },
+            },
+            {
+                "action": "final",
+                "reason": "The changed refund function is the relevant implementation.",
+                "result": {
+                    "claims": [
+                        {
+                            "value": "refund now delegates to order.refund.",
+                            "confidence": 0.8,
+                            "basis": "inferred",
+                            "evidence_ids": ["EV-HUNK-001"],
+                        }
+                    ],
+                    "coverage_status": "covered",
+                },
+            },
+            {
+                "action": "final",
+                "reason": "Review focus can be synthesized from the supplied evidence.",
+                "result": {"top_review_focus": [focus]},
+            },
+            {
+                "action": "final",
+                "reason": "No code-derived constraints are required for this scenario.",
+                "result": {"constraints": []},
+            },
+        ]
+    )
+    service = ReviewTaskService(
+        sessions_root=tmp_path,
+        provider_factory=lambda _: provider,
+        run_in_background=False,
+    )
+    monkeypatch.setattr(app.state, "review_service", service, raising=False)
+    client = TestClient(app)
+
+    created = client.post(
+        "/api/reviews",
+        json={
+            "patch": VALID_PATCH,
+            "sources": [
+                {
+                    "kind": "prd",
+                    "title": "Refund authorization",
+                    "body": "Only administrators may refund an order.",
+                }
+            ],
+        },
+    )
+
+    assert created.status_code == 202
+    assert created.json()["status"] == "complete"
+    assert created.json()["limitations"] == ["候选结论的置信度不足，因此未列入重点确认项。"]
+
+    detail = client.get(f"/api/reviews/{created.json()['reviewId']}/detail")
+
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "complete"
+    assert detail.json()["limitations"] == ["候选结论的置信度不足，因此未列入重点确认项。"]

@@ -293,9 +293,9 @@ class ReviewTaskService:
             if limitations:
                 self._update(
                     review_id,
-                    "conservative_degradation",
                     "complete",
-                    "Analysis completed with conservative limitations.",
+                    "complete",
+                    "Analysis completed and retained reviewer-facing limitation notes.",
                     limitations,
                     brief_available=True,
                     session_id=review_id,
