@@ -272,6 +272,25 @@ def test_completed_review_exposes_read_only_detail_artifacts_for_the_workbench(
     assert body["briefAvailable"] is True
 
 
+def test_detail_uses_chinese_acceptance_criterion_connectors(
+    review_client: TestClient,
+) -> None:
+    created = review_client.post(
+        "/api/reviews",
+        json={
+            "patch": VALID_PATCH,
+            "sources": [{"kind": "prd", "body": "Only administrators may refund."}],
+        },
+    )
+
+    detail = review_client.get(f"/api/reviews/{created.json()['reviewId']}/detail")
+
+    assert detail.status_code == 200
+    assert detail.json()["requirements"][0]["acceptanceCriteria"] == [
+        "前提：a non-administrator；当：a refund is requested；则：the refund is denied。"
+    ]
+
+
 def test_create_review_keeps_invalid_input_in_waiting_input_without_calling_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

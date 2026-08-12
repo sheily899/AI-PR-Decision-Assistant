@@ -64,6 +64,14 @@ label, legend { color: #453c31; }.optional { color: #887963; }.required { color:
 /* Evidence context is supporting text, not a second coloured callout. */
 .counter-evidence { margin: 1.25rem 0 0 !important; padding: .875rem 0 0; background: transparent !important; border-top: 1px solid var(--border); }
 
+/* Trace entries must have enough inline room for complete Chinese labels and reasons. */
+.trace-list { display: grid; gap: .75rem; border-top: 0; }
+.trace-row { display: block; min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+.trace-row > div { min-width: 0; }
+.trace-row strong, .trace-row p { overflow-wrap: anywhere; word-break: normal; }
+.trace-row strong { display: block; font-size: .9rem; line-height: 1.45; }
+.trace-row p { max-width: 72ch; font-size: .875rem; line-height: 1.65; }
+
 /* Public replay is a catalogue, not a detail workspace. */
 .replay-catalogue { width: min(1120px, 100%); min-height: 100vh; margin: 0 auto; padding: 4.5rem clamp(1.5rem, 5vw, 4.75rem) 5rem; color: var(--ink); }
 .replay-catalogue-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 2rem; padding-bottom: 2.5rem; border-bottom: 1px solid #cfc1a9; }

@@ -39,6 +39,14 @@ describe("ReviewDetail", () => {
     expect(screen.queryByText(/安全风险/)).not.toBeInTheDocument();
   });
 
+  it("uses concise Chinese labels for the processing record", async () => {
+    vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(completedDetail), { status: 200 }));
+    render(<ReviewDetail reviewId="review-1" onBack={vi.fn()} />);
+
+    expect(await screen.findByText("已完成：生成审阅结果")).toBeInTheDocument();
+    expect(screen.queryByText("已完成一部分分析")).not.toBeInTheDocument();
+  });
+
   it("discloses a conservative degradation instead of rendering a successful conclusion", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...completedDetail, status: "conservative_degradation", briefAvailable: false, limitations: ["A required artifact could not be validated."], requirements: [], mapping: { claims: [], evidence: [], coverageStatus: null, omittedFiles: [] }, focus: [], trace: [] }), { status: 200 }));
     render(<ReviewDetail reviewId="review-2" onBack={vi.fn()} />);

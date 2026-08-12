@@ -499,7 +499,7 @@ def _detail_response(
                 confidence=point.statement.confidence,
                 basis=point.statement.basis,
                 acceptance_criteria=[
-                    f"Given {item.given}; when {item.when}; then {item.then}."
+                    f"前提：{item.given}；当：{item.when}；则：{item.then}。"
                     for item in point.acceptance_criteria
                 ],
             )

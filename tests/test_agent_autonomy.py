@@ -111,3 +111,17 @@ def test_markdown_report_discloses_fake_provider_scope() -> None:
     assert "does not establish local model capability" in markdown
     assert "requirement_interpreter" in markdown
     assert "failure=model_json_invalid" in markdown
+
+
+def test_reviewer_facing_agent_prompts_request_simplified_chinese() -> None:
+    """The local workbench should receive readable Chinese prose, not a UI translation guess."""
+    prompt_root = PROJECT_ROOT / "src" / "pr_decision" / "prompts"
+
+    for filename in (
+        "requirement.md",
+        "change_mapper.md",
+        "risk.md",
+        "requirement_code_constraints.md",
+    ):
+        prompt = (prompt_root / filename).read_text(encoding="utf-8")
+        assert "Simplified Chinese" in prompt
