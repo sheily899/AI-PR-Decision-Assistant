@@ -26,8 +26,8 @@ describe("ReviewDetail", () => {
     expect(await screen.findByRole("heading", { name: "审阅结果" })).toBeInTheDocument();
     expect(screen.getByText("Only administrators may refund.")).toBeInTheDocument();
     expect(screen.getByText("安全风险：高")).toBeInTheDocument();
-    expect(screen.getByText("代码行为提示")).toBeInTheDocument();
-    expect(screen.getByText("The helper returns bytes.")).toBeInTheDocument();
+    expect(screen.queryByText("代码行为提示")).not.toBeInTheDocument();
+    expect(screen.queryByText("The helper returns bytes.")).not.toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /service\.py:2/ })[0]);
     expect(screen.getByRole("dialog", { name: "代码片段" })).toHaveTextContent("return order.refund()");
   });
