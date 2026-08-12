@@ -93,7 +93,9 @@
           "file_path": "aiohttp/web_urldispatcher.py",
           "line_start": 573,
           "line_end": 586,
-          "rationale": "The new follow-symlink branch calls normpath and relative_to on the unresolved path before resolve."
+          "rationale": "The new follow-symlink branch calls normpath and relative_to on the unresolved path before resolve.",
+          "english_equivalent": "When follow_symlinks is enabled, static URL version lookup must normalize the unresolved path and verify that it remains relative to the static root before resolving it.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         },
         {
           "constraint_id": "GT-CDC-002",
@@ -101,7 +103,9 @@
           "file_path": "aiohttp/web_urldispatcher.py",
           "line_start": 645,
           "line_end": 657,
-          "rationale": "The request-path branch mirrors the containment check used by URL generation."
+          "rationale": "The request-path branch mirrors the containment check used by URL generation.",
+          "english_equivalent": "When follow_symlinks is enabled, static request handling must apply the same normalization-and-containment check before resolving a path.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

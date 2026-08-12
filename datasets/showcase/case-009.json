@@ -82,7 +82,9 @@
           "file_path": "src/click/utils.py",
           "line_start": 287,
           "line_end": 301,
-          "rationale": "Pattern matching keeps binary values as binary rather than replacing a falsey value with empty text before newline handling."
+          "rationale": "Pattern matching keeps binary values as binary rather than replacing a falsey value with empty text before newline handling.",
+          "english_equivalent": "echo must preserve bytes and bytearray values, including empty bytes, and append a binary newline when nl is enabled.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         },
         {
           "constraint_id": "GT-CDC-002",
@@ -90,7 +92,9 @@
           "file_path": "tests/test_utils.py",
           "line_start": 98,
           "line_end": 107,
-          "rationale": "The regression test calls click.echo with b'' and asserts that the BytesIO result is b'\\n'."
+          "rationale": "The regression test calls click.echo with b'' and asserts that the BytesIO result is b'\\n'.",
+          "english_equivalent": "Writing an empty bytes message to a binary stream must produce exactly one newline byte sequence and must not raise.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

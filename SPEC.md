@@ -298,6 +298,11 @@ MVP 默认使用 `NoopContextProvider`，不引入 RAG。当前 PR 分析优先�
 其他 Requirement Interpreter 改造，都必须先在这三项可比较的标签契约上预注册局部 A/B；不得用历史
 混合 `Requirement Recall` 或跨语言词法分数宣称语义能力提升。
 
+维护型 n=11 的中文 `code_semantics` 标签已于 2026-08-12 获得人工审核的英文等价文本；原中文、Diff
+证据与初始冻结信息仍被保留。该轨道现在可以报告 Semantic Constraint Recall。其历史 session 的
+0.000 是可比较的输出结构基线：Requirement Interpreter 尚未产出引用 `EV-HUNK-*` 的代码派生约束；
+Inferred Constraint Precision 在没有预测时必须显示为未评分，而非 0。
+
 核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 
 长期 North Star 仍是：在理解准确率不下降的前提下，将 Reviewer 达到可开始 Review 状态的时间降低至少 30%。未完成真实 Reviewer 的 counterbalanced 实验前，不得对外宣称已达成。

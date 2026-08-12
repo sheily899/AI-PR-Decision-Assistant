@@ -18,16 +18,23 @@ The full deterministic outputs are retained in
 `storage/evaluation/phase2-maintenance-baseline.json` and
 `storage/evaluation/phase2-business-baseline.json`.
 
+## Updated reviewed-label baseline (2026-08-12)
+
+The owner reviewed all 16 English-equivalent drafts and accepted them, with one wording revision for
+case-008 / GT-CDC-001. The n=11 saved sessions were then rescored without a provider call:
+
+| Mode | Semantic Constraint Recall | Inferred Constraint Precision | Interpretation |
+|---|---:|---:|---|
+| Diff-only | 0.000 | not scored | No Requirement Interpreter claim cites `EV-HUNK-*`; there is no predicted code-derived constraint. |
+| Requirement+Diff | 0.000 | not scored | Same output-structure limitation. The supplied requirement text did not create an inferred, Diff-cited constraint channel. |
+
+This is now a valid English-label baseline, not a cross-language artifact. It does **not** prove either mode lacks
+general code understanding; it proves that the current Requirement Interpreter output contract produces no scoreable
+code-derived constraints in these saved sessions.
+
 ## Decision gate for the next implementation step
 
-Do **not** run the six-case few-shot A/B yet. There is no comparable frozen reference for its intended target:
-fine-grained code-derived constraints. A positive change in the historical mixed Requirement Recall would not prove
-that few-shot examples improved that target.
-
-Before the A/B, choose exactly one measurement path:
-
-1. Produce and human-review an English-equivalent frozen reference for the existing 16 maintenance constraints; or
-2. design and validate a separate cross-language semantic judge against a human-reviewed sample.
-
-Only after one path is accepted can the candidate prompt be tested on the preselected six cases. This is a measurement
-gate, not a claim that the Agent change failed.
+The measurement gate is now satisfied through owner-reviewed English-equivalent labels. The next permitted step is a
+pre-registered six-case local A/B for a two-channel Requirement Interpreter candidate. It must compare against the
+0.000 / no-prediction baseline above, keep the current Agent as control, and avoid a full n=11 or n=23 regeneration
+unless the local gate is met.

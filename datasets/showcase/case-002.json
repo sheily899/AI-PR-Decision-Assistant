@@ -92,7 +92,9 @@
           "file_path": "src/click/core.py",
           "line_start": 3114,
           "line_end": 3114,
-          "rationale": "新增 isinstance(default_value, str) 守卫后，空字符串分支不再直接对任意对象执行 == \"\"。"
+          "rationale": "新增 isinstance(default_value, str) 守卫后，空字符串分支不再直接对任意对象执行 == \"\"。",
+          "english_equivalent": "When formatting an option default in help text, only a default_value that is both a str and the empty string is rendered as \"\"; a non-string default must not invoke custom equality logic through comparison with an empty string.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

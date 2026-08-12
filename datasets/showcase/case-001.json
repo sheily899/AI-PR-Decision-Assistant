@@ -98,7 +98,9 @@
           "file_path": "SensReader/python/SensorData.py",
           "line_start": 18,
           "line_end": 19,
-          "rationale": "二进制传感器数据应在 Python 3 中使用 bytes 拼接，避免将 bytes 与 str 混用。"
+          "rationale": "二进制传感器数据应在 Python 3 中使用 bytes 拼接，避免将 bytes 与 str 混用。",
+          "english_equivalent": "When loading each sensor frame, color_data and depth_data must be stored as bytes, preserving the byte content read and unpacked from the file.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

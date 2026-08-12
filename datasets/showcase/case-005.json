@@ -81,7 +81,9 @@
           "file_path": "src/click/testing.py",
           "line_start": 99,
           "line_end": 116,
-          "rationale": "The added destructor closes the embedded streams before the shared output object, matching the stated race-protection order."
+          "rationale": "The added destructor closes the embedded streams before the shared output object, matching the stated race-protection order.",
+          "english_equivalent": "StreamMixer finalization must close stderr, then stdout, then the shared output stream, in that order.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

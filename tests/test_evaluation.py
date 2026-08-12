@@ -287,8 +287,9 @@ def test_requirement_ablation_aggregates_capability_metrics_by_mode(tmp_path: Pa
     capabilities = report.aggregate.requirement_capabilities_by_mode["diff_only"]
     assert capabilities.explicit_label_status == "not_labeled"
     assert capabilities.explicit_requirement_recall is None
-    assert capabilities.code_derived_label_status == "not_comparable_language"
-    assert capabilities.semantic_constraint_recall is None
+    assert capabilities.code_derived_label_status == "available"
+    assert capabilities.semantic_constraint_recall is not None
+    assert capabilities.inferred_constraint_precision is None
 
 
 def test_evidence_audit_rejects_unknown_file_and_out_of_hunk_line() -> None:
@@ -449,6 +450,126 @@ def test_requirement_capabilities_marks_missing_or_cross_language_labels_unscore
     assert cross_language.semantic_constraint_recall is None
     assert cross_language.inferred_constraint_precision is None
     assert cross_language.code_derived_label_status == "not_comparable_language"
+
+
+def test_requirement_capabilities_scores_human_reviewed_english_equivalents() -> None:
+    claims = [
+        Claim(
+            value="Click must not depend on Colorama as a Windows dependency or use its ANSI-wrapping helper.",
+            confidence=0.8,
+            basis="inferred",
+            evidence_ids=["EV-HUNK-001"],
+        )
+    ]
+
+    metrics = evaluate_requirement_capabilities(
+        claims,
+        explicit_points=None,
+        code_derived_constraints=[
+            "Click must not depend on Colorama as a Windows dependency or use its ANSI-wrapping helper."
+        ],
+        code_derived_labels_comparable=True,
+    )
+
+    assert metrics.semantic_constraint_recall == 1.0
+    assert metrics.inferred_constraint_precision == 1.0
+    assert metrics.code_derived_label_status == "available"
+
+
+def test_requirement_capabilities_leaves_precision_unscored_when_no_inferred_constraint() -> None:
+    claims = [
+        Claim(
+            value="Only author-provided requirements are available.",
+            confidence=0.8,
+            basis="explicit",
+            evidence_ids=["EV-REQ-INPUT"],
+        )
+    ]
+
+    metrics = evaluate_requirement_capabilities(
+        claims,
+        explicit_points=None,
+        code_derived_constraints=["Click must not depend on Colorama."],
+    )
+
+    assert metrics.semantic_constraint_recall == 0.0
+    assert metrics.inferred_constraint_precision is None
+
+
+def test_runner_uses_reviewed_english_equivalent_instead_of_chinese_constraint() -> None:
+    outputs = SessionOutputs(
+        requirement=RequirementSet(
+            claims=[
+                Claim(
+                    value="No author requirement is available.",
+                    confidence=0.8,
+                    basis="explicit",
+                    evidence_ids=["EV-REQ-INPUT"],
+                )
+            ]
+        ),
+        mapping=MappingResult(
+            claims=[
+                Claim(
+                    value="Click no longer depends on Colorama.",
+                    confidence=0.8,
+                    basis="inferred",
+                    evidence_ids=["EV-REQ-INPUT", "EV-HUNK-001"],
+                )
+            ],
+            evidence=[
+                CodeEvidence(
+                    evidence_id="EV-HUNK-001",
+                    file_path="pyproject.toml",
+                    line_start=1,
+                    line_end=1,
+                    source="diff",
+                    excerpt_hash="sha256:" + "a" * 64,
+                )
+            ],
+            coverage_status="covered",
+        ),
+        risk=RiskAssessment(
+            attention_priority="P2",
+            security_severity="not_applicable",
+        ),
+        metrics=ToolLoopMetrics(
+            structured_action_attempts=1,
+            schema_validation_failures=0,
+            schema_validation_failure_rate=0.0,
+            repair_retries=0,
+            repair_retry_rate=0.0,
+            tool_calls=0,
+        ),
+    )
+    case = {
+        "input": {
+            "patch": (
+                "diff --git a/pyproject.toml b/pyproject.toml\n"
+                "--- a/pyproject.toml\n+++ b/pyproject.toml\n@@ -1 +1 @@\n-Colorama\n+none\n"
+            )
+        },
+        "ground_truth": {
+            "requirement_label_origin": "code_derived",
+            "requirement_points": [],
+            "mapping": [],
+            "review_focus": [],
+            "code_semantics": {
+                "status": "blind_frozen",
+                "annotation_language": "zh",
+                "constraints": [
+                    {
+                        "statement": "Click 不再依赖 Colorama。",
+                        "english_equivalent": "Click must not depend on Colorama.",
+                    }
+                ],
+            },
+        },
+    }
+
+    result = _evaluate(case, "requirement_diff", outputs)
+
+    assert result.requirement_capabilities.code_derived_label_status == "available"
 
 
 def test_one_failed_session_is_recorded_without_aborting_other_runs(tmp_path: Path) -> None:

@@ -859,3 +859,11 @@ Diff-only `0.000`、Requirement+Diff `0.751`，该提升可以被解释为作者
 复核冻结一份与输出语言可比的代码约束参考标签，或单独验证一个跨语言语义 judge；两者都是新的测量
 变更，不能被伪装成 Agent prompt 优化。当前提交只建立边界与可审计报告，不修改 Agent 行为，也不把
 不可归因的改善归于任何单一 prompt 或模型改动。
+
+**后续状态（2026-08-12）：** 产品负责人审核了维护型 n=11 的 16 条英文等价草案，全部接受；
+case-008 / GT-CDC-001 修订为“Click must not depend on Colorama as a Windows dependency or use its
+ANSI-wrapping helper.”。英文等价文本与审核日期被保存为原中文 frozen label 的并列字段，未覆盖原文或
+证据。对已保存 session 的离线重评分显示两种模式均为 Semantic Constraint Recall `0.000`，且
+Inferred Constraint Precision 为未评分：历史 Requirement Interpreter 没有输出带 `EV-HUNK-*` 的代码
+派生约束。这使后续 six-case two-channel few-shot A/B 首次拥有可比较的、零预测基线；仍不得把该基线
+外推为模型总体代码理解能力不足。

@@ -195,6 +195,22 @@ def test_validator_requires_a_language_for_blind_frozen_code_semantics(tmp_path:
         validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 
+def test_validator_accepts_a_human_reviewed_english_equivalent_constraint(tmp_path: Path) -> None:
+    case = json.loads((MANIFEST.parent / "case-008.json").read_text(encoding="utf-8"))
+    constraint = case["ground_truth"]["code_semantics"]["constraints"][0]
+    constraint["english_equivalent"] = (
+        "Click must not depend on Colorama as a Windows dependency or use its "
+        "ANSI-wrapping helper."
+    )
+    constraint["english_equivalent_reviewed_at"] = "2026-08-12"
+    case_path = tmp_path / "case-008.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    report = validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+    assert report.case_ids == ["case-008"]
+
+
 def _single_case_manifest(tmp_path: Path, case: dict, case_path: Path) -> Path:
     import hashlib
 

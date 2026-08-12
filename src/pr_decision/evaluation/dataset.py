@@ -87,6 +87,18 @@ class CodeDerivedConstraintLabel(StrictModel):
     line_start: int = Field(ge=1)
     line_end: int = Field(ge=1)
     rationale: str = Field(min_length=1)
+    english_equivalent: str | None = Field(default=None, min_length=1)
+    english_equivalent_reviewed_at: str | None = Field(
+        default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    )
+
+    @model_validator(mode="after")
+    def require_complete_english_equivalent(self) -> CodeDerivedConstraintLabel:
+        if (self.english_equivalent is None) != (self.english_equivalent_reviewed_at is None):
+            raise ValueError(
+                "English-equivalent code semantics labels require text and a review date together"
+            )
+        return self
 
 
 class CodeSemanticsAnnotation(StrictModel):

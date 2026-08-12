@@ -82,7 +82,9 @@
           "file_path": "pyproject.toml",
           "line_start": 14,
           "line_end": 19,
-          "rationale": "The Windows-only Colorama dependency is removed from the project dependency list."
+          "rationale": "The Windows-only Colorama dependency is removed from the project dependency list.",
+          "english_equivalent": "Click must not depend on Colorama as a Windows dependency or use its ANSI-wrapping helper.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         },
         {
           "constraint_id": "GT-CDC-002",
@@ -90,7 +92,9 @@
           "file_path": "src/click/utils.py",
           "line_start": 321,
           "line_end": 328,
-          "rationale": "The Colorama wrapping branch is removed and the remaining branch delegates stripping to should_strip_ansi."
+          "rationale": "The Colorama wrapping branch is removed and the remaining branch delegates stripping to should_strip_ansi.",
+          "english_equivalent": "echo must strip ANSI output only when the existing stream policy requires it and must no longer wrap Windows streams through Colorama.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

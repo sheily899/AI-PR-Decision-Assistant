@@ -292,12 +292,23 @@ def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
     )
     observed = outputs.metrics
     code_semantics = truth.get("code_semantics", {})
-    code_constraints = (
-        [item["statement"] for item in code_semantics.get("constraints", [])]
+    frozen_constraints = (
+        code_semantics.get("constraints", [])
         if code_semantics.get("status") == "blind_frozen"
+        else []
+    )
+    english_equivalents = [item.get("english_equivalent") for item in frozen_constraints]
+    has_english_equivalents = bool(frozen_constraints) and all(english_equivalents)
+    code_constraints = (
+        [str(item) for item in english_equivalents]
+        if has_english_equivalents
+        else [item["statement"] for item in frozen_constraints]
+        if frozen_constraints
         else None
     )
-    code_labels_comparable = code_semantics.get("annotation_language") in {None, "en"}
+    code_labels_comparable = has_english_equivalents or code_semantics.get(
+        "annotation_language"
+    ) == "en"
     explicit_points = (
         [item["statement"] for item in truth["requirement_points"]]
         if truth.get("requirement_label_origin") == "explicit_input"
@@ -362,6 +373,11 @@ def _aggregate_requirement_capabilities(
     ]
     explicit_available = [item for item in values if item.explicit_label_status == "available"]
     available = [item for item in values if item.code_derived_label_status == "available"]
+    inferred_precision_values = [
+        item.inferred_constraint_precision
+        for item in available
+        if item.inferred_constraint_precision is not None
+    ]
     has_cross_language_labels = any(
         item.code_derived_label_status == "not_comparable_language" for item in values
     )
@@ -376,8 +392,8 @@ def _aggregate_requirement_capabilities(
             else None
         ),
         inferred_constraint_precision=(
-            mean([item.inferred_constraint_precision or 0.0 for item in available])
-            if available
+            mean(inferred_precision_values)
+            if inferred_precision_values
             else None
         ),
         code_derived_label_status=(

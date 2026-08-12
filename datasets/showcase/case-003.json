@@ -81,7 +81,9 @@
           "file_path": "src/click/_termui_impl.py",
           "line_start": 247,
           "line_end": 254,
-          "rationale": "The module-level import is removed and the import appears only under the autowidth branch before terminal-size use."
+          "rationale": "The module-level import is removed and the import appears only under the autowidth branch before terminal-size use.",
+          "english_equivalent": "shutil must be imported only in the progress-rendering paths that need it, preserving lazy-import behavior.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         },
         {
           "constraint_id": "GT-CDC-002",
@@ -89,7 +91,9 @@
           "file_path": "src/click/_termui_impl.py",
           "line_start": 420,
           "line_end": 432,
-          "rationale": "The hunk keeps the empty-command early return before the local import and changes the lookup to shutil.which."
+          "rationale": "The hunk keeps the empty-command early return before the local import and changes the lookup to shutil.which.",
+          "english_equivalent": "Pager command lookup must import and call shutil.which only after establishing that the command is non-empty.",
+          "english_equivalent_reviewed_at": "2026-08-12"
         }
       ],
       "annotation_language": "zh"

@@ -194,14 +194,18 @@ def evaluate_requirement_capabilities(
     semantic_recall = mean(
         [lexical_recall(constraint, inferred_text) for constraint in code_derived_constraints]
     )
-    precision = mean(
-        [
-            max(
-                (lexical_recall(constraint, claim) for constraint in code_derived_constraints),
-                default=0.0,
-            )
-            for claim in inferred_claims
-        ]
+    precision = (
+        mean(
+            [
+                max(
+                    (lexical_recall(constraint, claim) for constraint in code_derived_constraints),
+                    default=0.0,
+                )
+                for claim in inferred_claims
+            ]
+        )
+        if inferred_claims
+        else None
     )
     return RequirementCapabilityMetrics(
         explicit_requirement_recall=explicit_recall,
