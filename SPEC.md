@@ -50,7 +50,7 @@ MVP 不做：
 
 Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3 运行并明确限制需求覆盖判断；缺少可解析 Diff 或存在未解决来源冲突时，系统进入 L0，保留草稿并引导补充，不进入业务判断。Context Resolver 只披露输入完整性和可用能力；某项具体业务规则（例如权限规则）是否缺失，必须由后续 Requirement Interpreter 基于实际输入说明，不得在预检查阶段虚构结论。
 
-本地 FastAPI 负责输入校验、Context Resolver 预检查、受控的 Pipeline 运行、Session 落盘和进度事件；浏览器只调用该本地服务。默认优先使用通过能力探测的本地 `ModelProvider`；远程 Provider 只能在用户对本次运行明确确认将需求/Diff/可选仓库上下文发送至该服务后使用。模型 API Key 只存在于本地服务端环境变量，绝不发送给浏览器、写入 Session 或提交到 Git。
+本地 FastAPI 负责输入校验、Context Resolver 预检查、受控的 Pipeline 运行、Session 落盘和进度事件；浏览器只调用该本地服务。未提交的表单草稿保存在当前浏览器的本机存储中，以便刷新后恢复；草稿不包含 API Key、远程模型授权或分析产物，成功创建任务后自动清除。默认优先使用通过能力探测的本地 `ModelProvider`；远程 Provider 只能在用户对本次运行明确确认将需求/Diff/可选仓库上下文发送至该服务后使用。模型 API Key 只存在于本地服务端环境变量，绝不发送给浏览器、写入 Session 或提交到 Git。
 
 ### 3.3 Reviewer 主流程
 

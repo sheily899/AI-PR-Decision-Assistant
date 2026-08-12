@@ -13,7 +13,7 @@ const VALID_PATCH = `diff --git a/service.py b/service.py
 const L3_PREFLIGHT = { inputLevel: "L3", capabilities: ["summarize_changes"], missingInformation: [], safeRecommendations: [] };
 
 describe("App", () => {
-  beforeEach(() => { vi.restoreAllMocks(); window.location.hash = "new-review"; });
+  beforeEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); window.location.hash = "new-review"; });
   it("仅向本地预检查端点发送用户提供的输入，并展示中文 L3 边界", async () => {
     const user = userEvent.setup(); const fetchMock = vi.spyOn(window, "fetch").mockResolvedValue(new Response(JSON.stringify(L3_PREFLIGHT), { status: 200 })); render(<App />);
     await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH); await user.click(screen.getByRole("button", { name: "检查输入就绪度" }));
@@ -45,4 +45,14 @@ describe("App", () => {
     await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH); await user.click(screen.getByRole("button", { name: "检查输入就绪度" })); expect(await screen.findByRole("button", { name: "开始分析" })).toBeEnabled(); await user.click(screen.getByRole("button", { name: /添加来源/ })); await user.type(screen.getByRole("textbox", { name: "内容" }), "退款授权要求"); expect(screen.getByRole("button", { name: "开始分析" })).toBeDisabled();
   });
   it("公开回放不调用本地 API", async () => { window.location.hash = "replay/case-003"; const fetchMock = vi.spyOn(window, "fetch"); render(<App />); expect(await screen.findByText("示例结果")).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "审阅结果" })).toBeInTheDocument(); expect(fetchMock).not.toHaveBeenCalled(); });
+  it("刷新后恢复未提交的本地草稿，但不恢复远程授权", async () => {
+    const user = userEvent.setup(); const first = render(<App />);
+    await user.type(screen.getByLabelText(/PR 标题/), "订单促销规则");
+    await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH);
+    await user.click(screen.getByRole("checkbox", { name: /我同意将本次审阅输入发送给/i }));
+    first.unmount(); render(<App />);
+    expect(screen.getByLabelText(/PR 标题/)).toHaveValue("订单促销规则");
+    expect(screen.getByLabelText("Unified Diff")).toHaveValue(VALID_PATCH);
+    expect(screen.getByRole("checkbox", { name: /我同意将本次审阅输入发送给/i })).not.toBeChecked();
+  });
 });
