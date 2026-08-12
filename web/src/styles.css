@@ -1,35 +1,5 @@
 @import "tailwindcss";
 
-/* Warm-paper visual system: quiet surfaces, high-contrast ink, dark code only. */
-:root { color: #302b24; background: #f5f0e5; }
-body { background: #f5f0e5; color: #302b24; }
-.app-shell, .detail-shell { background: #f5f0e5; color: #302b24; }
-.sidebar { background: #eae0ca; border-color: #d3c5a9; }
-.brand, .page-header h1, .detail-header h1, h2, h3, label, strong { color: #302b24; }
-.local-note, .lede, .panel-heading p, .empty-source, .privacy-note, .readiness-caption, .result-heading p, .mapping-summary p, .trace-row p, .drawer-empty { color: #6d6255; }
-.eyebrow, .section-index, .optional { color: #87612b; }
-.panel, .readiness-panel, .timeline-panel, .result-section, .progress-panel, .limitation-panel, .requirement-card, .mapping-claim, .constraint-card, .focus-card, .trace-row, .empty-detail, .loading-detail { background: #fffaf0; border-color: #ded2bd; box-shadow: none; }
-.panel:hover, .requirement-card:hover, .mapping-claim:hover, .constraint-card:hover, .focus-card:hover { border-color: #b89761; }
-input, textarea, select { color: #302b24; background: #fffdf8; border-color: #cdbd9e; }
-input:focus, textarea:focus, select:focus { border-color: #8b642d; outline-color: #8b642d; box-shadow: 0 0 0 3px rgb(139 100 45 / 18%); }
-.code-input, .evidence-drawer pre { color: #f8f0df; background: #30291f; border-color: #4a4033; }
-.input-footer, .source-card, .provider-choice { border-color: #ded2bd; }
-.file-button, .download-button, .primary-action { background: #825a25; color: #fffaf0; border-color: #825a25; }
-.file-button:hover, .download-button:hover, .primary-action:hover { background: #674518; border-color: #674518; }
-.secondary-action, .text-button, .remove-button, .back-link { color: #74501f; border-color: #cdbd9e; background: #f8efd9; }
-.secondary-action:hover, .text-button:hover, .remove-button:hover, .back-link:hover { background: #f0dfba; color: #57380f; }
-.server-chip, .task-status, .basis, .level-badge, .card-meta span, .priority, .security-label, .trace-valid, .trace-invalid { border-color: #d3c5a9; background: #f2e5c9; color: #62471f; }
-.status-dot { background: #56805f; }.status-dot.pending { background: #b07524; }.status-dot.neutral { background: #8b8274; }
-.level-l0, .error-message, .trace-invalid { background: #f8e1d7; color: #843d2d; }
-.level-l1, .level-l2, .level-l3, .recommendations { background: #f7edda; }
-.evidence-links button { color: #76501c; border-color: #cdbd9e; background: #f8efd9; }
-.evidence-links button:hover { background: #f0dfba; }
-.mapping-summary { background: #f4ead7; border-color: #ded2bd; }
-.counter-evidence, .trace-result { background: #f4ead7; color: #5f5141; }
-.evidence-drawer { background: #fffaf0; border-color: #d3c5a9; }
-.drawer-header { border-color: #ded2bd; }
-.nav-item.active { background: #f6ecd7; color: #5d3f14; }.nav-item:hover { background: #f5e9d1; }.nav-item.muted { color: #938879; }
-
 :root { color: #e8ecef; background: #101316; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: #101316; }
@@ -53,3 +23,21 @@ label, legend { display: block; color: #cbd4d8; font-size: 13px; font-weight: 60
 .experimental-option { padding-top: 10px; border-top: 1px solid #344149; }.experimental-option span { display: block; color: #84939b; font-size: 11px; }
 .constraint-stack { display: grid; gap: 11px; }.constraint-card { padding: 18px; border: 1px solid #3a535c; border-left: 2px solid #7eabb8; background: #172126; border-radius: 7px; }.constraint-card h3 { margin: 13px 0 10px; color: #ecf0f1; font-size: 15px; line-height: 1.45; }.constraint-card p { color: #aab6bc; font-size: 13px; line-height: 1.55; }
 @media (max-width: 700px) { .detail-shell { padding:30px 16px 48px; }.detail-header { display:grid; }.detail-actions { align-items:flex-start; }.mapping-grid { grid-template-columns:1fr; }.mapping-summary { border-left:0; border-top:2px solid #54727b; }.trace-row { grid-template-columns:28px minmax(0,1fr); }.trace-valid,.trace-invalid { grid-column:2; justify-self:start; }.focus-id { margin-left:0; }.phase-timeline { display:grid; }.evidence-drawer { padding:20px; } }
+
+/* Final light-mode overrides. Keep this last: the legacy dark rules above are structural only. */
+:root { --canvas: #f7f2e8; --surface: #fffaf0; --surface-raised: #fdf6e8; --surface-subtle: #f5ead5; --ink: #29251f; --ink-muted: #625b50; --border: #ded2bd; --accent: #75531e; }
+body, .app-shell, .detail-shell { background: var(--canvas); color: var(--ink); }
+.sidebar { background: #f0e6d2; border-color: var(--border); }
+.brand, .page-header h1, .detail-header h1, .panel h2, .result-heading h2, .readiness-state h2, .progress-panel h2, .limitation-panel h2, .requirement-card h3, .focus-card h3, .constraint-card h3, .phase-timeline strong, .trace-row strong, .drawer-header h2, .empty-detail h1 { color: var(--ink); }
+.page-header, .detail-header { border-color: #cfc1a9; }.eyebrow, .section-index, .trace-sequence { color: var(--accent); }
+.lede, .panel-heading p:not(.section-index), .local-note, .empty-source, .privacy-note, .readiness-caption, .result-heading p:not(.section-index), .readiness-state p, .phase-timeline p, .progress-panel p, .limitation-panel p, .limitation-panel li, .requirement-card p, .mapping-claim p, .focus-card p, .constraint-card p, .trace-row p, .drawer-empty { color: var(--ink-muted); }
+.panel, .readiness-panel, .timeline-panel, .progress-panel, .limitation-panel, .requirement-card, .mapping-claim, .focus-card, .constraint-card, .trace-row, .empty-detail, .loading-detail { background: var(--surface); border-color: var(--border); box-shadow: none; }
+.timeline-panel, .progress-panel, .limitation-panel { background: var(--surface-raised); }
+.mapping-summary, .review-question, .counter-evidence, .trace-row .trace-result { background: var(--surface-subtle); color: #51493d !important; border-color: var(--border); }
+.mapping-summary { border-left-color: #bd9558; }.mapping-summary strong { color: var(--ink); }
+.evidence-links button, .evidence-links span { color: #694b1e; background: #f8edd7; border-color: #d4c3a5; }
+.basis, .priority, .security-label, .task-status, .trace-valid, .trace-invalid, .level-badge, .card-meta span { color: #5d431a; background: #f4e7ca; border-color: #d5bf93; }
+.priority-P0, .priority-P1, .priority-P2 { color: #5d431a; background: #f4e7ca; }.trace-valid { color: #305a3d; background: #e6f0e4; border-color: #a9c2aa; }.trace-invalid { color: #813e2f; background: #fae4db; border-color: #d9aaa0; }
+.status-complete { color: #305a3d; border-color: #a9c2aa; }.status-failed { color: #813e2f; border-color: #d9aaa0; }.status-conservative_degradation { color: #75531e; border-color: #d5bf93; }.review-question { border-left-color: #b88942; }
+.input-footer { color: var(--ink-muted); }.input-footer, .source-card, .experimental-option { border-color: var(--border); }.provider-unavailable { color: #776d60; }.provider-unavailable span { color: #8b6730; }.experimental-option span { color: var(--ink-muted); }
+.evidence-drawer { background: #fffaf0; border-color: #cfc1a9; box-shadow: -16px 0 40px rgb(72 57 34 / 12%); }.drawer-header button { color: var(--ink); border-color: #cfc1a9; background: #f8eedb; }.evidence-drawer pre, .code-input { color: #3b3225; background: #f6ecd8; border-color: #d5c4a6; }
