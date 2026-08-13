@@ -44,7 +44,7 @@
       {
         "evidence_id": "GT-REQ-001",
         "statement": "A retried send request with the same local_id and queue_id must not persist a second logical message.",
-        "atomicity": "pending_independent_review"
+        "atomicity": "atomic"
       }
     ],
     "mapping": [
@@ -73,7 +73,13 @@
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
     ],
-    "requirement_label_origin": "explicit_input"
+    "requirement_label_origin": "explicit_input",
+    "trace_annotation_migration": {
+      "migrated_at": "2026-08-14",
+      "method": "isolated_gt_atomicity_review_v2",
+      "model_outputs_used": false,
+      "session_outputs_used": false
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-12",

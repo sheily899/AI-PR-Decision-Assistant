@@ -2,7 +2,7 @@
 
 日期：2026-08-14
 
-状态：设计、可计算性审计与机械 annotation checkpoint 已完成；尚未冻结原子性/语义对齐，尚未实现评分器或修改 Agent。
+状态：设计、可计算性审计与原子 GT 迁移已完成；尚未冻结新版原子 GT 对应的 prediction-to-GT 语义对齐，尚未实现评分器或修改 Agent。
 
 ## 1. 指标边界
 
@@ -182,20 +182,17 @@ focus_missing | focus_evidence_incomplete
 | 检查项 | 结果 |
 |---|---:|
 | case 总数 | 23 |
-| 所有 GT Requirement 至少被一个 GT Mapping 引用 | 23/23 |
-| 所有 GT Requirement 至少被一个 GT Focus 引用 | 23/23 |
-| 所有 GT Focus 同时引用 GT Requirement 与 GT Code | 23/23 |
-| GT Focus 中不存在悬空 GT Code ID | 23/23 |
-| 含多条 GT Requirement 的 case | 0/23 |
-| 含多条 GT Mapping 的 case | 0/23 |
-| 每个 case 恰好 1 Requirement / 1 Mapping / 1 Focus | 23/23 |
+| 所有 GT Requirement 至少被一个 GT Mapping 引用 | 32/32 |
+| 所有 GT Requirement 至少被一个 GT Focus 引用 | 32/32 |
+| 所有 GT Focus 同时引用 GT Requirement 与 GT Code | 32/32 |
+| GT Focus 中不存在悬空 GT Code ID | 32/32 |
+| 含多条 GT Requirement 的 case | 6/23 |
+| 含多条 GT Mapping 的 case | 6/23 |
+| 每个 case 恰好 1 Requirement / 1 Mapping / 1 Focus | 17/23 |
 
-结论：现有 GT 已经有显式的 `GT-REQ → GT-CODE → GT-Focus` 主链，数据结构不是三张
-互不关联的列表。但它只验证了单链、聚合标签场景，没有覆盖多 requirement、多 mapping、
-多 focus 的真实多对多关系。
-
-当前 `FocusLabel` 没有稳定 focus ID；其身份只能由数组位置隐式表示。正式实现前应增加
-`GT-FOCUS-*`，否则后续插入或重排 focus 会改变关系含义。
+结论：n=23 GT 现有显式、原子化的 `GT-REQ → GT-CODE → GT-Focus` 主链，已覆盖 6 个真实的
+多 requirement / 多 mapping / 多 focus case；`FocusLabel` 已具有稳定 `GT-FOCUS-*` ID。这个
+结构完整性只证明标签关系存在，不证明任一模型预测与这些关系语义一致。
 
 ## 5. 三个 case 的可计算性验证
 
@@ -224,7 +221,7 @@ Diff-only session 只产生低置信度通用占位需求，且没有 Top Focus�
 
 ### 5.2 case-003：L1，促销规则、类型隔离与折扣语义
 
-GT 只有一条复合需求：
+历史 GT 曾只有一条复合需求：
 
 ```text
 predicates + catalogue/order 类型隔离 + discount semantics
@@ -233,16 +230,9 @@ predicates + catalogue/order 类型隔离 + discount semantics
 Requirement+Diff session 将其拆为 `REQ-1`、`REQ-2`、`REQ-3`，并生成三条 mapping 和
 三个 focus。GT mapping 却只标注一个文件位置。
 
-判断：该 case 可以计算“聚合 GT 主链是否至少走通一次”，但不能诚实计算三个子需求各自
-的 E2E Coverage。如果把任意一个子 claim 命中当作整个 GT Requirement 完成，会高估
-Coverage；如果要求三个全部命中，又是在事后为复合 GT 发明判定规则。
-
-正式计算前必须二选一：
-
-1. 将 `GT-REQ-001` 在不参考模型输出的前提下拆为三个原子 GT Requirement，并分别冻结
-   mapping/focus 关系；这是推荐方案；
-2. 保留复合标签，但只报告 case-level `composite_trace_covered`，不得与原子 requirement
-   Coverage 混合聚合。
+现已在不参考模型输出的前提下拆分为三个原子 GT Requirement，并分别冻结为
+`GT-REQ-001/002/003 → GT-CODE-001/002/003 → GT-FOCUS-001/002/003`。因此未来该 case 按
+三个独立业务义务进入 Coverage 分母，不能再将任一子 claim 命中视作整个促销变更完成。
 
 ### 5.3 case-010：L2，审批状态重入与通知
 
@@ -261,15 +251,13 @@ Diff-only 同样只产生通用低置信度占位需求且无 Top Focus，应在
 ### 已确认
 
 - `TraceGroundTruth` 可以复用现有 `requirement_evidence_ids` 和 focus `evidence_ids`；
-- n=23 的 GT 主链 23/23 结构完整，无悬空引用；
+- n=23 的 32 条原子 GT Requirement 均有结构完整、无悬空引用的主链；
 - case-001 与 case-010 能作为单需求正向 fixture；
-- case-003 证明复合 GT 会破坏逐 requirement 的严格解释；
+- case-003、004、009、014、016、023 已作为真实多义务 case 验证原子化关系；
 - Diff-only session 在三个样本中都没有形成 GT 对应 Top Focus，漏斗定义能够表达这种失败。
 
 ### 尚未满足
 
-- GT focus 缺少稳定 ID；
-- 所有 n=23 case 都只有一条聚合 GT requirement，未验证多对多链路；
 - Mapping/Risk 没有保存上游 requirement/mapping ID；
 - 系统输出与 GT 之间没有冻结的语义对齐关系；
 - 当前 lexical matching 只能作为 diagnostic proxy，不能支撑“确定性 E2E”主张。
@@ -278,40 +266,40 @@ Diff-only 同样只产生通用低置信度占位需求且无 Top Focus，应在
 
 正式实现评分器前，应先完成一个独立的 annotation checkpoint：
 
-1. 为 GT focus 增加稳定 ID；
-2. 审计并拆分复合 GT requirements，过程不得查看模型输出；
-3. 冻结每条原子 GT Requirement 的 mapping/focus 关系；
-4. 决定 prediction-to-GT 对齐采用可验证规则还是盲化人工裁决；
-5. 先在 case-001、case-003、case-010 上冻结 alignment fixture；
-6. fixture 通过双人或 owner 二次复核后，再实现指标函数。
+1. 为新版 32 条原子 GT Requirement 重新准备 prediction-to-GT 对齐包；
+2. 决定 prediction-to-GT 对齐采用可验证规则还是盲化人工裁决；
+3. 先在 case-001、case-003、case-010 上冻结新版 alignment fixture；
+4. fixture 通过双人或 owner 二次复核后，再实现指标函数。
 
 在这些关系补齐前，可以展示“结构化 Evidence Link Completeness”，但不能称为
 `End-to-End Trace Coverage`，因为前者只证明链条字段存在，后者要求每一环在语义上正确。
 
 ## 7. Annotation checkpoint 实施结果
 
-2026-08-14 已完成不会引入事后语义判断的机械部分：
+2026-08-14 已完成关系契约与隔离原子性审核：
 
 - `RequirementLabel.atomicity`、`FocusLabel.evidence_id` 与
   `ground_truth.trace_annotation_version` 已加入统一数据契约，并保持旧轨道向后兼容；
-- 业务语义 n=23 已全部启用 trace v1，每个现有 GT Focus 获得稳定 `GT-FOCUS-001`；
+- 业务语义 n=23 已全部启用 trace v1；23 条聚合 requirement 经两阶段隔离审核迁移为 32 条
+  `atomic` requirement，6 个复合 case 均冻结了逐义务的 `GT-REQ → GT-CODE → GT-FOCUS` 关系；
+  每个 case 的 `trace_annotation_migration` 记录本次审核的方法、日期与模型/session 输出均未使用；
 - validator 已强制检查 ID 唯一性、Requirement→Mapping/Focus 可达性，以及 Focus 引用 Mapping
   与 Requirement 的关系一致性；
 - case-001、case-003、case-010 的 Diff-only/Requirement+Diff 共六条 session 已生成
   `docs/trace-alignment-pilot-template.json`，模板绑定三份 artifact 的组合 SHA-256，并只记录现有
-  predicted IDs；
+  predicted IDs；其中 case-003 仍绑定迁移前的聚合 GT 快照；
 - Mapping claim 仍无稳定 ID，模板明确记录 `mapping_claim_ids_available=false`，未使用数组下标伪造
   标识。
 
 尚未完成且不得越界解释的部分：
 
-- 23 条 GT requirement 的 `atomicity` 当前均为 `pending_independent_review`。这是刻意的测量门禁：
-  当前执行者已看过部分模型输出，不能把事后拆分结果包装成 output-blind 冻结标签；
+- 原子 GT 审核并未读取模型输出、session 或已有 prediction-to-GT 对齐结果；旧聚合标签及其试点记录
+  保留为历史审计材料，不能与 32 条原子标签混合计分；
 - 六条 pilot template 的状态均为 `pending_blind_adjudication`，没有 `matched/missed`、mapping support
   或 focus support 结论；
-- 因此当前仍不能计算或发布正式 End-to-End Trace Coverage。下一步必须由未接触对应模型输出的
-  独立标注者先基于需求来源与初始 patch 审核原子性，再对匿名化 session 做语义对齐；若无法满足
-  该隔离条件，应停止在结构完整性报告，而不是降低冻结标准。
+- 因此当前仍不能计算或发布正式 End-to-End Trace Coverage。下一步必须为新版原子 GT 重新生成
+  匿名化对齐包，并由未接触对应模型输出的独立标注者完成语义对齐；若无法满足该隔离条件，应停止在
+  结构完整性报告，而不是降低冻结标准。
 
 ### 7.1 盲化裁决包
 
@@ -321,4 +309,5 @@ fingerprint 均被隐藏，A/B 顺序按固定 seed 随机化。`maintainer-sour
 不得交给裁决者；`gt-atomicity-review.json` 又是另一条隔离轨道，只能由未查看模型输出的 GT 标注者
 填写。回收 validator 要求每个 `BLIND-*` 恰好一份答卷，并拒绝任何不在对应包内的 prediction ID。
 
-当前执行者没有填写任何语义结论。该产物完成的是“可以开始独立标注”的实验基础设施，不是指标结果。
+旧试点的语义结论属于旧聚合标签快照；新版原子对齐开始前必须重新盲化。该迁移完成的是正式原子 GT
+与关系契约，不是 End-to-End Trace Coverage 指标结果。

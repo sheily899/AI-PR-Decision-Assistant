@@ -122,7 +122,7 @@ def test_atomicity_review_uses_only_frozen_gt_and_has_no_prefilled_decision() ->
     )
     rendered = json.dumps(review, ensure_ascii=False)
 
-    assert len(review) == 23
+    assert len(review) == 32
     assert all(item["decision"] is None for item in review)
     assert all(item["proposed_atomic_requirements"] == [] for item in review)
     assert "predicted" not in rendered
@@ -146,7 +146,7 @@ def test_trace_pilot_writer_creates_package_response_and_atomicity_files(tmp_pat
     )
     assert len(package["items"]) == 6
     assert len(responses) == 6
-    assert len(atomicity) == 23
+    assert len(atomicity) == 32
     assert len(source_index) == 6
     assert "case_id" not in json.dumps(package)
     assert "case_id" in json.dumps(source_index)

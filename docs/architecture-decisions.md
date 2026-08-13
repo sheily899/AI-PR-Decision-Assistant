@@ -944,6 +944,38 @@ Risk 或宣称提升 Review 质量。
 能力主张都必须经过独立冻结标签与独立质量评估。当前评估修正到此冻结：不再新增模型改进、
 指标调优或评估轨道，项目后续转入面试材料整理。
 
+### ADR-018：将业务语义 Trace Ground Truth 迁移为原子业务义务
+
+**状态：** Accepted
+**日期：** 2026-08-14
+
+#### 背景
+
+End-to-End Trace Coverage 的分母必须是能独立成立、独立违反、独立验收的 Explicit
+Requirement。业务语义 n=23 最初每个 case 只有一条聚合 requirement；两阶段隔离审核发现
+case-003、004、009、014、016、023 包含多个独立业务义务。若继续以聚合标签计分，任一子义务
+命中就可能被误记为整个 case 的完整链路，或者反过来以事后规则苛责所有子义务。
+
+#### 决策
+
+在不读取模型输出、session 或 prediction-to-GT 对齐结果的前提下，采用“可独立成立、独立违反、
+独立验收才拆分”的标准迁移正式标签：n=23 从 23 条聚合 requirement 改为 32 条 `atomic` Explicit
+Requirements。6 个复合 case 的每条新 requirement 都各自冻结了至少一条 `GT-CODE-*` mapping 和
+一条 `GT-FOCUS-*` review focus；其余 17 个 case 保持单一 requirement，但显式标记为 `atomic`。
+每个 case 的 `trace_annotation_migration` 固化了本次 output-blind 审核的方法、日期以及模型/session
+输出均未使用的边界。
+统一 validator 对 `trace_annotation_version="1"` 强制要求所有 requirement 为 `atomic`，防止未审
+核的复合标签悄然进入正式分母。
+
+旧的 case-001/003/010 盲化对齐试点不被删除，但 case-003 仍绑定旧聚合标签快照。因此该试点仅作为
+盲化流程的历史审计材料，不能用于新版 32 条 requirement 的 Coverage 计分；新版对齐必须重新匿名化。
+
+#### 后果
+
+正式 End-to-End Trace Coverage 仍未发布：缺少新标签快照下的 prediction-to-GT 语义对齐，以及
+上游产物的稳定 relationship IDs。现在能够诚实声明的是 Ground Truth 关系已原子化且通过确定性
+validator；不能从这次标签迁移推断任何模型能力提升或下降。
+
 # ADR-016：暖纸张工作台与中文可读层
 
 **状态：已采纳（2026-08-12）**

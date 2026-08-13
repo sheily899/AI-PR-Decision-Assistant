@@ -320,8 +320,15 @@ Inferred Constraint Precision 在没有预测时必须显示为未评分，而�
 dataset validator 除既有来源、冻结和泄漏检查外，还必须验证：每个 GT Focus 具有稳定且唯一的
 `GT-FOCUS-*` ID；每条 GT Requirement 同时进入至少一个 GT Mapping 与 GT Focus；每个 GT Focus
 引用的 GT Mapping 确实声明支持该 Focus 引用的 GT Requirement。Requirement 标签另记录
-`atomicity`（`atomic`、`composite` 或 `pending_independent_review`），未完成独立原子性审核的标签
-不得进入逐 requirement 的正式 End-to-End Trace Coverage 分母。
+`atomicity`（`atomic`、`composite` 或 `pending_independent_review`）。逐 requirement 的正式
+End-to-End Trace Coverage 分母只接受 `atomic` 标签；`composite` 与
+`pending_independent_review` 仅可用于审核中的数据，不得进入正式分母。
+
+截至 2026-08-14，业务语义 n=23 已在不读取模型或 session 输出的隔离审核后迁移为 32 条
+`atomic` Explicit Requirements；`trace_annotation_migration` 记录该 output-blind 迁移的方法、日期与
+输入边界。每条 requirement 均冻结了至少一条 `GT-CODE-*` 和一条 `GT-FOCUS-*` 关系。此前基于
+23 条聚合 requirement 的三 case 对齐试点属于历史标签快照，不能直接作为 32 条原子 requirement 的
+正式 Coverage 计分依据。
 
 Prediction-to-GT 对齐必须绑定 `requirement.json`、`mapping.json` 与 `risk.json` 的 session
 fingerprint。待裁决模板不得预填语义命中；只有具备独立盲化裁决元数据的记录才可标记为

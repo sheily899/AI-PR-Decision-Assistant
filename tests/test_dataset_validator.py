@@ -43,10 +43,33 @@ def test_business_semantics_manifest_freezes_only_currently_eligible_public_case
         for case in cases
         for focus in case["ground_truth"]["review_focus"]
     )
-    assert all(
-        requirement["atomicity"] == "pending_independent_review"
+    requirements = [
+        requirement
         for case in cases
         for requirement in case["ground_truth"]["requirement_points"]
+    ]
+    assert len(requirements) == 32
+    assert all(requirement["atomicity"] == "atomic" for requirement in requirements)
+    assert all(
+        case["ground_truth"]["trace_annotation_migration"]["model_outputs_used"] is False
+        and case["ground_truth"]["trace_annotation_migration"]["session_outputs_used"] is False
+        for case in cases
+    )
+
+
+def test_trace_annotated_business_cases_freeze_atomic_requirement_obligations() -> None:
+    cases = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted(BUSINESS_SEMANTICS_MANIFEST.parent.glob("case-*.json"))
+    ]
+    case_003 = next(case for case in cases if case["case_id"] == "case-003")
+
+    assert [
+        requirement["evidence_id"] for requirement in case_003["ground_truth"]["requirement_points"]
+    ] == ["GT-REQ-001", "GT-REQ-002", "GT-REQ-003"]
+    assert all(
+        requirement["atomicity"] == "atomic"
+        for requirement in case_003["ground_truth"]["requirement_points"]
     )
 
 
@@ -60,6 +83,30 @@ def test_trace_annotated_case_requires_stable_focus_ids(tmp_path: Path) -> None:
     case_path.write_text(json.dumps(case), encoding="utf-8")
 
     with pytest.raises(DatasetValidationError, match="stable GT-FOCUS evidence_id"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_trace_annotated_case_rejects_non_atomic_requirement_labels(tmp_path: Path) -> None:
+    case = json.loads(
+        (BUSINESS_SEMANTICS_MANIFEST.parent / "case-001.json").read_text(encoding="utf-8")
+    )
+    case["ground_truth"]["requirement_points"][0]["atomicity"] = "composite"
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="independently atomic"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_trace_annotated_case_requires_output_blind_migration_record(tmp_path: Path) -> None:
+    case = json.loads(
+        (BUSINESS_SEMANTICS_MANIFEST.parent / "case-001.json").read_text(encoding="utf-8")
+    )
+    case["ground_truth"].pop("trace_annotation_migration")
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="output-blind migration record"):
         validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 

@@ -43,29 +43,52 @@
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible.",
-        "atomicity": "pending_independent_review"
+        "statement": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-002",
+        "statement": "Unresolved projects must not appear eligible for bulk session-replay deletion.",
+        "atomicity": "atomic"
       }
     ],
     "mapping": [
       {
         "evidence_id": "GT-CODE-001",
-        "file_path": "static/app/components/replays/table/deleteReplays.tsx",
-        "line_start": 63,
-        "line_end": 67,
+        "file_path": "static/app/utils/replays/hooks/useDeleteReplays.tsx",
+        "line_start": 27,
+        "line_end": 36,
         "requirement_evidence_ids": [
           "GT-REQ-001"
         ],
-        "summary": "Extends bulk deletion eligibility to organization administrators and tightens project resolution."
+        "summary": "Adds org:admin as a valid access path while retaining the resolved project-slug guard."
+      },
+      {
+        "evidence_id": "GT-CODE-002",
+        "file_path": "static/app/components/replays/table/deleteReplays.tsx",
+        "line_start": 63,
+        "line_end": 71,
+        "requirement_evidence_ids": [
+          "GT-REQ-002"
+        ],
+        "summary": "Requires a successfully resolved project before the bulk-delete UI is eligible."
       }
     ],
     "review_focus": [
       {
         "evidence_id": "GT-FOCUS-001",
-        "question": "Do organization-level permission checks enable valid administrator deletion without incorrectly treating unresolved projects as eligible?",
+        "question": "Can an organization administrator bulk delete session replays when a project has been resolved, without requiring project-level write or admin access?",
         "evidence_ids": [
           "GT-REQ-001",
           "GT-CODE-001"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-002",
+        "question": "Does the bulk-delete UI stay ineligible when the selected project cannot be resolved?",
+        "evidence_ids": [
+          "GT-REQ-002",
+          "GT-CODE-002"
         ]
       }
     ],
@@ -73,7 +96,13 @@
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
     ],
-    "requirement_label_origin": "explicit_input"
+    "requirement_label_origin": "explicit_input",
+    "trace_annotation_migration": {
+      "migrated_at": "2026-08-14",
+      "method": "isolated_gt_atomicity_review_v2",
+      "model_outputs_used": false,
+      "session_outputs_used": false
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-12",

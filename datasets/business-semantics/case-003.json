@@ -43,29 +43,75 @@
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
-        "atomicity": "pending_independent_review"
+        "statement": "Promotion rules may use checkout/order price predicates and reward types.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-002",
+        "statement": "Catalogue and checkout/order promotion rule types must not be mixed.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-003",
+        "statement": "Applicable promotion rules must preserve the documented discount calculation semantics.",
+        "atomicity": "atomic"
       }
     ],
     "mapping": [
       {
         "evidence_id": "GT-CODE-001",
         "file_path": "saleor/graphql/discount/mutations/promotion/promotion_rule_create.py",
-        "line_start": 31,
-        "line_end": 42,
+        "line_start": 66,
+        "line_end": 80,
         "requirement_evidence_ids": [
           "GT-REQ-001"
         ],
-        "summary": "Extends promotion-rule mutation validation for checkout/order predicates, reward types, and limits on order-predicate rules."
+        "summary": "Passes the promotion type into rule validation before accepting checkout/order predicates and reward-related input."
+      },
+      {
+        "evidence_id": "GT-CODE-002",
+        "file_path": "saleor/graphql/discount/mutations/promotion/validators.py",
+        "line_start": 1,
+        "line_end": 160,
+        "requirement_evidence_ids": [
+          "GT-REQ-002"
+        ],
+        "summary": "Rejects a catalogue predicate on an ORDER promotion and an order predicate on a CATALOGUE promotion."
+      },
+      {
+        "evidence_id": "GT-CODE-003",
+        "file_path": "saleor/checkout/base_calculations.py",
+        "line_start": 251,
+        "line_end": 317,
+        "requirement_evidence_ids": [
+          "GT-REQ-003"
+        ],
+        "summary": "Separates order-promotion discount handling from existing base calculation and proportional line-discount behavior."
       }
     ],
     "review_focus": [
       {
         "evidence_id": "GT-FOCUS-001",
-        "question": "Do mutation validation and downstream calculation paths consistently reject mixed catalogue/order rules and apply the intended promotion scope?",
+        "question": "Do checkout/order predicate and reward-type inputs receive the intended validation before a promotion rule is created?",
         "evidence_ids": [
           "GT-REQ-001",
           "GT-CODE-001"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-002",
+        "question": "Do mutation validation paths consistently reject mixed catalogue and checkout/order rule types?",
+        "evidence_ids": [
+          "GT-REQ-002",
+          "GT-CODE-002"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-003",
+        "question": "Do downstream checkout calculation paths preserve the documented discount semantics when an order promotion applies?",
+        "evidence_ids": [
+          "GT-REQ-003",
+          "GT-CODE-003"
         ]
       }
     ],
@@ -73,7 +119,13 @@
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
     ],
-    "requirement_label_origin": "explicit_input"
+    "requirement_label_origin": "explicit_input",
+    "trace_annotation_migration": {
+      "migrated_at": "2026-08-14",
+      "method": "isolated_gt_atomicity_review_v2",
+      "model_outputs_used": false,
+      "session_outputs_used": false
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-12",

@@ -43,29 +43,75 @@
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Concurrent captures, refunds, and promotion uses must not bypass their amount or usage limits through a check-then-act race.",
-        "atomicity": "pending_independent_review"
+        "statement": "Concurrent captures must not bypass the authorized amount limit through a check-then-act race.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-002",
+        "statement": "Concurrent refunds must not bypass the captured amount limit through a check-then-act race.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-003",
+        "statement": "Concurrent promotion uses must not bypass amount or usage limits through a check-then-act race.",
+        "atomicity": "atomic"
       }
     ],
     "mapping": [
       {
         "evidence_id": "GT-CODE-001",
-        "file_path": ".changeset/serialize-concurrent-money-guards.md",
-        "line_start": 1,
-        "line_end": 5,
+        "file_path": "packages/modules/payment/src/services/payment-module.ts",
+        "line_start": 801,
+        "line_end": 835,
         "requirement_evidence_ids": [
           "GT-REQ-001"
         ],
-        "summary": "Serializes payment and promotion guard checks around their writes."
+        "summary": "Locks and re-reads a payment before the capture guard so concurrent captures cannot use a stale total."
+      },
+      {
+        "evidence_id": "GT-CODE-002",
+        "file_path": "packages/modules/payment/src/services/payment-module.ts",
+        "line_start": 976,
+        "line_end": 1017,
+        "requirement_evidence_ids": [
+          "GT-REQ-002"
+        ],
+        "summary": "Locks and re-reads capture and refund totals before the refund guard so concurrent refunds cannot use stale values."
+      },
+      {
+        "evidence_id": "GT-CODE-003",
+        "file_path": "packages/modules/promotion/src/services/promotion-module.ts",
+        "line_start": 315,
+        "line_end": 386,
+        "requirement_evidence_ids": [
+          "GT-REQ-003"
+        ],
+        "summary": "Locks promotion and budget rows and re-reads usage totals before enforcing campaign and usage limits."
       }
     ],
     "review_focus": [
       {
         "evidence_id": "GT-FOCUS-001",
-        "question": "Do the locking and re-read boundaries preserve amount and budget invariants under concurrent requests without holding locks across provider calls?",
+        "question": "Do concurrent capture requests serialize the read-check-write boundary so their combined amount cannot exceed authorization?",
         "evidence_ids": [
           "GT-REQ-001",
           "GT-CODE-001"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-002",
+        "question": "Do concurrent refund requests serialize the read-check-write boundary so their combined amount cannot exceed captured value?",
+        "evidence_ids": [
+          "GT-REQ-002",
+          "GT-CODE-002"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-003",
+        "question": "Do concurrent promotion registrations serialize limit checks and re-read committed totals before usage is recorded?",
+        "evidence_ids": [
+          "GT-REQ-003",
+          "GT-CODE-003"
         ]
       }
     ],
@@ -73,7 +119,13 @@
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
     ],
-    "requirement_label_origin": "explicit_input"
+    "requirement_label_origin": "explicit_input",
+    "trace_annotation_migration": {
+      "migrated_at": "2026-08-14",
+      "method": "isolated_gt_atomicity_review_v2",
+      "model_outputs_used": false,
+      "session_outputs_used": false
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-12",

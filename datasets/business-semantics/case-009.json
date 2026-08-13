@@ -43,8 +43,13 @@
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "The feature-flagged shared CTE optimization must reduce repeated permission derivations while returning exactly the same visible work-package and project results for all authorization scenarios.",
-        "atomicity": "pending_independent_review"
+        "statement": "The feature-flagged shared CTE optimization must reduce repeated permission derivations.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-002",
+        "statement": "The feature-flagged shared CTE optimization must return exactly the same visible work-package and project results for all authorization scenarios.",
+        "atomicity": "atomic"
       }
     ],
     "mapping": [
@@ -52,20 +57,38 @@
         "evidence_id": "GT-CODE-001",
         "file_path": "app/models/work_packages/scopes/allowed_to.rb",
         "line_start": 61,
-        "line_end": 72,
+        "line_end": 78,
         "requirement_evidence_ids": [
           "GT-REQ-001"
         ],
-        "summary": "Routes work-package permission derivation through a shared CTE provider only when the feature flag is enabled, retaining the legacy inline query otherwise."
+        "summary": "Uses a provider-backed member-project CTE when the feature flag is enabled and retains the inline union otherwise."
+      },
+      {
+        "evidence_id": "GT-CODE-002",
+        "file_path": "spec/models/authorization/shared_user_permissions_cte_equivalence_spec.rb",
+        "line_start": 1,
+        "line_end": 201,
+        "requirement_evidence_ids": [
+          "GT-REQ-002"
+        ],
+        "summary": "Adds flag-on versus flag-off equivalence checks across anonymous, member, non-member, administrator, public, and private visibility scenarios."
       }
     ],
     "review_focus": [
       {
         "evidence_id": "GT-FOCUS-001",
-        "question": "Does enabling the shared CTE preserve visibility equivalence for anonymous, member, non-member, and administrator queries across public and private projects?",
+        "question": "When the feature flag is enabled, does the query actually share repeated permission derivations rather than rebuilding equivalent unions?",
         "evidence_ids": [
           "GT-REQ-001",
           "GT-CODE-001"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-002",
+        "question": "Does enabling the shared CTE preserve visibility equivalence for anonymous, member, non-member, and administrator queries across public and private projects?",
+        "evidence_ids": [
+          "GT-REQ-002",
+          "GT-CODE-002"
         ]
       }
     ],
@@ -73,7 +96,13 @@
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
     ],
-    "requirement_label_origin": "explicit_input"
+    "requirement_label_origin": "explicit_input",
+    "trace_annotation_migration": {
+      "migrated_at": "2026-08-14",
+      "method": "isolated_gt_atomicity_review_v2",
+      "model_outputs_used": false,
+      "session_outputs_used": false
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-12",

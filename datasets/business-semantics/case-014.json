@@ -43,8 +43,18 @@
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
-        "atomicity": "pending_independent_review"
+        "statement": "After a project is archived, no user may edit it regardless of ordinary permissions.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-002",
+        "statement": "After a project is archived, only the owner may export or delete it.",
+        "atomicity": "atomic"
+      },
+      {
+        "evidence_id": "GT-REQ-003",
+        "statement": "After a project is archived, only a super administrator may unarchive it.",
+        "atomicity": "atomic"
       }
     ],
     "mapping": [
@@ -52,20 +62,56 @@
         "evidence_id": "GT-CODE-001",
         "file_path": "taiga/base/api/mixins.py",
         "line_start": 287,
-        "line_end": 291,
+        "line_end": 315,
         "requirement_evidence_ids": [
           "GT-REQ-001"
         ],
-        "summary": "Adds archive-state guards to project mutation paths."
+        "summary": "Adds archive-state save and delete guards that raise a permission error before ordinary mutation handling."
+      },
+      {
+        "evidence_id": "GT-CODE-002",
+        "file_path": "taiga/projects/api.py",
+        "line_start": 498,
+        "line_end": 507,
+        "requirement_evidence_ids": [
+          "GT-REQ-002"
+        ],
+        "summary": "Adds the project archive guard used by project operation paths; the owner exception remains an operation-level acceptance boundary to verify."
+      },
+      {
+        "evidence_id": "GT-CODE-003",
+        "file_path": "taiga/projects/api.py",
+        "line_start": 498,
+        "line_end": 507,
+        "requirement_evidence_ids": [
+          "GT-REQ-003"
+        ],
+        "summary": "Adds the project archive guard used by project operation paths; the super-administrator unarchive exception remains an operation-level acceptance boundary to verify."
       }
     ],
     "review_focus": [
       {
         "evidence_id": "GT-FOCUS-001",
-        "question": "Are archive-state restrictions consistently applied while preserving only the specified owner and super-admin exceptions?",
+        "question": "Do archive-state guards prevent edits by every user before ordinary permission checks can allow the mutation?",
         "evidence_ids": [
           "GT-REQ-001",
           "GT-CODE-001"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-002",
+        "question": "For archived projects, do export and delete paths preserve the owner-only exception without allowing other users through?",
+        "evidence_ids": [
+          "GT-REQ-002",
+          "GT-CODE-002"
+        ]
+      },
+      {
+        "evidence_id": "GT-FOCUS-003",
+        "question": "For archived projects, is unarchive limited to a super administrator rather than an ordinary project administrator or owner?",
+        "evidence_ids": [
+          "GT-REQ-003",
+          "GT-CODE-003"
         ]
       }
     ],
@@ -73,7 +119,13 @@
       "Ground Truth was frozen from the declared requirement source and initial patch before any model run.",
       "No PR review comments, generated model outputs, target-code execution, or repository snapshot were used to create this label."
     ],
-    "requirement_label_origin": "explicit_input"
+    "requirement_label_origin": "explicit_input",
+    "trace_annotation_migration": {
+      "migrated_at": "2026-08-14",
+      "method": "isolated_gt_atomicity_review_v2",
+      "model_outputs_used": false,
+      "session_outputs_used": false
+    }
   },
   "freeze": {
     "frozen_at": "2026-08-12",

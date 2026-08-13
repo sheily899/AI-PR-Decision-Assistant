@@ -129,8 +129,18 @@ class CodeSemanticsAnnotation(StrictModel):
         return self
 
 
+class TraceAnnotationMigration(StrictModel):
+    """Records an output-blind post-freeze migration of GT trace relationships."""
+
+    migrated_at: str = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    method: Literal["isolated_gt_atomicity_review_v2"]
+    model_outputs_used: Literal[False]
+    session_outputs_used: Literal[False]
+
+
 class GroundTruth(StrictModel):
     trace_annotation_version: Literal["1"] | None = None
+    trace_annotation_migration: TraceAnnotationMigration | None = None
     requirement_label_origin: Literal["explicit_input", "code_derived"]
     requirement_points: list[RequirementLabel] = Field(min_length=1)
     mapping: list[MappingLabel] = Field(min_length=1)
@@ -343,6 +353,19 @@ def _validate_trace_relationships(
 ) -> None:
     if case.ground_truth.trace_annotation_version is None:
         return
+
+    if case.ground_truth.trace_annotation_migration is None:
+        raise DatasetValidationError(
+            f"{case.case_id}: trace-annotated requirements require an output-blind migration record"
+        )
+
+    if any(
+        requirement.atomicity != "atomic"
+        for requirement in case.ground_truth.requirement_points
+    ):
+        raise DatasetValidationError(
+            f"{case.case_id}: trace-annotated requirements must be independently atomic"
+        )
 
     focus_ids = [focus.evidence_id for focus in case.ground_truth.review_focus]
     if any(focus_id is None for focus_id in focus_ids):
