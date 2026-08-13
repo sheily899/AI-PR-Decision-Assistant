@@ -1,10 +1,20 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from pr_decision.evaluation.trace_coverage import TraceAlignmentTemplate
+from pr_decision.evaluation.trace_coverage import (
+    BlindAdjudicationResponse,
+    TraceAlignmentTemplate,
+    build_blind_pilot_package,
+    build_empty_adjudication_responses,
+    build_gt_atomicity_review,
+    validate_blind_adjudications,
+    write_trace_pilot_artifacts,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PILOT_TEMPLATE = PROJECT_ROOT / "docs" / "trace-alignment-pilot-template.json"
@@ -43,3 +53,135 @@ def test_frozen_alignment_requires_independent_adjudication_metadata() -> None:
 
     with pytest.raises(ValidationError, match="independent adjudication metadata"):
         TraceAlignmentTemplate.model_validate(pending)
+
+
+def test_blind_pilot_package_hides_case_mode_and_original_prediction_ids() -> None:
+    package = build_blind_pilot_package(
+        project_root=PROJECT_ROOT,
+        template_path=PILOT_TEMPLATE,
+        seed="trace-pilot-v1",
+    )
+    rendered = json.dumps(package.model_dump(mode="json"), ensure_ascii=False)
+
+    assert len(package.items) == 6
+    assert [item.blind_id for item in package.items] == [f"BLIND-{n:03d}" for n in range(1, 7)]
+    assert "case-001" not in rendered
+    assert "case-003" not in rendered
+    assert "case-010" not in rendered
+    assert "diff_only" not in rendered
+    assert "requirement_diff" not in rendered
+    assert "session_fingerprint" not in rendered
+    assert '"R1"' not in rendered
+    assert '"F1"' not in rendered
+    assert all(item.gt_requirements for item in package.items)
+    assert all(item.gt_mappings for item in package.items)
+    assert all(item.predicted_mappings for item in package.items)
+
+
+def test_blind_pilot_package_is_deterministically_randomized() -> None:
+    first = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")
+    second = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")
+    different = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="other-seed")
+
+    assert first == second
+    assert [item.predicted_requirements for item in first.items] != [
+        item.predicted_requirements for item in different.items
+    ]
+
+
+def test_blind_adjudication_rejects_unknown_prediction_ids() -> None:
+    package = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")
+    responses = [_empty_response(entry) for entry in package.items]
+    responses[0] = responses[0].model_copy(
+        update={"requirement_matches": {"GT-REQ-001": ["PRED-REQ-999"]}}
+    )
+
+    with pytest.raises(ValueError, match="unknown predicted requirement"):
+        validate_blind_adjudications(package, responses)
+
+
+def test_blind_adjudication_requires_exactly_one_response_per_item() -> None:
+    package = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")
+
+    with pytest.raises(ValueError, match="exactly one response"):
+        validate_blind_adjudications(package, [])
+
+
+def test_empty_response_template_covers_every_blind_item_without_answers() -> None:
+    package = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")
+    responses = build_empty_adjudication_responses(package)
+
+    assert len(responses) == 6
+    assert all(all(not ids for ids in item.requirement_matches.values()) for item in responses)
+    assert all(item.notes == "FILL_IN_BEFORE_SUBMISSION" for item in responses)
+
+
+def test_atomicity_review_uses_only_frozen_gt_and_has_no_prefilled_decision() -> None:
+    review = build_gt_atomicity_review(
+        PROJECT_ROOT / "datasets" / "business-semantics" / "manifest.jsonl"
+    )
+    rendered = json.dumps(review, ensure_ascii=False)
+
+    assert len(review) == 23
+    assert all(item["decision"] is None for item in review)
+    assert all(item["proposed_atomic_requirements"] == [] for item in review)
+    assert "predicted" not in rendered
+    assert "requirement_diff" not in rendered
+    assert "diff_only" not in rendered
+
+
+def test_trace_pilot_writer_creates_package_response_and_atomicity_files(tmp_path: Path) -> None:
+    write_trace_pilot_artifacts(
+        project_root=PROJECT_ROOT,
+        template_path=PILOT_TEMPLATE,
+        output_dir=tmp_path,
+        seed="trace-pilot-v1",
+    )
+
+    package = json.loads((tmp_path / "blind-package.json").read_text(encoding="utf-8"))
+    responses = json.loads((tmp_path / "blind-responses.json").read_text(encoding="utf-8"))
+    atomicity = json.loads((tmp_path / "gt-atomicity-review.json").read_text(encoding="utf-8"))
+    source_index = json.loads(
+        (tmp_path / "maintainer-source-index.json").read_text(encoding="utf-8")
+    )
+    assert len(package["items"]) == 6
+    assert len(responses) == 6
+    assert len(atomicity) == 23
+    assert len(source_index) == 6
+    assert "case_id" not in json.dumps(package)
+    assert "case_id" in json.dumps(source_index)
+
+
+def test_trace_pilot_cli_writes_artifacts(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pr_decision.evaluation.trace_coverage",
+            "--project-root",
+            str(PROJECT_ROOT),
+            "--template",
+            str(PILOT_TEMPLATE),
+            "--output-dir",
+            str(tmp_path),
+            "--seed",
+            "trace-pilot-v1",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "blind-package.json").exists()
+
+
+def _empty_response(item) -> BlindAdjudicationResponse:
+    gt_ids = [entry.requirement_id for entry in item.gt_requirements]
+    return BlindAdjudicationResponse(
+        blind_id=item.blind_id,
+        requirement_matches={gt_id: [] for gt_id in gt_ids},
+        supported_mapping_ids={gt_id: [] for gt_id in gt_ids},
+        supported_focus_ids={gt_id: [] for gt_id in gt_ids},
+        notes="No supported semantic alignment was found.",
+    )

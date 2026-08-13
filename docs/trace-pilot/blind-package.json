@@ -1,0 +1,466 @@
+{
+  "schema_version": 1,
+  "rubric_version": "e2e-trace-pilot-v1",
+  "instructions": [
+    "Judge semantic alignment only from the frozen GT and evidence shown here.",
+    "Do not infer the hidden input mode or use repository facts outside this package.",
+    "A mapping passes only when its cited code evidence supports the matched GT requirement.",
+    "A focus passes only when it is triggered by the matched requirement and supported mapping."
+  ],
+  "items": [
+    {
+      "blind_id": "BLIND-001",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification.",
+          "acceptance_criteria": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Limits duplicate-action detection to open actions so a completed prior action does not block a new notification after state re-entry.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -452,12 +452,15 @@ def get_confirm_workflow_action_url(doc, action, user):\n \n \n def is_workflow_action_already_created(doc):\n+\t# Only an open action means the current state is already being acted upon. Completed ones must not\n+\t# block, or a document re-entering a state it has left gets no new action and no notification.\n \treturn frappe.db.exists(\n \t\t{\n \t\t\t\"doctype\": \"Workflow Action\",\n \t\t\t\"reference_name\": doc.get(\"name\"),\n \t\t\t\"reference_doctype\": doc.get(\"doctype\"),\n \t\t\t\"workflow_state\": get_doc_workflow_state(doc),\n+\t\t\t\"status\": \"Open\",\n \t\t}\n \t)\n "
+          ]
+        }
+      ],
+      "gt_focus_questions": [
+        "Does the open-status filter prevent duplicate active actions while reliably creating a fresh action and email whenever the document re-enters the state?"
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "The system must handle missing requirement input gracefully by inferring a cautious default behavior.",
+          "acceptance_criteria": [
+            {
+              "given": "No authored requirement is provided",
+              "when": "A requirement interpretation is requested",
+              "then": "A single low-confidence inferred requirement point about graceful handling is returned"
+            }
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "The system must handle missing requirement input gracefully by inferring a cautious default behavior.",
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -115,6 +115,62 @@ def test_if_workflow_actions_were_processed_using_role(self):\n \t\tself.assertEqual(len(workflow_actions), 1)\n \t\tself.assertEqual(workflow_actions[0].status, \"Completed\")\n \n+\tdef add_approver(self):\n+\t\t\"\"\"Give the workflow a mail recipient other than the document owner.\"\"\"\n+\t\tuser = frappe.get_doc(\"User\", \"test2@example.com\")\n+\t\tuser.add_roles(\"Test Approver\", \"System Manager\")\n+\t\tself.addCleanup(user.remove_roles, \"Test Approver\", \"System Manager\")\n+\n+\tdef test_workflow_action_recreated_when_state_is_re_entered(self):\n+\t\t\"\"\"A document coming back to a state it already left needs a fresh action and notification.\"\"\"\n+\t\tself.add_approver()\n+\n+\t\tdef open_states():\n+\t\t\treturn frappe.get_all(\n+\t\t\t\t\"Workflow Action\",\n+\t\t\t\tfilters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name, \"status\": \"Open\"},\n+\t\t\t\tpluck=\"workflow_state\",\n+\t\t\t)\n+\n+\t\twith patch(\"frappe.sendmail\") as sendmail:\n+\t\t\ttodo = create_new_todo()\n+\t\t\tself.assertEqual(open_states(), [\"Pending\"])\n+\t\t\tself.assertTrue(sendmail.called)\n+\n+\t\t\tapply_workflow(todo, \"Reject\")\n+\t\t\tself.assertEqual(open_states(), [\"Rejected\"])\n+\n+\t\t\tsendmail.reset_mock()\n+\t\t\tapply_workflow(todo, \"Review\")\n+\t\t\tself.assertEqual(open_states(), [\"Pending\"])\n+\t\t\tself.assertTrue(sendmail.called)\n+\n+\t\tactions = frappe.get_all(\n+\t\t\t\"Workflow Action\",\n+\t\t\tfilters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name, \"workflow_state\": \"Pending\"},\n+\t\t\tpluck=\"status\",\n+\t\t\torder_by=\"creation asc\",\n+\t\t)\n+\t\tself.assertEqual(actions, [\"Completed\", \"Open\"])\n+\n+\tdef test_workflow_action_not_duplicated_on_resave(self):\n+\t\t\"\"\"Saving without leaving the state must not create another action or resend the email.\"\"\"\n+\t\tself.add_approver()\n+\n+\t\twith patch(\"frappe.sendmail\") as sendmail:\n+\t\t\ttodo = create_new_todo()\n+\t\t\tsendmail.reset_mock()\n+\n+\t\t\ttodo.description = \"edited \" + random_string(10)\n+\t\t\ttodo.save()\n+\n+\t\t\tself.assertFalse(sendmail.called)\n+\n+\t\tactions = frappe.get_all(\n+\t\t\t\"Workflow Action\", filters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name}\n+\t\t)\n+\t\tself.assertEqual(len(actions), 1)\n+\n \tdef test_if_workflow_set_on_action(self):\n \t\tdt = create_new_submittable_doctype()\n \t\tworkflow = create_submittable_workflow(dt.name)",
+            "@@ -452,12 +452,15 @@ def get_confirm_workflow_action_url(doc, action, user):\n \n \n def is_workflow_action_already_created(doc):\n+\t# Only an open action means the current state is already being acted upon. Completed ones must not\n+\t# block, or a document re-entering a state it has left gets no new action and no notification.\n \treturn frappe.db.exists(\n \t\t{\n \t\t\t\"doctype\": \"Workflow Action\",\n \t\t\t\"reference_name\": doc.get(\"name\"),\n \t\t\t\"reference_doctype\": doc.get(\"doctype\"),\n \t\t\t\"workflow_state\": get_doc_workflow_state(doc),\n+\t\t\t\"status\": \"Open\",\n \t\t}\n \t)\n "
+          ]
+        }
+      ],
+      "predicted_focuses": []
+    },
+    {
+      "blind_id": "BLIND-002",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+          "acceptance_criteria": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Extends promotion-rule mutation validation for checkout/order predicates, reward types, and limits on order-predicate rules.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -31,6 +31,12 @@ class PromotionRuleCreateInput(PromotionRuleInput):\n \n class PromotionRuleCreateError(Error):\n     code = PromotionRuleCreateErrorCode(description=\"The error code.\", required=True)\n+    rules_limit = graphene.Int(\n+        description=\"Limit of rules with orderPredicate defined.\"\n+    )\n+    exceed_by = graphene.Int(\n+        description=\"Number of rules with orderPredicate defined exceeding the limit.\"\n+    )\n \n \n class PromotionRuleCreate(ModelMutation):"
+          ]
+        }
+      ],
+      "gt_focus_questions": [
+        "Do mutation validation and downstream calculation paths consistently reject mixed catalogue/order rules and apply the intended promotion scope?"
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "Introduce checkout and order promotion predicates that can be used in promotion rules to determine eligibility based on checkout or order-level conditions.",
+          "acceptance_criteria": [
+            {
+              "given": "a set of promotion rules using checkout and order predicates",
+              "when": "evaluating applicable promotions for a customer's checkout",
+              "then": "the predicates correctly identify eligible promotions without requiring catalogue-level data"
+            }
+          ]
+        },
+        {
+          "requirement_id": "PRED-REQ-002",
+          "statement": "Catalogue-level promotion rule types and checkout/order-level promotion rule types must not be mixed within the same promotion evaluation context.",
+          "acceptance_criteria": [
+            {
+              "given": "a promotion rule set containing a mix of catalogue and checkout/order rule types",
+              "when": "attempting to evaluate the rules together",
+              "then": "the system rejects the mixed configuration or excludes rules of the incompatible type"
+            }
+          ]
+        },
+        {
+          "requirement_id": "PRED-REQ-003",
+          "statement": "Applicable promotion rules must preserve the documented discount calculation semantics when checkout and order predicates are used, including reward types.",
+          "acceptance_criteria": [
+            {
+              "given": "one or more applicable promotion rules with checkout/order predicates and reward types",
+              "when": "calculating discounts for the checkout",
+              "then": "the final discount matches the documented semantics (e.g., order of application, stacking, or exclusion)"
+            }
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "Introduce checkout and order promotion predicates that can be used in promotion rules to determine eligibility based on checkout or order-level conditions.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-003"
+          ],
+          "evidence_excerpts": [
+            "@@ -15,6 +16,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Add taxes to undiscounted prices - #14095 by @jakubkuc\n - Mark as deprecated: `ordersTotal`, `reportProductSales` and `homepageEvents` - #14806 by @8r2y5\n - Add `identifier` field to App graphql object. Identifier field is the same as Manifest.id field (explicit ID set by the app).\n+- Introduce `checkoutAndOrder` promotion rules that allow applying discounts during checkout calculations when the checkout meets certain conditions. - #14696 by @IKarbowiak, @zedzior\n \n ### Saleor Apps\n ",
+            "@@ -72,6 +84,13 @@ class PromotionRuleBaseInput(BaseInputObjectType):\n             \"for the reward to be applied.\"\n         ),\n     )\n+    order_predicate = graphene.Field(\n+        OrderPredicateInput,\n+        description=(\n+            \"Defines the conditions on the checkout/draft order level that must be met \"\n+            \"for the reward to be applied.\" + ADDED_IN_319 + PREVIEW_FEATURE\n+        ),\n+    )\n     reward_value_type = RewardValueTypeEnum(\n         description=(\n             \"Defines the promotion rule reward value type. \""
+          ]
+        },
+        {
+          "mapping_id": "PRED-MAP-002",
+          "claim": "Catalogue-level promotion rule types and checkout/order-level promotion rule types must not be mixed within the same promotion evaluation context.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-011"
+          ],
+          "evidence_excerpts": [
+            "@@ -53,3 +63,526 @@ def test_clean_predicate_invalid_predicate(predicate):\n \n     # then\n     assert validation_error.value.code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_predicates_invalid_order_predicate(product):\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_predicates_invalid_catalogue_predicate(product):\n+    # given\n+    checkout_and_order_predicate = {\n+        \"discounted_object_predicate\": {\"subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        checkout_and_order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+    )\n+\n+\n+def test_clean_predicates_missing_catalogue_predicate(product):\n+    # given\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        None,\n+        None,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+\n+\n+def test_clean_predicates_missing_order_predicate(product):\n+    # given\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        None,\n+        None,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_predicates_mixed_promotion_predicates_invalid_catalogue_predicate(\n+    product,\n+):\n+    # given\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+    )\n+\n+\n+def test_clean_predicates_mixed_promotion_predicates_invalid_order(\n+    product,\n+):\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        {},\n+        order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_catalogue_predicate_reward_type_provided():\n+    # given\n+    catalogue_predicate = {\n+        \"productPredicate\": {\"ids\": [\"ABC\"]},\n+        \"categoryPredicate\": {\"ids\": [\"ABC\"]},\n+    }\n+    cleaned_input = {\n+        \"catalogue_predicate\": catalogue_predicate,\n+        \"reward_type\": RewardType.SUBTOTAL_DISCOUNT,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_catalogue_predicate(\n+        cleaned_input,\n+        catalogue_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_type\"]) == 1\n+    assert errors[\"reward_type\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_order_predicate_missing_reward_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_type\"]) == 1\n+    assert errors[\"reward_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_order_predicate_reward_type_in_instance(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert not errors\n+\n+\n+def test_clean_order_predicate_price_based_predicate_mixed_currencies():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_type\": RewardType.SUBTOTAL_DISCOUNT,\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"channels\"]) == 1\n+    assert (\n+        errors[\"channels\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_order_mixed_currencies_instance_given_invalid_predicate(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert (\n+        errors[\"order_predicate\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_order_mixed_currencies_instance_given_invalid_channels(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discountedObjectPredicate\": {\"baseSubtotalPrice\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"add_channels\": [\"AB\", \"CD\"],\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"add_channels\"]) == 1\n+    assert (\n+        errors[\"add_channels\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_reward_lack_of_reward_value_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_value\": 10,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+\n+\n+def test_clean_reward_no_reward_value():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_value_type\": RewardValueType.FIXED,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value\"]) == 1\n+    assert errors[\"reward_value\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_reward_lack_of_reward_value_and_reward_value_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 2\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+    assert len(errors[\"reward_value\"]) == 1\n+    assert errors[\"reward_value\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_reward_value_missing_channels():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.FIXED\n+    channel_currencies = {}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"channels\"]) == 1\n+    assert errors[\"channels\"][0].code == PromotionCreateErrorCode.MISSING_CHANNELS.value\n+\n+\n+def test_clean_reward_value_multiple_currencies():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.FIXED\n+    channel_currencies = {\"USD\", \"PLN\"}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_reward_value_multiple_currencies_error_not_raised_for_percentage_disc():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.PERCENTAGE\n+    channel_currencies = {\"USD\", \"PLN\"}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert not errors",
+            "@@ -0,0 +1,113 @@\n+import pytest\n+\n+from ..product.utils import (\n+    create_collection,\n+    create_collection_channel_listing,\n+)\n+from ..shop.utils.preparing_shop import prepare_default_shop\n+from ..utils import assign_permissions\n+from .utils import create_promotion, raw_create_promotion, raw_update_promotion_rule\n+\n+\n+def prepare_collection(\n+    e2e_staff_api_client,\n+):\n+    shop_data = prepare_default_shop(e2e_staff_api_client)\n+    channel_id = shop_data[\"channel\"][\"id\"]\n+\n+    collection_data = create_collection(e2e_staff_api_client)\n+    collection_id = collection_data[\"id\"]\n+\n+    create_collection_channel_listing(e2e_staff_api_client, collection_id, channel_id)\n+\n+    return channel_id, collection_id\n+\n+\n+@pytest.mark.e2e\n+def test_unable_to_have_promotion_rule_with_mixed_predicates_CORE_2125(\n+    e2e_staff_api_client,\n+    shop_permissions,\n+    permission_manage_product_types_and_attributes,\n+    permission_manage_discounts,\n+):\n+    # Before\n+    permissions = [\n+        *shop_permissions,\n+        permission_manage_product_types_and_attributes,\n+        permission_manage_discounts,\n+    ]\n+    assign_permissions(e2e_staff_api_client, permissions)\n+\n+    (\n+        channel_id,\n+        collection_id,\n+    ) = prepare_collection(\n+        e2e_staff_api_client,\n+    )\n+\n+    # Step 1- Create promotion with rule with mixed predicates\n+    invalid_promotion_name = \"Promotion with mixed predicates\"\n+    invalid_promotion_type = \"CATALOGUE\"\n+    invalid_promotion_reward_value = \"20\"\n+    invalid_promotion_rules = [\n+        {\n+            \"name\": \"rule for promotion with mixed predicates\",\n+            \"channels\": [channel_id],\n+            \"cataloguePredicate\": {\"collectionPredicate\": {\"ids\": [collection_id]}},\n+            \"orderPredicate\": {\n+                \"discountedObjectPredicate\": {\"baseTotalPrice\": {\"eq\": \"10\"}}\n+            },\n+            \"rewardType\": \"SUBTOTAL_DISCOUNT\",\n+            \"rewardValue\": invalid_promotion_reward_value,\n+            \"rewardValueType\": \"PERCENTAGE\",\n+        }\n+    ]\n+    data = raw_create_promotion(\n+        e2e_staff_api_client,\n+        invalid_promotion_name,\n+        invalid_promotion_type,\n+        invalid_promotion_rules,\n+    )\n+    errors = data[\"errors\"]\n+    assert errors[0][\"message\"] == (\n+        \"`Order` predicate cannot be provided for promotion rule with \"\n+        \"`catalogue` predicate type.\"\n+    )\n+    assert errors[0][\"code\"] == \"INVALID\"\n+    assert errors[0][\"field\"] == \"orderPredicate\"\n+\n+    # Step 2- Create promotion with rule with order predicate\n+    promotion_name = \"Promotion\"\n+    promotion_type = \"ORDER\"\n+    reward_value = \"20\"\n+    rules = [\n+        {\n+            \"name\": \"rule for promotion with order predicate\",\n+            \"channels\": [channel_id],\n+            \"orderPredicate\": {\n+                \"discountedObjectPredicate\": {\"baseTotalPrice\": {\"eq\": \"10\"}}\n+            },\n+            \"rewardType\": \"SUBTOTAL_DISCOUNT\",\n+            \"rewardValue\": reward_value,\n+            \"rewardValueType\": \"PERCENTAGE\",\n+        }\n+    ]\n+    promotion_data = create_promotion(\n+        e2e_staff_api_client, promotion_name, promotion_type, rules\n+    )\n+    promotion_rule_id = promotion_data[\"rules\"][0][\"id\"]\n+\n+    # Step 3 - Check the promotion rule cannot be updated with catalogue predicate\n+    update_input = {\n+        \"cataloguePredicate\": {\"collectionPredicate\": {\"ids\": [collection_id]}}\n+    }\n+    data = raw_update_promotion_rule(\n+        e2e_staff_api_client, promotion_rule_id, update_input\n+    )\n+    error = data[\"errors\"][0]\n+    assert (\n+        error[\"message\"]\n+        == \"`Catalogue` predicate cannot be provided for promotion rule with `order` predicate type.\"\n+    )\n+    assert error[\"code\"] == \"INVALID\"\n+    assert error[\"field\"] == \"cataloguePredicate\""
+          ]
+        },
+        {
+          "mapping_id": "PRED-MAP-003",
+          "claim": "Applicable promotion rules must preserve the documented discount calculation semantics when checkout and order predicates are used, including reward types.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -26,7 +28,7 @@ def calculate_base_line_unit_price(\n ) -> Money:\n     \"\"\"Calculate line unit price including discounts and vouchers.\n \n-    The price includes sales, specific product and applied once per order\n+    The price includes catalogue promotions, specific product and applied once per order\n     voucher discounts.\n     The price does not include the entire order discount.\n     \"\"\""
+          ]
+        }
+      ],
+      "predicted_focuses": [
+        {
+          "focus_id": "PRED-FOCUS-001",
+          "claim": "Checkout/order predicates correctly identify eligible promotions without requiring catalogue-level data",
+          "reviewer_question": "Does the implementation of checkout/order predicates (e.g., in EV-HUNK-001) rely on any catalogue-level data that would violate the requirement, and how are edge cases like empty checkouts handled?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "counter_evidence": [
+            "No explicit guard against catalogue data leakage in predicate evaluation found yet."
+          ]
+        },
+        {
+          "focus_id": "PRED-FOCUS-002",
+          "claim": "Catalogue-level and checkout/order-level rule types are not mixed within the same promotion evaluation context",
+          "reviewer_question": "Are there any code paths where the segregation of rule types (catalogue vs. checkout/order) can be bypassed or where a mixed configuration might inadvertently be accepted?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005"
+          ],
+          "counter_evidence": [
+            "Validation logic may still be under test; check for edge-case bypasses."
+          ]
+        },
+        {
+          "focus_id": "PRED-FOCUS-003",
+          "claim": "Discount calculation semantics are preserved when checkout/order predicates are active, including reward types",
+          "reviewer_question": "Do unit and integration tests (e.g., around EV-HUNK-002) cover the full matrix of reward types and stacking rules to ensure no semantic breakage when predicates switch from catalogue to checkout/order?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "counter_evidence": [
+            "Existing tests may not cover all reward type combinations with new predicates."
+          ]
+        }
+      ]
+    },
+    {
+      "blind_id": "BLIND-003",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity.",
+          "acceptance_criteria": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Adds a migration operation and pre-migrate planning hook that rename permission names and codenames in both forward and backward migration directions.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -9,7 +9,9 @@\n from django.contrib.auth import get_permission_codename\n from django.contrib.contenttypes.management import create_contenttypes\n from django.core import exceptions\n-from django.db import DEFAULT_DB_ALIAS, router\n+from django.db import DEFAULT_DB_ALIAS, migrations, router, transaction\n+from django.db.utils import IntegrityError\n+from django.utils.text import camel_case_to_spaces\n \n \n def _get_all_permissions(opts):"
+          ]
+        }
+      ],
+      "gt_focus_questions": [
+        "Does the permission rename preserve every default action and safely handle an existing target codename?"
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity.",
+          "acceptance_criteria": [
+            {
+              "given": "a Django model with default permissions",
+              "when": "the model is renamed",
+              "then": "the permission codenames are updated to reflect the new model name"
+            },
+            {
+              "given": "a Django model with default permissions",
+              "when": "the model is renamed",
+              "then": "the human-readable permission names are updated to reflect the new model name"
+            },
+            {
+              "given": "a Django model with default permissions",
+              "when": "the model is renamed",
+              "then": "the permissions no longer reference the old model name in any way"
+            }
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "When a Django model is renamed, the related default permission codenames and human-readable names are renamed consistently so they do not retain the old model identity.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004"
+          ],
+          "evidence_excerpts": [
+            "@@ -108,6 +110,84 @@ def create_permissions(\n             print(\"Adding permission '%s'\" % perm)\n \n \n+class RenamePermission(migrations.RunPython):\n+    def __init__(self, app_label, old_model, new_model):\n+        self.app_label = app_label\n+        self.old_model = old_model\n+        self.new_model = new_model\n+        super(RenamePermission, self).__init__(\n+            self.rename_forward, self.rename_backward\n+        )\n+\n+    def _rename(self, apps, schema_editor, old_model, new_model):\n+        ContentType = apps.get_model(\"contenttypes\", \"ContentType\")\n+        # Use the live Permission model instead of the frozen one, since frozen\n+        # models do not retain foreign key constraints.\n+        from django.contrib.auth.models import Permission\n+\n+        db = schema_editor.connection.alias\n+        ctypes = ContentType.objects.filter(\n+            app_label=self.app_label, model__icontains=old_model.lower()\n+        )\n+        for permission in Permission.objects.filter(\n+            content_type_id__in=ctypes.values(\"id\")\n+        ):\n+            prefix = permission.codename.split(\"_\")[0]\n+            default_verbose_name = camel_case_to_spaces(new_model)\n+\n+            new_codename = f\"{prefix}_{new_model.lower()}\"\n+            new_name = f\"Can {prefix} {default_verbose_name}\"\n+\n+            if permission.codename != new_codename or permission.name != new_name:\n+                permission.codename = new_codename\n+                permission.name = new_name\n+                try:\n+                    with transaction.atomic(using=db):\n+                        permission.save(update_fields={\"name\", \"codename\"})\n+                except IntegrityError:\n+                    pass\n+\n+    def rename_forward(self, apps, schema_editor):\n+        self._rename(apps, schema_editor, self.old_model, self.new_model)\n+\n+    def rename_backward(self, apps, schema_editor):\n+        self._rename(apps, schema_editor, self.new_model, self.old_model)\n+\n+\n+def rename_permissions(\n+    plan,\n+    verbosity=2,\n+    interactive=True,\n+    using=DEFAULT_DB_ALIAS,\n+    apps=global_apps,\n+    **kwargs,\n+):\n+    \"\"\"\n+    Insert a `RenamePermissionType` operation after every planned `RenameModel`\n+    operation.\n+    \"\"\"\n+    try:\n+        Permission = apps.get_model(\"auth\", \"Permission\")\n+    except LookupError:\n+        return\n+    else:\n+        if not router.allow_migrate_model(using, Permission):\n+            return\n+\n+    for migration, backward in plan:\n+        inserts = []\n+        for index, operation in enumerate(migration.operations):\n+            if isinstance(operation, migrations.RenameModel):\n+                operation = RenamePermission(\n+                    migration.app_label,\n+                    operation.old_name,\n+                    operation.new_name,\n+                )\n+                inserts.append((index + 1, operation))\n+        for inserted, (index, operation) in enumerate(inserts):\n+            migration.operations.insert(inserted + index, operation)\n+\n+\n def get_system_username():\n     \"\"\"\n     Return the current system user's username, or an empty string if the"
+          ]
+        }
+      ],
+      "predicted_focuses": [
+        {
+          "focus_id": "PRED-FOCUS-001",
+          "claim": "When a Django model is renamed, the related default permission codenames and human-readable names are renamed consistently so they do not retain the old model identity.",
+          "reviewer_question": "Does the code in EV-HUNK-004 correctly implement the renaming of default permission codenames and human-readable names for the renamed model, as required by EV-REQ-INPUT?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004"
+          ],
+          "counter_evidence": [
+            "EV-HUNK-004 may only update the codename field but not the human-readable name.",
+            "The rename operation might only apply to custom permissions and not default ones."
+          ]
+        }
+      ]
+    },
+    {
+      "blind_id": "BLIND-004",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification.",
+          "acceptance_criteria": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Limits duplicate-action detection to open actions so a completed prior action does not block a new notification after state re-entry.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -452,12 +452,15 @@ def get_confirm_workflow_action_url(doc, action, user):\n \n \n def is_workflow_action_already_created(doc):\n+\t# Only an open action means the current state is already being acted upon. Completed ones must not\n+\t# block, or a document re-entering a state it has left gets no new action and no notification.\n \treturn frappe.db.exists(\n \t\t{\n \t\t\t\"doctype\": \"Workflow Action\",\n \t\t\t\"reference_name\": doc.get(\"name\"),\n \t\t\t\"reference_doctype\": doc.get(\"doctype\"),\n \t\t\t\"workflow_state\": get_doc_workflow_state(doc),\n+\t\t\t\"status\": \"Open\",\n \t\t}\n \t)\n "
+          ]
+        }
+      ],
+      "gt_focus_questions": [
+        "Does the open-status filter prevent duplicate active actions while reliably creating a fresh action and email whenever the document re-enters the state?"
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "Send a workflow email when a document re-enters approval.",
+          "acceptance_criteria": [
+            {
+              "given": "a document previously entered an approval state and then left it",
+              "when": "the document re-enters the same approval state",
+              "then": "a new workflow email is sent"
+            },
+            {
+              "given": "a completed historical action exists for a previous approval state of the document",
+              "when": "the document re-enters that approval state",
+              "then": "the completed historical action does not suppress creation of a new workflow action and its notification"
+            }
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "Send a workflow email when a document re-enters approval.",
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -115,6 +115,62 @@ def test_if_workflow_actions_were_processed_using_role(self):\n \t\tself.assertEqual(len(workflow_actions), 1)\n \t\tself.assertEqual(workflow_actions[0].status, \"Completed\")\n \n+\tdef add_approver(self):\n+\t\t\"\"\"Give the workflow a mail recipient other than the document owner.\"\"\"\n+\t\tuser = frappe.get_doc(\"User\", \"test2@example.com\")\n+\t\tuser.add_roles(\"Test Approver\", \"System Manager\")\n+\t\tself.addCleanup(user.remove_roles, \"Test Approver\", \"System Manager\")\n+\n+\tdef test_workflow_action_recreated_when_state_is_re_entered(self):\n+\t\t\"\"\"A document coming back to a state it already left needs a fresh action and notification.\"\"\"\n+\t\tself.add_approver()\n+\n+\t\tdef open_states():\n+\t\t\treturn frappe.get_all(\n+\t\t\t\t\"Workflow Action\",\n+\t\t\t\tfilters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name, \"status\": \"Open\"},\n+\t\t\t\tpluck=\"workflow_state\",\n+\t\t\t)\n+\n+\t\twith patch(\"frappe.sendmail\") as sendmail:\n+\t\t\ttodo = create_new_todo()\n+\t\t\tself.assertEqual(open_states(), [\"Pending\"])\n+\t\t\tself.assertTrue(sendmail.called)\n+\n+\t\t\tapply_workflow(todo, \"Reject\")\n+\t\t\tself.assertEqual(open_states(), [\"Rejected\"])\n+\n+\t\t\tsendmail.reset_mock()\n+\t\t\tapply_workflow(todo, \"Review\")\n+\t\t\tself.assertEqual(open_states(), [\"Pending\"])\n+\t\t\tself.assertTrue(sendmail.called)\n+\n+\t\tactions = frappe.get_all(\n+\t\t\t\"Workflow Action\",\n+\t\t\tfilters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name, \"workflow_state\": \"Pending\"},\n+\t\t\tpluck=\"status\",\n+\t\t\torder_by=\"creation asc\",\n+\t\t)\n+\t\tself.assertEqual(actions, [\"Completed\", \"Open\"])\n+\n+\tdef test_workflow_action_not_duplicated_on_resave(self):\n+\t\t\"\"\"Saving without leaving the state must not create another action or resend the email.\"\"\"\n+\t\tself.add_approver()\n+\n+\t\twith patch(\"frappe.sendmail\") as sendmail:\n+\t\t\ttodo = create_new_todo()\n+\t\t\tsendmail.reset_mock()\n+\n+\t\t\ttodo.description = \"edited \" + random_string(10)\n+\t\t\ttodo.save()\n+\n+\t\t\tself.assertFalse(sendmail.called)\n+\n+\t\tactions = frappe.get_all(\n+\t\t\t\"Workflow Action\", filters={\"reference_doctype\": \"ToDo\", \"reference_name\": todo.name}\n+\t\t)\n+\t\tself.assertEqual(len(actions), 1)\n+\n \tdef test_if_workflow_set_on_action(self):\n \t\tdt = create_new_submittable_doctype()\n \t\tworkflow = create_submittable_workflow(dt.name)",
+            "@@ -452,12 +452,15 @@ def get_confirm_workflow_action_url(doc, action, user):\n \n \n def is_workflow_action_already_created(doc):\n+\t# Only an open action means the current state is already being acted upon. Completed ones must not\n+\t# block, or a document re-entering a state it has left gets no new action and no notification.\n \treturn frappe.db.exists(\n \t\t{\n \t\t\t\"doctype\": \"Workflow Action\",\n \t\t\t\"reference_name\": doc.get(\"name\"),\n \t\t\t\"reference_doctype\": doc.get(\"doctype\"),\n \t\t\t\"workflow_state\": get_doc_workflow_state(doc),\n+\t\t\t\"status\": \"Open\",\n \t\t}\n \t)\n "
+          ]
+        }
+      ],
+      "predicted_focuses": [
+        {
+          "focus_id": "PRED-FOCUS-001",
+          "claim": "Send a workflow email when a document re-enters approval.",
+          "reviewer_question": "Does the workflow email logic correctly identify re-entry cases and trigger a new notification without suppression by completed historical actions?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "counter_evidence": [
+            "Test coverage may not include all edge cases, e.g., concurrent modifications."
+          ]
+        }
+      ]
+    },
+    {
+      "blind_id": "BLIND-005",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+          "acceptance_criteria": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Extends promotion-rule mutation validation for checkout/order predicates, reward types, and limits on order-predicate rules.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -31,6 +31,12 @@ class PromotionRuleCreateInput(PromotionRuleInput):\n \n class PromotionRuleCreateError(Error):\n     code = PromotionRuleCreateErrorCode(description=\"The error code.\", required=True)\n+    rules_limit = graphene.Int(\n+        description=\"Limit of rules with orderPredicate defined.\"\n+    )\n+    exceed_by = graphene.Int(\n+        description=\"Number of rules with orderPredicate defined exceeding the limit.\"\n+    )\n \n \n class PromotionRuleCreate(ModelMutation):"
+          ]
+        }
+      ],
+      "gt_focus_questions": [
+        "Do mutation validation and downstream calculation paths consistently reject mixed catalogue/order rules and apply the intended promotion scope?"
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "The system must handle changes inferred from the provided Diff, ensuring that modifications are correctly interpreted without explicit authored requirements.",
+          "acceptance_criteria": [
+            {
+              "given": "A Diff is provided without authored requirements",
+              "when": "The system processes the Diff",
+              "then": "the system should infer change intent cautiously and produce a low-confidence requirement point."
+            }
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "The system must handle changes inferred from the provided Diff, ensuring that modifications are correctly interpreted without explicit authored requirements.",
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -8,6 +8,7 @@ All notable, unreleased changes to this project will be documented in this file.\n \n ### Breaking changes\n - Drop `OrderBulkCreateInput.voucher` field. Use `OrderBulkCreateInput.voucherCode` instead. - #14553 by @zedzior\n+- Add new `type` field to `PromotionCreateInput`, the field will be required from 3.20 - #14696 by @IKarbowiak, @zedzior\n - Do not stack promotion rules within the promotion. Only the best promotion rule will be applied within the promotion. Previously discounts from all rules within the promotion that gives the best discount were applied to the variant's price - #15309 by @korycins\n \n ### GraphQL API"
+          ]
+        }
+      ],
+      "predicted_focuses": []
+    },
+    {
+      "blind_id": "BLIND-006",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity.",
+          "acceptance_criteria": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Adds a migration operation and pre-migrate planning hook that rename permission names and codenames in both forward and backward migration directions.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -9,7 +9,9 @@\n from django.contrib.auth import get_permission_codename\n from django.contrib.contenttypes.management import create_contenttypes\n from django.core import exceptions\n-from django.db import DEFAULT_DB_ALIAS, router\n+from django.db import DEFAULT_DB_ALIAS, migrations, router, transaction\n+from django.db.utils import IntegrityError\n+from django.utils.text import camel_case_to_spaces\n \n \n def _get_all_permissions(opts):"
+          ]
+        }
+      ],
+      "gt_focus_questions": [
+        "Does the permission rename preserve every default action and safely handle an existing target codename?"
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "The system must handle the absence of an authored requirement by inferring a cautious change intent from the provided diff evidence.",
+          "acceptance_criteria": [
+            {
+              "given": "A diff is provided without an authored requirement",
+              "when": "The requirement interpretation is performed",
+              "then": "A single cautious, low-confidence inferred point is generated without raising an error"
+            }
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "The system must handle the absence of an authored requirement by inferring a cautious change intent from the provided diff evidence.",
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008"
+          ],
+          "evidence_excerpts": [
+            "@@ -1,12 +1,12 @@\n from django.apps import AppConfig\n from django.core import checks\n from django.db.models.query_utils import DeferredAttribute\n-from django.db.models.signals import post_migrate\n+from django.db.models.signals import post_migrate, pre_migrate\n from django.utils.translation import gettext_lazy as _\n \n from . import get_user_model\n from .checks import check_middleware, check_models_permissions, check_user_model\n-from .management import create_permissions\n+from .management import create_permissions, rename_permissions\n from .signals import user_logged_in\n \n ",
+            "@@ -20,6 +20,11 @@ def ready(self):\n             create_permissions,\n             dispatch_uid=\"django.contrib.auth.management.create_permissions\",\n         )\n+        pre_migrate.connect(\n+            rename_permissions,\n+            dispatch_uid=\"django.contrib.auth.management.rename_permissions\",\n+        )\n+\n         last_login_field = getattr(get_user_model(), \"last_login\", None)\n         # Register the handler only if UserModel.last_login is a field.\n         if isinstance(last_login_field, DeferredAttribute):",
+            "@@ -9,7 +9,9 @@\n from django.contrib.auth import get_permission_codename\n from django.contrib.contenttypes.management import create_contenttypes\n from django.core import exceptions\n-from django.db import DEFAULT_DB_ALIAS, router\n+from django.db import DEFAULT_DB_ALIAS, migrations, router, transaction\n+from django.db.utils import IntegrityError\n+from django.utils.text import camel_case_to_spaces\n \n \n def _get_all_permissions(opts):",
+            "@@ -108,6 +110,84 @@ def create_permissions(\n             print(\"Adding permission '%s'\" % perm)\n \n \n+class RenamePermission(migrations.RunPython):\n+    def __init__(self, app_label, old_model, new_model):\n+        self.app_label = app_label\n+        self.old_model = old_model\n+        self.new_model = new_model\n+        super(RenamePermission, self).__init__(\n+            self.rename_forward, self.rename_backward\n+        )\n+\n+    def _rename(self, apps, schema_editor, old_model, new_model):\n+        ContentType = apps.get_model(\"contenttypes\", \"ContentType\")\n+        # Use the live Permission model instead of the frozen one, since frozen\n+        # models do not retain foreign key constraints.\n+        from django.contrib.auth.models import Permission\n+\n+        db = schema_editor.connection.alias\n+        ctypes = ContentType.objects.filter(\n+            app_label=self.app_label, model__icontains=old_model.lower()\n+        )\n+        for permission in Permission.objects.filter(\n+            content_type_id__in=ctypes.values(\"id\")\n+        ):\n+            prefix = permission.codename.split(\"_\")[0]\n+            default_verbose_name = camel_case_to_spaces(new_model)\n+\n+            new_codename = f\"{prefix}_{new_model.lower()}\"\n+            new_name = f\"Can {prefix} {default_verbose_name}\"\n+\n+            if permission.codename != new_codename or permission.name != new_name:\n+                permission.codename = new_codename\n+                permission.name = new_name\n+                try:\n+                    with transaction.atomic(using=db):\n+                        permission.save(update_fields={\"name\", \"codename\"})\n+                except IntegrityError:\n+                    pass\n+\n+    def rename_forward(self, apps, schema_editor):\n+        self._rename(apps, schema_editor, self.old_model, self.new_model)\n+\n+    def rename_backward(self, apps, schema_editor):\n+        self._rename(apps, schema_editor, self.new_model, self.old_model)\n+\n+\n+def rename_permissions(\n+    plan,\n+    verbosity=2,\n+    interactive=True,\n+    using=DEFAULT_DB_ALIAS,\n+    apps=global_apps,\n+    **kwargs,\n+):\n+    \"\"\"\n+    Insert a `RenamePermissionType` operation after every planned `RenameModel`\n+    operation.\n+    \"\"\"\n+    try:\n+        Permission = apps.get_model(\"auth\", \"Permission\")\n+    except LookupError:\n+        return\n+    else:\n+        if not router.allow_migrate_model(using, Permission):\n+            return\n+\n+    for migration, backward in plan:\n+        inserts = []\n+        for index, operation in enumerate(migration.operations):\n+            if isinstance(operation, migrations.RenameModel):\n+                operation = RenamePermission(\n+                    migration.app_label,\n+                    operation.old_name,\n+                    operation.new_name,\n+                )\n+                inserts.append((index + 1, operation))\n+        for inserted, (index, operation) in enumerate(inserts):\n+            migration.operations.insert(inserted + index, operation)\n+\n+\n def get_system_username():\n     \"\"\"\n     Return the current system user's username, or an empty string if the",
+            "@@ -0,0 +1,14 @@\n+from django.db import migrations, models\n+\n+\n+class Migration(migrations.Migration):\n+    initial = True\n+\n+    operations = [\n+        migrations.CreateModel(\n+            name=\"OldModel\",\n+            fields=[\n+                (\"id\", models.AutoField(primary_key=True)),\n+            ],\n+        ),\n+    ]",
+            "@@ -0,0 +1,14 @@\n+from django.db import migrations\n+\n+\n+class Migration(migrations.Migration):\n+    dependencies = [\n+        (\"auth_tests\", \"0001_initial\"),\n+    ]\n+\n+    operations = [\n+        migrations.RenameModel(\n+            old_name=\"OldModel\",\n+            new_name=\"NewModel\",\n+        ),\n+    ]",
+            "@@ -7,15 +7,21 @@\n from unittest import mock\n \n from django.apps import apps\n+from django.conf import settings\n from django.contrib.auth import get_permission_codename, management\n-from django.contrib.auth.management import create_permissions, get_default_username\n+from django.contrib.auth.management import (\n+    RenamePermission,\n+    create_permissions,\n+    get_default_username,\n+)\n from django.contrib.auth.management.commands import changepassword, createsuperuser\n from django.contrib.auth.models import Group, Permission, User\n from django.contrib.contenttypes.models import ContentType\n from django.core.management import call_command\n from django.core.management.base import CommandError\n-from django.db import migrations\n+from django.db import migrations, models\n from django.test import TestCase, override_settings\n+from django.test.testcases import TransactionTestCase\n from django.utils.translation import gettext_lazy as _\n \n from .models import (",
+            "@@ -1528,6 +1534,174 @@ def test_permission_with_proxy_content_type_created(self):\n         )\n \n \n+@override_settings(\n+    MIGRATION_MODULES=dict(\n+        settings.MIGRATION_MODULES,\n+        auth_tests=\"auth_tests.operations_migrations\",\n+    ),\n+)\n+class PermissionRenameOperationsTests(TransactionTestCase):\n+    available_apps = [\n+        \"django.contrib.contenttypes\",\n+        \"django.contrib.auth\",\n+        \"auth_tests\",\n+    ]\n+\n+    def setUp(self):\n+        app_config = apps.get_app_config(\"auth_tests\")\n+        models.signals.post_migrate.connect(\n+            self.assertOperationsInjected, sender=app_config\n+        )\n+        self.addCleanup(\n+            models.signals.post_migrate.disconnect,\n+            self.assertOperationsInjected,\n+            sender=app_config,\n+        )\n+\n+    def assertOperationsInjected(self, plan, **kwargs):\n+        for migration, _backward in plan:\n+            operations = iter(migration.operations)\n+            for operation in operations:\n+                if isinstance(operation, migrations.RenameModel):\n+                    next_operation = next(operations)\n+                    self.assertIsInstance(next_operation, RenamePermission)\n+                    self.assertEqual(next_operation.app_label, migration.app_label)\n+                    self.assertEqual(next_operation.old_model, operation.old_name)\n+                    self.assertEqual(next_operation.new_model, operation.new_name)\n+\n+    def test_permission_rename(self):\n+        ct = ContentType.objects.create(app_label=\"auth_tests\", model=\"oldmodel\")\n+        actions = [\"add\", \"change\", \"delete\", \"view\"]\n+        for action in actions:\n+            Permission.objects.create(\n+                codename=f\"{action}_oldmodel\",\n+                name=f\"Can {action} old model\",\n+                content_type=ct,\n+            )\n+\n+        call_command(\"migrate\", \"auth_tests\", verbosity=0)\n+        for action in actions:\n+            self.assertFalse(\n+                Permission.objects.filter(codename=f\"{action}_oldmodel\").exists()\n+            )\n+            self.assertTrue(\n+                Permission.objects.filter(codename=f\"{action}_newmodel\").exists()\n+            )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+\n+        for action in actions:\n+            self.assertTrue(\n+                Permission.objects.filter(codename=f\"{action}_oldmodel\").exists()\n+            )\n+            self.assertFalse(\n+                Permission.objects.filter(codename=f\"{action}_newmodel\").exists()\n+            )\n+\n+    @mock.patch(\n+        \"django.db.router.allow_migrate_model\",\n+        return_value=False,\n+    )\n+    def test_rename_skipped_if_router_disallows(self, _):\n+        ct = ContentType.objects.create(app_label=\"auth_tests\", model=\"oldmodel\")\n+        Permission.objects.create(\n+            codename=\"change_oldmodel\",\n+            name=\"Can change old model\",\n+            content_type=ct,\n+        )\n+        # The rename operation should not be there when disallowed by router.\n+        app_config = apps.get_app_config(\"auth_tests\")\n+        models.signals.post_migrate.disconnect(\n+            self.assertOperationsInjected, sender=app_config\n+        )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+        self.assertTrue(Permission.objects.filter(codename=\"change_oldmodel\").exists())\n+        self.assertFalse(Permission.objects.filter(codename=\"change_newmodel\").exists())\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+\n+    def test_rename_backward_does_nothing_if_no_permissions(self):\n+        Permission.objects.filter(content_type__app_label=\"auth_tests\").delete()\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+        self.assertFalse(\n+            Permission.objects.filter(\n+                codename__in=[\"change_oldmodel\", \"change_newmodel\"]\n+            ).exists()\n+        )\n+\n+    def test_rename_permission_conflict(self):\n+        ct = ContentType.objects.create(app_label=\"auth_tests\", model=\"oldmodel\")\n+        Permission.objects.create(\n+            codename=\"change_newmodel\",\n+            name=\"Can change new model\",\n+            content_type=ct,\n+        )\n+        Permission.objects.create(\n+            codename=\"change_oldmodel\",\n+            name=\"Can change old model\",\n+            content_type=ct,\n+        )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+        self.assertTrue(\n+            Permission.objects.filter(\n+                codename=\"change_oldmodel\",\n+                name=\"Can change old model\",\n+            ).exists()\n+        )\n+        self.assertEqual(\n+            Permission.objects.filter(\n+                codename=\"change_newmodel\",\n+                name=\"Can change new model\",\n+            ).count(),\n+            1,\n+        )\n+\n+        call_command(\n+            \"migrate\",\n+            \"auth_tests\",\n+            \"zero\",\n+            database=\"default\",\n+            interactive=False,\n+            verbosity=0,\n+        )\n+\n+\n class DefaultDBRouter:\n     \"\"\"Route all writes to default.\"\"\"\n "
+          ]
+        }
+      ],
+      "predicted_focuses": []
+    }
+  ]
+}

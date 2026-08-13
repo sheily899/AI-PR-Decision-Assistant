@@ -312,3 +312,13 @@ Diff-only 同样只产生通用低置信度占位需求且无 Top Focus，应在
 - 因此当前仍不能计算或发布正式 End-to-End Trace Coverage。下一步必须由未接触对应模型输出的
   独立标注者先基于需求来源与初始 patch 审核原子性，再对匿名化 session 做语义对齐；若无法满足
   该隔离条件，应停止在结构完整性报告，而不是降低冻结标准。
+
+### 7.1 盲化裁决包
+
+六条 pilot 已生成可重复、固定 seed 的盲化包，位于 `docs/trace-pilot/`。裁决者只应收到
+`blind-package.json` 与 `blind-responses.json`：其中 case、运行模式、原始系统 ID、session 路径和
+fingerprint 均被隐藏，A/B 顺序按固定 seed 随机化。`maintainer-source-index.json` 单独保存反向映射，
+不得交给裁决者；`gt-atomicity-review.json` 又是另一条隔离轨道，只能由未查看模型输出的 GT 标注者
+填写。回收 validator 要求每个 `BLIND-*` 恰好一份答卷，并拒绝任何不在对应包内的 prediction ID。
+
+当前执行者没有填写任何语义结论。该产物完成的是“可以开始独立标注”的实验基础设施，不是指标结果。
