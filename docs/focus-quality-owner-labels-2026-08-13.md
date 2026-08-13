@@ -10,12 +10,18 @@ Fill each owner column with `pass`, `fail`, or `unsure`.
 
 | Dimension | Pass | Fail |
 |---|---|---|
-| Grounding | The cited requirement and code evidence really support the focus claim/question. | Evidence is missing, irrelevant, merely adjacent, or only superficially related. |
+| Grounding | The cited Requirement + Evidence are sufficient to reasonably raise the Review Focus for human verification; they do not need to prove or answer it in advance. | Evidence conflicts with the Focus premise, is merely topically related, cites the wrong behavior, or gives no concrete reason to raise the question. |
 | Relevance | The focus addresses the current PR requirement/change. | Generic advice, unrelated speculation, or outside current evidence. |
 | Specificity | The question names a concrete behavior, scenario, file, or code path. | Too broad to guide review. |
 | Actionability | A reviewer can perform a clear next check. | The next step is unclear or rhetorical. |
 
 Hard rule: if `Grounding=fail`, do not treat high scores in the other columns as KPI evidence.
+
+Grounding scope rule: a real local change may support asking whether analogous endpoints, callers,
+code paths, imports, or boundary cases are consistent. The wider scope is a review target, not a
+claim that the evidence has already proven repository-wide behavior. Use `unsure` only when it is
+genuinely ambiguous whether the cited change triggers the question, not merely because further
+review is required to answer it.
 
 ## Sample Balance
 

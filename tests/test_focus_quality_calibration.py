@@ -163,3 +163,52 @@ def test_grounding_v2_judges_grounding_first_and_locks_the_value(tmp_path: Path)
     assert judgments[0].grounding == "fail"
     assert provider.contexts[0][0]["type"] == "focus_quality_grounding_v2_rubric"
     assert "Grounding has already been judged as `fail`" in provider.contexts[1][0]["instruction"]
+
+
+def test_grounding_v2_revised_judges_whether_evidence_can_reasonably_raise_focus(
+    tmp_path: Path,
+) -> None:
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(
+        "## FQ-008 - business / case-013\n\n"
+        "Requirement: protect private-project metadata.\n\n"
+        "EV-HUNK-001: adds HasProjectPerm to the epics endpoint.\n\n"
+        "Focus: verify the same permission is applied across analogous endpoints.\n",
+        encoding="utf-8",
+    )
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "pass",
+                    "notes": "the local permission patch reasonably triggers a consistency check",
+                },
+                "reason": "grounding judged",
+            },
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "fail",
+                    "relevance": "pass",
+                    "specificity": "pass",
+                    "actionability": "pass",
+                    "notes": "grounding remains locked",
+                },
+                "reason": "focus quality judged",
+            },
+        ]
+    )
+
+    judgments = run_focus_quality_judge(
+        load_evidence_samples(evidence),
+        provider,
+        judge_version="grounding_v2_revised",
+    )
+
+    assert judgments[0].grounding == "pass"
+    rubric = provider.contexts[0][0]
+    assert rubric["type"] == "focus_quality_grounding_v2_revised_rubric"
+    assert "reasonably raise" in rubric["instruction"]
+    assert "does not need to prove or answer" in rubric["instruction"]
+    assert "analogous endpoints" in rubric["instruction"]

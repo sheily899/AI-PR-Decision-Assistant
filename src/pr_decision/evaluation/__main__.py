@@ -58,7 +58,9 @@ def main() -> int:
         "--model", choices=["deepseek-v4-flash", "deepseek-v4-pro"], default="deepseek-v4-pro"
     )
     focus_quality.add_argument(
-        "--judge-version", choices=["v1", "grounding_v2"], default="v1"
+        "--judge-version",
+        choices=["v1", "grounding_v2", "grounding_v2_revised"],
+        default="v1",
     )
     focus_quality.add_argument(
         "--judge-output",
