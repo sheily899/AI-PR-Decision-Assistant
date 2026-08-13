@@ -69,10 +69,10 @@ the topic correctly. The weakness is stricter: it does not reliably distinguish 
 For KPI purposes, only the second and third states should pass grounding, depending on the claim's
 wording. The current judge frequently upgrades state 1 into state 2 or 3.
 
-## Recommended Rule Additions for a Grounding-First Judge v2
+## Historical Grounding-First Experiment Proposal
 
-These rules should be tested on the same 30-sample calibration set before using any LLM judge score
-as a KPI:
+The following rules were proposed for a two-stage Grounding-first Judge and tested on the same
+30-sample calibration set:
 
 1. Claim scope must not exceed evidence scope.
    If a focus asks about all endpoints, all code paths, all imports, no bypasses, or full
@@ -105,7 +105,7 @@ The current auto judge should remain a diagnostic tool, not a formal Focus Quali
 The calibration experiment is still valuable because it identified a concrete, testable failure mode:
 the judge lacks a reliable evidence-scope discipline.
 
-The next defensible step is a narrow Grounding-first Judge v2 experiment. Success should be judged
-primarily by whether grounding agreement and Cohen's kappa improve on these same 30 samples. If that
-does not improve substantially, Focus Quality should remain human-calibrated for the MVP and should
-not be automated for interview-facing KPI claims.
+The two-stage implementation did not outperform the later single-call `v1_revised` design and has
+been removed from the runnable evaluator to avoid accidental reuse. This section remains only as
+historical error-analysis context. Focus Quality remains human-calibrated for the MVP and must not
+be presented as an automated interview-facing KPI.

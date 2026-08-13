@@ -13,21 +13,20 @@ together. Its Grounding definition is the revised product definition:
 > Requirement + Evidence are sufficient to reasonably raise the Review Focus for human
 > verification; they do not need to prove or answer the Focus in advance.
 
-This differs from `grounding_v2_revised`, which judges Grounding in a separate first call, locks
-that label, and then makes a second call for the remaining dimensions. Existing V1 and V2 behavior
-was preserved.
+This replaced an experimental two-stage design that judged Grounding in a separate first call,
+locked that label, and then made a second call for the remaining dimensions. That superseded
+implementation has since been removed from the runnable evaluator.
 
 ## Result
 
 | Run | Structure | Grounding matches | Agreement | Cohen's kappa | All-dimension exact match |
 |---|---|---:|---:|---:|---:|
 | V1 with revised owner labels | one call, old Grounding text | 19/30 | 0.633 | 0.295 | 15/30 |
-| V2 revised | two calls, revised Grounding text | 20/30 | 0.667 | 0.242 | 17/30 |
 | V1 revised | one call, revised Grounding text | 22/30 | 0.733 | 0.375 | 20/30 |
 
-`v1_revised` is the strongest of the three observed configurations. Judging all four dimensions
-together may provide useful semantic context that is lost when Grounding is isolated and locked
-before Relevance, Specificity, and Actionability are considered. This is a directional inference,
+`v1_revised` is the strongest retained configuration. Judging all four dimensions together may
+provide useful semantic context that was lost when Grounding was experimentally isolated and locked
+before Relevance, Specificity, and Actionability were considered. This is a directional inference,
 not a precise causal estimate, because the remote model was not run with a fixed seed.
 
 ## Remaining Grounding Errors
@@ -66,7 +65,7 @@ into the completed run.
 ## Decision
 
 `v1_revised` is the preferred experimental Judge configuration if automated diagnostics are needed:
-it is cheaper than the two-call V2 structure and produced better observed agreement. It still does
+it is single-call and produced the best observed agreement. It still does
 not meet the standard for an automated formal KPI because Grounding kappa is only 0.375 and all
 remaining Grounding errors are false positives.
 

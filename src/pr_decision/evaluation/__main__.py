@@ -59,7 +59,7 @@ def main() -> int:
     )
     focus_quality.add_argument(
         "--judge-version",
-        choices=["v1", "v1_revised", "grounding_v2", "grounding_v2_revised"],
+        choices=["v1", "v1_revised"],
         default="v1",
     )
     focus_quality.add_argument(

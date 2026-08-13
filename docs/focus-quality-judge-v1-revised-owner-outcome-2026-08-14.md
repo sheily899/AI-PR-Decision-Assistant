@@ -18,22 +18,16 @@ prompt revision.
 | Run | Grounding matches | Agreement | Cohen's kappa | All-dimension exact match |
 |---|---:|---:|---:|---:|
 | V1, original owner labels | 18/30 | 0.600 | 0.394 | 13/30 |
-| V2 strict, original owner labels | 17/30 | 0.567 | 0.311 | 12/30 |
-| V2 revised, revised owner labels | 20/30 | 0.667 | 0.242 | 17/30 |
 | V1, revised owner labels | 19/30 | 0.633 | 0.295 | 15/30 |
 
-The V1 run scored slightly fewer raw Grounding matches than V2 revised, but obtained a higher
-kappa. Label distribution explains much of that difference:
+The V1 run reached 19/30 raw Grounding matches. Its label distribution is:
 
 | Source | Pass | Fail | Unsure |
 |---|---:|---:|---:|
 | Revised owner labels | 18 | 12 | 0 |
 | V1 Judge | 16 | 12 | 2 |
-| V2 revised Judge | 24 | 6 | 0 |
 
-V1 remained more conservative and its label distribution happened to be closer to the owner
-distribution. V2 revised learned the expanded “reasonable review question” allowance, but applied
-it too broadly and became pass-biased.
+V1 remained conservative and its label distribution happened to be close to the owner distribution.
 
 ## V1 Grounding Disagreements
 
@@ -53,8 +47,8 @@ it too broadly and became pass-biased.
 
 ## Interpretation
 
-The V1 result does not overturn the previous conclusion. Its higher kappa than V2 revised reflects
-better class balance, not reliable understanding of the revised Grounding boundary. V1 remains too
+The V1 result does not overturn the previous conclusion. Its kappa partly reflects class balance,
+not reliable understanding of the revised Grounding boundary. V1 remains too
 strict on legitimate reviewer questions while still accepting several evidence conflicts or invented
 mechanisms.
 
@@ -64,6 +58,7 @@ of each prompt's independent effect.
 
 ## Decision
 
-Neither V1 nor V2 revised is sufficiently calibrated to generate a formal Focus Quality KPI.
+V1 is not sufficiently calibrated to generate a formal Focus Quality KPI.
 The revised owner definition remains authoritative; automated Judge output remains diagnostic.
-No additional Judge prompt iteration is recommended for the MVP.
+The superseded two-stage V2 experiment has been removed from the runnable evaluator. No additional
+Judge prompt iteration is recommended for the MVP.

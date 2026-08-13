@@ -14,7 +14,7 @@ from pr_decision.models import StrictModel
 from pr_decision.structured_action import parse_action
 
 FocusLabel = Literal["pass", "fail", "unsure"]
-JudgeVersion = Literal["v1", "v1_revised", "grounding_v2", "grounding_v2_revised"]
+JudgeVersion = Literal["v1", "v1_revised"]
 DIMENSIONS = ("grounding", "relevance", "specificity", "actionability")
 
 
@@ -99,19 +99,7 @@ def run_focus_quality_judge(
 ) -> list[FocusQualityJudgment]:
     judgments: list[FocusQualityJudgment] = []
     for sample in samples:
-        if judge_version == "grounding_v2":
-            action = _generate_grounding_first_action(
-                sample,
-                provider,
-                grounding_context=_grounding_judge_context(sample),
-            )
-        elif judge_version == "grounding_v2_revised":
-            action = _generate_grounding_first_action(
-                sample,
-                provider,
-                grounding_context=_grounding_v2_revised_context(sample),
-            )
-        elif judge_version == "v1_revised":
+        if judge_version == "v1_revised":
             action = _generate_final_action(
                 sample,
                 provider,
@@ -131,32 +119,6 @@ def run_focus_quality_judge(
             )
         )
     return judgments
-
-
-def _generate_grounding_first_action(
-    sample: FocusQualitySample,
-    provider: ModelProvider,
-    *,
-    grounding_context: list[dict[str, Any]],
-):
-    grounding_action = _generate_final_action(
-        sample,
-        provider,
-        context=grounding_context,
-        repair_schema=(
-            '{"action":"final","result":{"grounding":"pass|fail|unsure",'
-            '"notes":"short evidence-scope note"},"reason":"grounding judged"}'
-        ),
-    )
-    grounding = _label(str(grounding_action.result["grounding"]))
-    action = _generate_final_action(
-        sample,
-        provider,
-        context=_judge_context(sample, locked_grounding=grounding),
-    )
-    result = dict(action.result)
-    result["grounding"] = grounding
-    return action.model_copy(update={"result": result})
 
 
 def _generate_final_action(
@@ -363,69 +325,6 @@ def _judge_context(
                 "Relevance=pass when the focus addresses the current PR requirement/change. "
                 "Specificity=pass when it names a concrete behavior, scenario, file, or code path. "
                 "Actionability=pass when a reviewer can perform a clear next check."
-            ),
-        },
-        {
-            "type": "focus_quality_evidence_package",
-            "sample_id": sample.sample_id,
-            "title": sample.title,
-            "content": sample.evidence_package,
-        },
-    ]
-
-
-def _grounding_judge_context(sample: FocusQualitySample) -> list[dict[str, Any]]:
-    return [
-        {
-            "type": "focus_quality_grounding_v2_rubric",
-            "instruction": (
-                "Judge ONLY grounding for one AI code review focus using only the supplied "
-                "requirement text, EV-HUNK diff excerpts, focus text, and counter-evidence. "
-                "Return exactly one final StructuredAction JSON with result.grounding and "
-                "result.notes. Labels: pass, fail, unsure. Grounding=pass only when the cited "
-                "requirement and code evidence directly support the specific focus claim/question. "
-                "Apply these rules strictly: claim scope must not exceed evidence scope; release "
-                "notes, changelogs, and documentation support intent or public contract but do not "
-                "prove implementation correctness unless the focus is about documentation; tests "
-                "prove tested paths only and do not prove absence of bypasses; related evidence is "
-                "not supporting evidence; evidence conflict overrides plausibility; noisy unrelated "
-                "hunks must not inflate grounding. If a focus asks about all endpoints, all code "
-                "paths, all imports, full equivalence, no bypass, or fully ensuring behavior, require "
-                "broad evidence or mark fail/unsure."
-            ),
-        },
-        {
-            "type": "focus_quality_evidence_package",
-            "sample_id": sample.sample_id,
-            "title": sample.title,
-            "content": sample.evidence_package,
-        },
-    ]
-
-
-def _grounding_v2_revised_context(sample: FocusQualitySample) -> list[dict[str, Any]]:
-    return [
-        {
-            "type": "focus_quality_grounding_v2_revised_rubric",
-            "instruction": (
-                "Judge ONLY grounding for one AI code review focus using only the supplied "
-                "requirement text, EV-HUNK diff excerpts, focus text, and counter-evidence. "
-                "Return exactly one final StructuredAction JSON with result.grounding and "
-                "result.notes. Labels: pass, fail, unsure. Grounding asks whether the cited "
-                "Requirement + Evidence are sufficient to reasonably raise this Review Focus "
-                "for human verification; the evidence does not need to prove or answer the Focus "
-                "in advance. Pass when a real requirement and a real changed behavior directly "
-                "trigger a concrete review question, including a consistency check across analogous "
-                "endpoints, callers, code paths, imports, or boundary cases. A question about broader "
-                "scope may pass when the cited local change gives a specific reason to inspect that "
-                "scope. Do not require repository-wide proof merely because the Focus asks whether "
-                "similar paths were missed. Fail when the premise conflicts with evidence, the cited "
-                "evidence is merely topically related, the Focus invents an unrelated mechanism or "
-                "behavior, or no cited code change triggers the question. Use unsure only when the "
-                "package is genuinely ambiguous about whether the cited change triggers the Focus; "
-                "do not use unsure merely because the answer requires further review. Counter-evidence "
-                "is context for judging whether the question is reasonable, not a requirement that "
-                "the concern already be proven. Do not use repository knowledge outside the package."
             ),
         },
         {
