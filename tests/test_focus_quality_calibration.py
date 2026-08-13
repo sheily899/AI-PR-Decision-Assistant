@@ -212,3 +212,43 @@ def test_grounding_v2_revised_judges_whether_evidence_can_reasonably_raise_focus
     assert "reasonably raise" in rubric["instruction"]
     assert "does not need to prove or answer" in rubric["instruction"]
     assert "analogous endpoints" in rubric["instruction"]
+
+
+def test_v1_revised_uses_new_grounding_definition_in_one_model_call(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(
+        "## FQ-008 - business / case-013\n\n"
+        "Requirement: protect private-project metadata.\n\n"
+        "EV-HUNK-001: adds HasProjectPerm to the epics endpoint.\n\n"
+        "Focus: verify the same permission is applied across analogous endpoints.\n",
+        encoding="utf-8",
+    )
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "pass",
+                    "relevance": "pass",
+                    "specificity": "pass",
+                    "actionability": "pass",
+                    "notes": "the change reasonably raises a consistency check",
+                },
+                "reason": "focus quality judged",
+            }
+        ]
+    )
+
+    judgments = run_focus_quality_judge(
+        load_evidence_samples(evidence),
+        provider,
+        judge_version="v1_revised",
+    )
+
+    assert judgments[0].grounding == "pass"
+    assert len(provider.contexts) == 1
+    rubric = provider.contexts[0][0]
+    assert rubric["type"] == "focus_quality_judge_v1_revised_rubric"
+    assert "reasonably raise" in rubric["instruction"]
+    assert "does not need to prove or answer" in rubric["instruction"]
+    assert "all four dimensions in the same judgment" in rubric["instruction"]

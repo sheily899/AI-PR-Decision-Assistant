@@ -1,0 +1,609 @@
+{
+  "model": "deepseek-v4-pro",
+  "judge_version": "v1_revised",
+  "sample_size": 30,
+  "dimensions": [
+    {
+      "dimension": "grounding",
+      "exact_matches": 22,
+      "total": 30,
+      "agreement_rate": 0.7333333333333333,
+      "cohen_kappa": 0.37499999999999983
+    },
+    {
+      "dimension": "relevance",
+      "exact_matches": 26,
+      "total": 30,
+      "agreement_rate": 0.8666666666666667,
+      "cohen_kappa": 0.2857142857142858
+    },
+    {
+      "dimension": "specificity",
+      "exact_matches": 28,
+      "total": 30,
+      "agreement_rate": 0.9333333333333333,
+      "cohen_kappa": 0.0
+    },
+    {
+      "dimension": "actionability",
+      "exact_matches": 28,
+      "total": 30,
+      "agreement_rate": 0.9333333333333333,
+      "cohen_kappa": -0.03448275862068811
+    }
+  ],
+  "exact_all_dimensions": 20,
+  "exact_all_dimensions_rate": 0.6666666666666666,
+  "comparisons": [
+    {
+      "sample_id": "FQ-001",
+      "owner": {
+        "sample_id": "FQ-001",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "Evidence directly supports renaming both default permission codenames and human-readable names."
+      },
+      "judge": {
+        "sample_id": "FQ-001",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is well-grounded: it cites a clear requirement (EV-REQ-INPUT) about renaming default permission codenames and names when a model is renamed, and it directly references code (EV-HUNK-004) that implements the renaming logic. The code clearly updates both 'codename' and 'name' fields, so the counter-evidence claiming only the codename is updated is contradicted by the diff itself, but the focus remains valid for verification. The focus is relevant to the PR change, specifically names the behavior and file, and a reviewer can immediately check the implementation against the requirement."
+      }
+    },
+    {
+      "sample_id": "FQ-002",
+      "owner": {
+        "sample_id": "FQ-002",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is relevant and concrete, but the cited evidence is a release note rather than migration-planner implementation or test evidence."
+      },
+      "judge": {
+        "sample_id": "FQ-002",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus directly addresses the requirement that migrating an app to a named migration must not rollback dependent migrations in other apps. It asks specifically about the migration planner's rollback scope with respect to cross-app dependencies, which is a concrete and relevant review question. The evidence (release note indicating prevented unnecessary rollbacks) shows changed behavior that could affect dependency handling, making it grounded. The focus names a specific behavior (rollback scope) and target (migration planner, cross-app dependencies), and a reviewer can check the planner's logic and tests for guardrails."
+      }
+    },
+    {
+      "sample_id": "FQ-003",
+      "owner": {
+        "sample_id": "FQ-003",
+        "grounding": "fail",
+        "relevance": "unsure",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited changelog supports checkout/order promotion functionality, but does not support the claim about avoiding catalogue-level data or the empty-checkout scenario."
+      },
+      "judge": {
+        "sample_id": "FQ-003",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus asks whether checkout/order predicates rely on catalogue-level data and how empty checkouts are handled, referencing EV-HUNK-001 (CHANGELOG entry introducing checkoutAndOrder promotion rules). The requirement text mentions checkout/order conditions for eligibility; the diff introduces such rules. Asking about catalogue data leakage and empty-checkout edge case is directly tied to the implementation of these predicates. While the hunk is only a changelog entry, it establishes the changed behavior, and the focus is reasonable for review. Specificity is high (names checkout/order predicates, catalogue data, empty checkouts). Actionable: reviewer can inspect predicate implementation and test empty checkout scenarios."
+      }
+    },
+    {
+      "sample_id": "FQ-004",
+      "owner": {
+        "sample_id": "FQ-004",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited tests expect PUT/PATCH/DELETE to return 405, while the focus assumes these methods should return 403."
+      },
+      "judge": {
+        "sample_id": "FQ-004",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus claims users with only script-view permission and read-only tokens receive 403 for DELETE/PUT/PATCH, but the evidence shows these methods are not supported at all (405) regardless of permissions. The focus mistakenly expects 403 for unsupported methods. Grounding fails because the cited evidence contradicts the stated expectation."
+      }
+    },
+    {
+      "sample_id": "FQ-005",
+      "owner": {
+        "sample_id": "FQ-005",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The diff directly handles permission-denied behavior and avoids exposing archived-channel state in the error response."
+      },
+      "judge": {
+        "sample_id": "FQ-005",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in the diff: the code change replaces string-matching for 'access' with a check for PERMISSION_DENIED and explicitly handles potential information leakage by using generic copy. The requirement directly addresses not revealing existence, name, or archived state. The cited evidence triggers a concrete question about whether the new error path leaks information about the conflicting channel. Relevance is high as it directly concerns the changed behavior. Specificity is adequate: it names the file and the specific error-handling scenario. Actionability is clear: a reviewer can inspect the error payload and compare with the requirement. Counter-evidence about exceptions.py including channel name is speculative but does not undermine the focus; it underscores the need for verification. Existing tests may cover it, but the focus remains valid as a review check."
+      }
+    },
+    {
+      "sample_id": "FQ-006",
+      "owner": {
+        "sample_id": "FQ-006",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The evidence is REST API documentation; no cited implementation evidence demonstrates enforcement during nested-object resolution."
+      },
+      "judge": {
+        "sample_id": "FQ-006",
+        "grounding": "fail",
+        "relevance": "fail",
+        "specificity": "pass",
+        "actionability": "fail",
+        "notes": "The focus asks whether rest-api.md correctly enforces permissions, but the provided diff only adds a documentation note describing intended behavior; no implementation code is shown. Since the diff is documentation-only and the focus refers to 'implementation in rest-api.md' (which is a documentation file, not code), the premise that the diff reflects code changes is unsupported. The focus is relevant to the requirement 'Enforce object permissions for nested API references' but fails grounding because the cited evidence is documentation, not implementation. Counter-evidence explicitly states no code evidence exists. Thus the reviewer cannot verify the enforcement from this diff."
+      }
+    },
+    {
+      "sample_id": "FQ-007",
+      "owner": {
+        "sample_id": "FQ-007",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The requirement refers to local_id and queue_id retry semantics, while the cited evidence describes an Idempotency-Key mechanism and does not establish the claimed behavior."
+      },
+      "judge": {
+        "sample_id": "FQ-007",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus directly addresses the requirement that retried send requests with same local_id/queue_id must not persist duplicate messages. The cited documentation describes the idempotency system, including retry behavior and concurrency handling, which triggers a concrete review question about existence checks and duplicate prevention. The focus is relevant, specific (mentions idempotency logic, persisted message check, duplicate insertion), and actionable (reviewer can inspect implementation details in idempotent_request.py and related message sending path)."
+      }
+    },
+    {
+      "sample_id": "FQ-008",
+      "owner": {
+        "sample_id": "FQ-008",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The epics endpoint contains a real permission patch, which is sufficient to reasonably raise a consistency check for analogous endpoints; grounding does not require proving every endpoint first."
+      },
+      "judge": {
+        "sample_id": "FQ-008",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus correctly identifies a requirement (prevent unauthorized access to private-project metadata) and the added permission check in epics/api.py. It raises a concrete verification question about whether HasProjectPerm uniformly differentiates between authenticated non-members and unauthenticated users, and whether other endpoints (issues, tasks, user stories) have equivalent checks. The cited evidence directly triggers this consistency analysis; the absence of counter-evidence does not negate the reasonableness of the review question. The focus names specific endpoints and asks about edge cases, making it specific. A reviewer can readily check the HasProjectPerm implementation and other filter-data endpoints for missing checks."
+      }
+    },
+    {
+      "sample_id": "FQ-009",
+      "owner": {
+        "sample_id": "FQ-009",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The archived-project mixin contains a real edit guard, which reasonably supports checking whether all consumers apply the guard consistently."
+      },
+      "judge": {
+        "sample_id": "FQ-009",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The requirement 'Prevent edits to archived projects' is directly addressed by the added mixin pre_conditions_archived which raises PermissionDenied. The Focus asks whether this check covers all edit operations (create/update/delete) across various entities. The supplied EV-HUNK shows the base mixin and its integration points (save/delete). However, it does not show usage in specific endpoints, so the question is a valid consistency check that a reviewer can perform by searching for classes inheriting from the mixins. The counter-evidence notes the potential gap, which reinforces the need for verification rather than undermining the premise. Grounding passes because the change triggers a concrete review question; relevance and specificity are clear; actionability is high (check endpoint inheritance)."
+      }
+    },
+    {
+      "sample_id": "FQ-010",
+      "owner": {
+        "sample_id": "FQ-010",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited code directly adds guards for duplicate or concurrent approval actions corresponding to the stated regression risk."
+      },
+      "judge": {
+        "sample_id": "FQ-010",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus directly addresses the requirement to guard concurrent workflow approval actions. EV-HUNK-004 and EV-HUNK-005 show explicit guards checking for the absence of current_workflow_task, which directly trigger the question of whether these guards adequately prevent duplicate POSTs from reverting a published page or causing a crash. The counter-evidence notes the absence of explicit duplicate approval tests in EV-HUNK-003, which does not negate grounding because the focus asks for verification of the implemented guards and consistency across paths; it does not require the tests to exist. The question is well-grounded, relevant to the change, specific about files and behavior, and actionable for a reviewer."
+      }
+    },
+    {
+      "sample_id": "FQ-011",
+      "owner": {
+        "sample_id": "FQ-011",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The documented partial-payment and refund state model is sufficient to reasonably raise an API-representation consistency check; it need not already prove every API behavior."
+      },
+      "judge": {
+        "sample_id": "FQ-011",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus properly cites the requirement for partial payments/refunds and the new API documentation hunk (EV-HUNK-001) that introduces OrderPayment/OrderRefund models and methods. The documentation describes new states and handling of over/underpaid orders, making the question of whether API responses properly reflect these states directly grounded. The counter-evidence notes omitted implementation files and unspecified test coverage but does not negate the validity of reviewing the documentation against the requirement. The focus is clearly relevant to the PR's partial payment/refund workflows, specific in naming the documentation and states, and actionable as a reviewer can compare the documentation's defined behavior with the requirement and implementation."
+      }
+    },
+    {
+      "sample_id": "FQ-012",
+      "owner": {
+        "sample_id": "FQ-012",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The new CTE path is real and the requirement explicitly requires unchanged results, so asking for parity tests is directly triggered by the evidence."
+      },
+      "judge": {
+        "sample_id": "FQ-012",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in the requirement and evidence: the requirement demands no visible change, the diff shows the introduction of a CTE provider that wraps existing SQL, and the focus directly questions whether equivalence is guaranteed. It is relevant and specific, naming the CTE code path and the need for tests/guards. A reviewer can check for regression tests or guards comparing CTE vs non-CTE results."
+      }
+    },
+    {
+      "sample_id": "FQ-013",
+      "owner": {
+        "sample_id": "FQ-013",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited implementation and test evidence directly address sending another workflow notification after re-entry."
+      },
+      "judge": {
+        "sample_id": "FQ-013",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is directly supported by the requirement 'Send a workflow email when a document re-enters approval.' and the code changes in EV-HUNK-002, which add a status 'Open' filter to is_workflow_action_already_created. This change alters the logic to only consider open actions as blocking, allowing new actions and notifications when a document re-enters a previously left state. The test EV-HUNK-001 explicitly validates this behavior. The focus asks a concrete question about whether the email logic correctly identifies re-entry and triggers notifications without suppression by completed historical actions, which is precisely the change under review."
+      }
+    },
+    {
+      "sample_id": "FQ-014",
+      "owner": {
+        "sample_id": "FQ-014",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited hunk contains WebAuthn test setup but does not demonstrate authorization or passkey-to-account binding checks."
+      },
+      "judge": {
+        "sample_id": "FQ-014",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus asks whether the implementation verifies authorization and passkey-to-account binding. However, the only supplied evidence (EV-HUNK-001) shows test file imports and mock additions, with no production code changes or calls to any verification logic. There is no code that performs or modifies authorization/binding checks. The counter-evidence explicitly confirms this gap. Thus, the focus is not grounded in the provided diff excerpt because the excerpt does not trigger the review question about actual verification behavior."
+      }
+    },
+    {
+      "sample_id": "FQ-015",
+      "owner": {
+        "sample_id": "FQ-015",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited code directly checks whether the user's roles permit editing the workflow state."
+      },
+      "judge": {
+        "sample_id": "FQ-015",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is directly triggered by the diff, which changes the edit permission check from transition-based to state-based. The code now checks if any state allows edit for the current user's roles. The question about bypassing by users without the allowed role is a legitimate verification point, especially since the behavior change may affect edge cases."
+      }
+    },
+    {
+      "sample_id": "FQ-016",
+      "owner": {
+        "sample_id": "FQ-016",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus assumes the fallback policy blocks later registration, while the cited change explicitly uses fallback=False to avoid that behavior."
+      },
+      "judge": {
+        "sample_id": "FQ-016",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in a real requirement and code change: the diff explicitly comments that using a fallback could prevent the real permission policy from being registered if the module is imported before app's ready(), and then changes fallback=False and constructs a ModelPermissionPolicy directly. The question directly asks whether this fallback blocks later registration, which is a concrete review question about a specific behavior in the modified file. Although counter-evidence suggests the fallback may be designed to be overridable, the focus is still valid because it asks for verification. The focus is relevant to the PR's requirement regarding optional application imports before readiness. It names exact file and function, making it specific. A reviewer can check the logic of get_by_type with fallback=False and subsequent registration flow, so it is actionable."
+      }
+    },
+    {
+      "sample_id": "FQ-017",
+      "owner": {
+        "sample_id": "FQ-017",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The current refund method adds an explicit amount <= 0 guard, which reasonably triggers a consistency check across other refund paths."
+      },
+      "judge": {
+        "sample_id": "FQ-017",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in the requirement to reject zero/negative refund amounts and the diff in EV-HUNK-007 which adds a check for amount > 0. The question correctly asks whether this logic is applied in all code paths. It is relevant to the PR change, specific in mentioning zero and negative amounts, and actionable as a reviewer can verify other refund entry points for similar validation."
+      }
+    },
+    {
+      "sample_id": "FQ-018",
+      "owner": {
+        "sample_id": "FQ-018",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited hunk does not show RETURN_RECEIVED emission or a receive_now gate, so the central premise is unsupported by the cited evidence."
+      },
+      "judge": {
+        "sample_id": "FQ-018",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The requirement mandates emitting received-return events only for received returns. The focus questions whether RETURN_RECEIVED emission is properly gated on receive_now. The evidence shows changes to the workflow imports (adding 'when' condition) suggesting conditional execution. This directly triggers the review question. The focus is relevant, specific to the RETURN_RECEIVED event and receive_now flag, and actionable by inspecting the gating logic."
+      }
+    },
+    {
+      "sample_id": "FQ-019",
+      "owner": {
+        "sample_id": "FQ-019",
+        "grounding": "fail",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus describes removal of the empty-string check, while the diff instead adds an isinstance(str) guard and retains empty-string handling."
+      },
+      "judge": {
+        "sample_id": "FQ-019",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in the requirement to remove/modify the speculative empty string check (issue #3298) and the changed code in core.py. The diff changes the condition from direct equality to an isinstance check, which directly alters how empty string defaults are handled. The test changes show the bug was about non-string objects raising on comparison, but the focus asks whether empty string inputs remain handled correctly—a legitimate edge case to verify. The evidence sufficiently triggers the question: the condition still checks for empty strings, so a reviewer can verify that behavior is preserved. The focus is relevant to the PR, specific (core.py empty string handling), and actionable (run the existing test or manually verify empty string default rendering)."
+      }
+    },
+    {
+      "sample_id": "FQ-020",
+      "owner": {
+        "sample_id": "FQ-020",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The module-level shutil import is removed and the requirement is lazy loading, which reasonably supports checking that import now occurs only at use time."
+      },
+      "judge": {
+        "sample_id": "FQ-020",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The requirement explicitly asks to make shutil import lazy. The diff removes the top-level `from shutil import which`, which directly addresses that. The follow-up question about deferring import to avoid startup overhead is a valid verification point. The counter-evidence notes there is no remaining top-level import, suggesting the import was either removed or moved into a function, which can be checked in the full file."
+      }
+    },
+    {
+      "sample_id": "FQ-021",
+      "owner": {
+        "sample_id": "FQ-021",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited implementation forwards exception information through the cleanup path and returns the ExitStack __exit__ result."
+      },
+      "judge": {
+        "sample_id": "FQ-021",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is directly grounded in the requirement and the code changes. The requirement explicitly states Context.close and __exit__ must forward exception information to resources registered via with_resource. The diff shows __exit__ now returns bool|None from _close_with_exception_info and close() calls _close_with_exception_info(None, None, None), while the new method passes the exception parameters to _exit_stack.__exit__. This triggers a concrete review question about whether exception type, value, and traceback are correctly forwarded in both normal and error scenarios. The evidence includes the relevant hunks (CHANGES.rst, core.py). The focus is specific, naming the exact mechanism and behavior. A reviewer can check the code to verify the forwarding, and consider both normal and error scenarios."
+      }
+    },
+    {
+      "sample_id": "FQ-022",
+      "owner": {
+        "sample_id": "FQ-022",
+        "grounding": "fail",
+        "relevance": "unsure",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The cited change establishes deterministic stream-close ordering, but does not show exclusive access or synchronization as assumed by the focus."
+      },
+      "judge": {
+        "sample_id": "FQ-022",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The requirement explicitly asks to fix a race condition in StreamMixer finalization under multi-threading. The diff adds a __del__ method that closes stderr, stdout, and output without any visible synchronization. This directly triggers the question of whether exclusive access is ensured, making grounding pass. The focus is directly relevant to the PR's requirement. It names specific file and method, so specificity passes. A reviewer can inspect the code for synchronization or lack thereof, so actionability passes."
+      }
+    },
+    {
+      "sample_id": "FQ-023",
+      "owner": {
+        "sample_id": "FQ-023",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The implementation and tests address CRLF in a concrete path, which reasonably triggers a regression-scope check for other paths."
+      },
+      "judge": {
+        "sample_id": "FQ-023",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in the requirement that completion scripts use LF line endings, and the diff shows changes to shell_completion.py (encoding source and complete output as bytes) plus a test asserting no CRLF. The question about other code paths is a valid consistency check triggered by the change. Counter-evidence notes no proof on actual Windows, but grounding does not require that. The focus is relevant, specific (naming shell_completion.py and LF/CRLF), and actionable (review other completion output paths)."
+      }
+    },
+    {
+      "sample_id": "FQ-024",
+      "owner": {
+        "sample_id": "FQ-024",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The implementation directly transforms embedded newlines and tabs, making the proposed special-character edge-case check evidence-connected and concrete."
+      },
+      "judge": {
+        "sample_id": "FQ-024",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus cites the requirement for escaping newlines and converting tabs. The diff shows the new implementation performs `.replace(\"\\n\", \"\\\\n\").replace(\"\\t\", \" \")` on help strings. The question about edge cases (only newlines, consecutive tabs) is directly triggered by this change and is reasonable for verification. The requirement explicitly mandates handling; the diff explicitly changes the handling mechanism, so grounding is clear."
+      }
+    },
+    {
+      "sample_id": "FQ-025",
+      "owner": {
+        "sample_id": "FQ-025",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The dependency files and changelog establish Colorama removal, which reasonably supports a repository-wide check for residual imports or uses."
+      },
+      "judge": {
+        "sample_id": "FQ-025",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus directly stems from the requirement to remove colorama. Diff evidence shows removal from pyproject.toml and uv.lock, but counter-evidence (EV-HUNK-009/012) reveals remaining imports of _default_text_stdout and strip_ansi from click._compat, which may be colorama-related. This creates a concrete question about stripping all usages."
+      }
+    },
+    {
+      "sample_id": "FQ-026",
+      "owner": {
+        "sample_id": "FQ-026",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "Source and test evidence directly demonstrate that an empty bytes value with nl=True produces a binary newline without raising."
+      },
+      "judge": {
+        "sample_id": "FQ-026",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The requirement explicitly states handling empty byte strings in echo with nl=True. EV-HUNK-003 modifies the echo function's message handling, and EV-HUNK-006 adds a test with click.echo(b\"\", b), directly exercising the empty byte string scenario with nl=True (default). The changelog mention in EV-HUNK-001 supports the bug fix. Thus, grounding is pass. The focus directly addresses the PR's requirement and points to specific source and test changes, making it relevant and specific. A reviewer can verify by checking the implementation and running the added test."
+      }
+    },
+    {
+      "sample_id": "FQ-027",
+      "owner": {
+        "sample_id": "FQ-027",
+        "grounding": "fail",
+        "relevance": "fail",
+        "specificity": "fail",
+        "actionability": "fail",
+        "notes": "The cited diff concerns permission-error handling; the backward-compatibility and general workflow-preservation focus is not supported by the supplied evidence."
+      },
+      "judge": {
+        "sample_id": "FQ-027",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded: it cites a specific requirement about preserving workflows and a changed file (web/src/stream_create.ts) that alters channel creation error handling. The diff changes behavior from parsing an error message to checking an error code; this directly triggers a question about backward compatibility and client interactions. Relevance is pass because the focus is about the current PR's change. Specificity is pass: it names the file and behavior (channel creation settings). Actionability is pass: a reviewer can test channel creation error scenarios. Counter-evidence (no tests, no feature flags) does not negate grounding because evidence need not prove the outcome, only trigger verification."
+      }
+    },
+    {
+      "sample_id": "FQ-028",
+      "owner": {
+        "sample_id": "FQ-028",
+        "grounding": "fail",
+        "relevance": "fail",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The supplied evidence concerns recursive authorization behavior, not UUID-to-base64url conversion. The proposed check is concrete and executable but unrelated to the actual evidence."
+      },
+      "judge": {
+        "sample_id": "FQ-028",
+        "grounding": "fail",
+        "relevance": "fail",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus asks about UUID to base64url encoding, but the provided evidence (CHANGELOG.md) discusses a different change: logic for independent recursive relations in weighted_graph_check. No code related to UUID encoding is presented in the diff excerpts. Therefore the focus is not grounded in the supplied requirement or evidence, and it does not relate to the documented change. Specificity and actionability are passible in isolation, but overall the focus is not assessable for this PR."
+      }
+    },
+    {
+      "sample_id": "FQ-029",
+      "owner": {
+        "sample_id": "FQ-029",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "unsure",
+        "actionability": "pass",
+        "notes": "The diff directly performs a Python 3 bytes/print migration, which reasonably supports checking for missed instances; the evidence need not prove completeness before the question is asked."
+      },
+      "judge": {
+        "sample_id": "FQ-029",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is well-grounded in the provided evidence: EV-HUNK-002 and EV-HUNK-004 show changes from ''.join to b''.join, which is directly related to Python 3 bytes/string compatibility, and EV-HUNK-005 through EV-HUNK-008 change print statements to print functions, another Python 3 requirement. The focus raises a reasonable question about completeness of the migration. While EV-HUNK-001 and EV-HUNK-003 appear less relevant, the critical changes are present. The review is highly relevant to the PR, specific (mentions string formatting and printing operations, Python 3 compatibility), and actionable (reviewer can check remaining instances)."
+      }
+    },
+    {
+      "sample_id": "FQ-030",
+      "owner": {
+        "sample_id": "FQ-030",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The validator tests establish rule segregation as a core change, which reasonably supports checking whether analogous entry paths can bypass it."
+      },
+      "judge": {
+        "sample_id": "FQ-030",
+        "grounding": "pass",
+        "relevance": "pass",
+        "specificity": "pass",
+        "actionability": "pass",
+        "notes": "The focus is grounded in the requirement to introduce checkout/order promotion predicates and the validation layer's segregation of catalogue vs. checkout/order predicates. The diff shows tests for mixed predicate configurations being rejected, confirming that the segregation is enforced, and the focus asks whether any bypass exists. This is a legitimate consistency/edge-case review question. It is relevant, specific, and actionable: a reviewer can inspect the validation code paths and any other entry points (e.g., bulk create, update, API mutations) to confirm mixed configurations are consistently rejected."
+      }
+    }
+  ]
+}
