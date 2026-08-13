@@ -1,0 +1,25 @@
+{
+  "agent_a": {
+    "atomic": 17,
+    "composite": 6
+  },
+  "agent_b": {
+    "agree": 4,
+    "disagree": 2,
+    "unsure": 0
+  },
+  "disputes": [
+    {
+      "case_id": "case-003",
+      "gt_requirement_id": "GT-REQ-001",
+      "verdict": "disagree",
+      "reason": "The proposed boundary omits the independently testable capability that checkout/order price predicates and reward types may be used. A rule can accept those inputs yet incorrectly mix types, or reject those inputs while still enforcing separation. Split into: permit checkout/order price predicates and reward types; prohibit mixing catalogue with checkout/order rule types; preserve discount-calculation semantics."
+    },
+    {
+      "case_id": "case-014",
+      "gt_requirement_id": "GT-REQ-001",
+      "verdict": "disagree",
+      "reason": "Editing, export, deletion, and unarchiving are separate business operations. In particular, export authorization can be correct while deletion authorization is wrong (or vice versa), so the combined export/delete statement is independently violable and should be split into separate owner-only export and owner-only deletion obligations."
+    }
+  ]
+}

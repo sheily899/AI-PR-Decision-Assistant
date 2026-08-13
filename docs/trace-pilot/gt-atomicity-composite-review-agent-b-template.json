@@ -1,0 +1,88 @@
+[
+  {
+    "review_id": "AR-001",
+    "source_case_id": "case-003",
+    "gt_requirement_id": "GT-REQ-001",
+    "frozen_requirement_text": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+    "gt_requirement_statement": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+    "agent_a_proposed_atomic_requirements": [
+      "Promotion rules must enforce that catalogue and checkout/order rule types are not mixed.",
+      "Applicable promotion rules must preserve the documented discount calculation semantics."
+    ],
+    "agent_a_reason": "规则类型隔离与折扣计算语义分别是配置有效性和计算正确性的独立业务义务；可用 predicate/reward type 是前者的验收范围。",
+    "agent_b_verdict": null,
+    "agent_b_reason": ""
+  },
+  {
+    "review_id": "AR-002",
+    "source_case_id": "case-004",
+    "gt_requirement_id": "GT-REQ-001",
+    "frozen_requirement_text": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged.",
+    "gt_requirement_statement": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged.",
+    "agent_a_proposed_atomic_requirements": [
+      "An order must expose its refund status according to its transactions.",
+      "Payment/charge balance reporting must not treat refunded value as still charged."
+    ],
+    "agent_a_reason": "订单退款状态呈现与支付/扣款余额核算面向不同业务结果，可独立违反和验收；NONE/PARTIAL/FULL 是前者的状态值。",
+    "agent_b_verdict": null,
+    "agent_b_reason": ""
+  },
+  {
+    "review_id": "AR-003",
+    "source_case_id": "case-009",
+    "gt_requirement_id": "GT-REQ-001",
+    "frozen_requirement_text": "The feature-flagged shared CTE optimization must reduce repeated permission derivations while returning exactly the same visible work-package and project results for all authorization scenarios.",
+    "gt_requirement_statement": "The feature-flagged shared CTE optimization must reduce repeated permission derivations while returning exactly the same visible work-package and project results for all authorization scenarios.",
+    "agent_a_proposed_atomic_requirements": [
+      "The feature-flagged shared CTE optimization must reduce repeated permission derivations.",
+      "The feature-flagged shared CTE optimization must preserve exactly the same visible work-package and project results for all authorization scenarios."
+    ],
+    "agent_a_reason": "减少重复推导是性能义务，授权结果等价是行为正确性义务，任一可独立验收；feature flag 与结果类型是限定条件。",
+    "agent_b_verdict": null,
+    "agent_b_reason": ""
+  },
+  {
+    "review_id": "AR-004",
+    "source_case_id": "case-014",
+    "gt_requirement_id": "GT-REQ-001",
+    "frozen_requirement_text": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
+    "gt_requirement_statement": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
+    "agent_a_proposed_atomic_requirements": [
+      "After a project is archived, no user may edit it regardless of ordinary permissions.",
+      "After a project is archived, only the owner may export or delete it.",
+      "After a project is archived, only a super administrator may unarchive it."
+    ],
+    "agent_a_reason": "编辑冻结、所有者的导出/删除权限和超级管理员解档权限是不同业务操作与授权义务；export/delete 同属同一所有者处置权限。",
+    "agent_b_verdict": null,
+    "agent_b_reason": ""
+  },
+  {
+    "review_id": "AR-005",
+    "source_case_id": "case-016",
+    "gt_requirement_id": "GT-REQ-001",
+    "frozen_requirement_text": "Concurrent captures, refunds, and promotion uses must not bypass their amount or usage limits through a check-then-act race.",
+    "gt_requirement_statement": "Concurrent captures, refunds, and promotion uses must not bypass their amount or usage limits through a check-then-act race.",
+    "agent_a_proposed_atomic_requirements": [
+      "Concurrent captures must not bypass their amount limits through a check-then-act race.",
+      "Concurrent refunds must not bypass their amount limits through a check-then-act race.",
+      "Concurrent promotion uses must not bypass their usage limits through a check-then-act race."
+    ],
+    "agent_a_reason": "capture、refund 和 promotion use 是独立业务操作，各自限额可被独立绕过和验收；并发竞态是共同失效机制。",
+    "agent_b_verdict": null,
+    "agent_b_reason": ""
+  },
+  {
+    "review_id": "AR-006",
+    "source_case_id": "case-023",
+    "gt_requirement_id": "GT-REQ-001",
+    "frozen_requirement_text": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible.",
+    "gt_requirement_statement": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible.",
+    "agent_a_proposed_atomic_requirements": [
+      "Organization administrators with sufficient organization-level access must be able to bulk delete session replays.",
+      "Unresolved projects must not appear eligible."
+    ],
+    "agent_a_reason": "组织管理员的批量删除能力与未解析项目的资格排除是不同业务结果，可独立验收。",
+    "agent_b_verdict": null,
+    "agent_b_reason": ""
+  }
+]
