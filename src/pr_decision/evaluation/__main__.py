@@ -3,9 +3,18 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from pr_decision.evaluation.focus_quality import (
+    compare_focus_quality,
+    load_evidence_samples,
+    load_owner_judgments,
+    render_calibration_markdown,
+    run_focus_quality_judge,
+    write_judgments_csv,
+)
 from pr_decision.evaluation.runner import run_requirement_ablation
 from pr_decision.evaluation.sessions import generate_requirement_sessions
 from pr_decision.evaluation.trace_report import build_trace_report, render_markdown
+from pr_decision.model_provider import DeepSeekProvider
 
 
 def main() -> int:
@@ -42,6 +51,27 @@ def main() -> int:
         type=Path,
         default=Path("docs/evaluation-report.md"),
     )
+    focus_quality = subparsers.add_parser("focus-quality-judge")
+    focus_quality.add_argument("--evidence", type=Path, required=True)
+    focus_quality.add_argument("--owner-labels", type=Path, required=True)
+    focus_quality.add_argument(
+        "--model", choices=["deepseek-v4-flash", "deepseek-v4-pro"], default="deepseek-v4-pro"
+    )
+    focus_quality.add_argument(
+        "--judge-output",
+        type=Path,
+        default=Path("storage/evaluation/focus-quality-auto-judge.csv"),
+    )
+    focus_quality.add_argument(
+        "--json-output",
+        type=Path,
+        default=Path("storage/evaluation/focus-quality-calibration.json"),
+    )
+    focus_quality.add_argument(
+        "--markdown-output",
+        type=Path,
+        default=Path("docs/focus-quality-auto-judge-calibration.md"),
+    )
     args = parser.parse_args()
 
     if args.command == "run":
@@ -63,6 +93,20 @@ def main() -> int:
             enable_code_derived_constraints=args.enable_code_derived_constraints,
         ):
             print(output)
+        return 0
+
+    if args.command == "focus-quality-judge":
+        samples = load_evidence_samples(args.evidence)
+        owner = load_owner_judgments(args.owner_labels)
+        provider = DeepSeekProvider(model=args.model)
+        judgments = run_focus_quality_judge(samples, provider)
+        report = compare_focus_quality(owner=owner, judge=judgments, model=args.model)
+        write_judgments_csv(args.judge_output, judgments)
+        args.json_output.parent.mkdir(parents=True, exist_ok=True)
+        args.json_output.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+        args.markdown_output.parent.mkdir(parents=True, exist_ok=True)
+        args.markdown_output.write_text(render_calibration_markdown(report), encoding="utf-8")
+        print(report.model_dump_json(indent=2))
         return 0
 
     project_root = _find_project_root(args.cases.resolve())

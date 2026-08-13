@@ -1,0 +1,318 @@
+from __future__ import annotations
+
+import csv
+import re
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import Field, ValidationError
+
+from pr_decision.model_provider import ModelProvider
+from pr_decision.models import StrictModel
+from pr_decision.structured_action import parse_action
+
+FocusLabel = Literal["pass", "fail", "unsure"]
+DIMENSIONS = ("grounding", "relevance", "specificity", "actionability")
+
+
+class FocusQualitySample(StrictModel):
+    sample_id: str
+    title: str
+    evidence_package: str
+
+
+class FocusQualityJudgment(StrictModel):
+    sample_id: str
+    grounding: FocusLabel
+    relevance: FocusLabel
+    specificity: FocusLabel
+    actionability: FocusLabel
+    notes: str = Field(min_length=1)
+
+
+class FocusQualityComparison(StrictModel):
+    sample_id: str
+    owner: FocusQualityJudgment
+    judge: FocusQualityJudgment
+
+
+class DimensionAgreement(StrictModel):
+    dimension: str
+    exact_matches: int = Field(ge=0)
+    total: int = Field(ge=0)
+    agreement_rate: float = Field(ge=0.0, le=1.0)
+    cohen_kappa: float
+
+
+class FocusQualityCalibrationReport(StrictModel):
+    model: str
+    sample_size: int
+    dimensions: list[DimensionAgreement]
+    exact_all_dimensions: int = Field(ge=0)
+    exact_all_dimensions_rate: float = Field(ge=0.0, le=1.0)
+    comparisons: list[FocusQualityComparison]
+
+
+def load_evidence_samples(path: Path) -> list[FocusQualitySample]:
+    text = path.read_text(encoding="utf-8")
+    matches = list(re.finditer(r"^## (FQ-\d{3}) - (.+)$", text, flags=re.MULTILINE))
+    samples: list[FocusQualitySample] = []
+    for index, match in enumerate(matches):
+        start = match.start()
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        samples.append(
+            FocusQualitySample(
+                sample_id=match.group(1),
+                title=match.group(2).strip(),
+                evidence_package=text[start:end].strip(),
+            )
+        )
+    return samples
+
+
+def load_owner_judgments(path: Path) -> dict[str, FocusQualityJudgment]:
+    with path.open("r", encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    judgments: dict[str, FocusQualityJudgment] = {}
+    for row in rows:
+        sample_id = _required(row, "sample_id")
+        judgments[sample_id] = FocusQualityJudgment(
+            sample_id=sample_id,
+            grounding=_label(_required(row, "owner_grounding")),
+            relevance=_label(_required(row, "owner_relevance")),
+            specificity=_label(_required(row, "owner_specificity")),
+            actionability=_label(_required(row, "owner_actionability")),
+            notes=row.get("strict_notes") or row.get("严格审核依据") or row.get("owner_notes") or "n/a",
+        )
+    return judgments
+
+
+def run_focus_quality_judge(
+    samples: Sequence[FocusQualitySample],
+    provider: ModelProvider,
+) -> list[FocusQualityJudgment]:
+    judgments: list[FocusQualityJudgment] = []
+    for sample in samples:
+        action = _generate_final_action(sample, provider)
+        result = action.result
+        judgments.append(
+            FocusQualityJudgment(
+                sample_id=sample.sample_id,
+                grounding=_label(str(result["grounding"])),
+                relevance=_label(str(result["relevance"])),
+                specificity=_label(str(result["specificity"])),
+                actionability=_label(str(result["actionability"])),
+                notes=str(result["notes"]).strip(),
+            )
+        )
+    return judgments
+
+
+def _generate_final_action(sample: FocusQualitySample, provider: ModelProvider):
+    context = _judge_context(sample)
+    try:
+        action = parse_action(provider.generate(context))
+        if action.action == "final":
+            return action
+        error = f"{sample.sample_id} returned call_tool, but this judge task has no tools."
+    except (TypeError, ValueError, ValidationError) as exc:
+        error = f"{sample.sample_id} returned invalid StructuredAction: {type(exc).__name__}."
+
+    retry_context = [
+        *context,
+        {
+            "type": "schema_repair_feedback",
+            "instruction": (
+                f"{error} Retry once. Return only "
+                '{"action":"final","result":{"grounding":"pass|fail|unsure",'
+                '"relevance":"pass|fail|unsure","specificity":"pass|fail|unsure",'
+                '"actionability":"pass|fail|unsure","notes":"short evidence-based note"},'
+                '"reason":"focus quality judged"}'
+            ),
+        },
+    ]
+    retry_action = parse_action(provider.generate(retry_context))
+    if retry_action.action != "final":
+        raise ValueError(f"{sample.sample_id} returned non-final judge action after repair")
+    return retry_action
+
+
+def compare_focus_quality(
+    *,
+    owner: dict[str, FocusQualityJudgment],
+    judge: Sequence[FocusQualityJudgment],
+    model: str,
+) -> FocusQualityCalibrationReport:
+    comparisons = [
+        FocusQualityComparison(sample_id=item.sample_id, owner=owner[item.sample_id], judge=item)
+        for item in judge
+        if item.sample_id in owner
+    ]
+    dimensions: list[DimensionAgreement] = []
+    for dimension in DIMENSIONS:
+        owner_values = [getattr(item.owner, dimension) for item in comparisons]
+        judge_values = [getattr(item.judge, dimension) for item in comparisons]
+        matches = sum(1 for left, right in zip(owner_values, judge_values, strict=True) if left == right)
+        total = len(comparisons)
+        dimensions.append(
+            DimensionAgreement(
+                dimension=dimension,
+                exact_matches=matches,
+                total=total,
+                agreement_rate=matches / total if total else 0.0,
+                cohen_kappa=cohen_kappa(owner_values, judge_values),
+            )
+        )
+    exact_all = sum(
+        1
+        for item in comparisons
+        if all(getattr(item.owner, dimension) == getattr(item.judge, dimension) for dimension in DIMENSIONS)
+    )
+    return FocusQualityCalibrationReport(
+        model=model,
+        sample_size=len(comparisons),
+        dimensions=dimensions,
+        exact_all_dimensions=exact_all,
+        exact_all_dimensions_rate=exact_all / len(comparisons) if comparisons else 0.0,
+        comparisons=comparisons,
+    )
+
+
+def cohen_kappa(owner_values: Sequence[str], judge_values: Sequence[str]) -> float:
+    if len(owner_values) != len(judge_values):
+        raise ValueError("kappa inputs must have the same length")
+    total = len(owner_values)
+    if total == 0:
+        return 0.0
+    observed = sum(
+        1 for owner, judge in zip(owner_values, judge_values, strict=True) if owner == judge
+    ) / total
+    owner_counts = Counter(owner_values)
+    judge_counts = Counter(judge_values)
+    expected = sum((owner_counts[label] / total) * (judge_counts[label] / total) for label in set(owner_counts) | set(judge_counts))
+    if expected == 1.0:
+        return 1.0 if observed == 1.0 else 0.0
+    return (observed - expected) / (1.0 - expected)
+
+
+def write_judgments_csv(path: Path, judgments: Sequence[FocusQualityJudgment]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=[
+                "sample_id",
+                "judge_grounding",
+                "judge_relevance",
+                "judge_specificity",
+                "judge_actionability",
+                "judge_notes",
+            ],
+        )
+        writer.writeheader()
+        for item in judgments:
+            writer.writerow(
+                {
+                    "sample_id": item.sample_id,
+                    "judge_grounding": item.grounding,
+                    "judge_relevance": item.relevance,
+                    "judge_specificity": item.specificity,
+                    "judge_actionability": item.actionability,
+                    "judge_notes": item.notes,
+                }
+            )
+
+
+def render_calibration_markdown(report: FocusQualityCalibrationReport) -> str:
+    lines = [
+        "# Focus Quality Auto-Judge Calibration",
+        "",
+        f"Model: `{report.model}`",
+        f"Samples: {report.sample_size}",
+        "",
+        "| Dimension | Matches | Agreement | Cohen's kappa |",
+        "|---|---:|---:|---:|",
+    ]
+    for item in report.dimensions:
+        lines.append(
+            f"| {item.dimension} | {item.exact_matches}/{item.total} | "
+            f"{item.agreement_rate:.3f} | {item.cohen_kappa:.3f} |"
+        )
+    lines.extend(
+        [
+            "",
+            (
+                f"All four dimensions exact match: {report.exact_all_dimensions}/"
+                f"{report.sample_size} ({report.exact_all_dimensions_rate:.3f})."
+            ),
+            "",
+            "## Disagreements",
+            "",
+        ]
+    )
+    disagreements = [
+        item
+        for item in report.comparisons
+        if any(getattr(item.owner, dimension) != getattr(item.judge, dimension) for dimension in DIMENSIONS)
+    ]
+    if not disagreements:
+        lines.append("No disagreements.")
+    else:
+        lines.extend(
+            [
+                "| Sample | Dimension | Owner | Judge | Judge note |",
+                "|---|---|---|---|---|",
+            ]
+        )
+        for item in disagreements:
+            for dimension in DIMENSIONS:
+                owner_value = getattr(item.owner, dimension)
+                judge_value = getattr(item.judge, dimension)
+                if owner_value != judge_value:
+                    lines.append(
+                        f"| {item.sample_id} | {dimension} | {owner_value} | "
+                        f"{judge_value} | {item.judge.notes} |"
+                    )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _judge_context(sample: FocusQualitySample) -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "focus_quality_judge_rubric",
+            "instruction": (
+                "Evaluate one AI code review focus using only the supplied requirement text, "
+                "EV-HUNK diff excerpts, focus text, and counter-evidence. Do not use repository "
+                "knowledge outside the package. Return exactly one final StructuredAction JSON. "
+                "The result must contain grounding, relevance, specificity, actionability, notes. "
+                "Each label must be pass, fail, or unsure. Grounding=pass only when cited "
+                "requirement and code evidence really support the focus claim/question. "
+                "Relevance=pass when the focus addresses the current PR requirement/change. "
+                "Specificity=pass when it names a concrete behavior, scenario, file, or code path. "
+                "Actionability=pass when a reviewer can perform a clear next check."
+            ),
+        },
+        {
+            "type": "focus_quality_evidence_package",
+            "sample_id": sample.sample_id,
+            "title": sample.title,
+            "content": sample.evidence_package,
+        },
+    ]
+
+
+def _required(row: dict[str, str], key: str) -> str:
+    value = row.get(key, "").strip()
+    if not value:
+        raise ValueError(f"missing required column {key}")
+    return value
+
+
+def _label(value: str) -> FocusLabel:
+    normalized = value.strip().lower()
+    if normalized not in {"pass", "fail", "unsure"}:
+        raise ValueError(f"invalid focus quality label: {value}")
+    return normalized  # type: ignore[return-value]

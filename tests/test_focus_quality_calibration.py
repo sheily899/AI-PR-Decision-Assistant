@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from pr_decision.evaluation.focus_quality import (
+    cohen_kappa,
+    compare_focus_quality,
+    load_evidence_samples,
+    load_owner_judgments,
+    render_calibration_markdown,
+    run_focus_quality_judge,
+    write_judgments_csv,
+)
+from pr_decision.model_provider import FakeProvider
+
+
+def test_load_evidence_samples_splits_focus_packages(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(
+        "# Export\n\n"
+        "## FQ-001 - business / case-001\n\nEV-REQ-INPUT original text:\n\n```text\nA\n```\n\n"
+        "## FQ-002 - maintenance / case-008\n\nEV-REQ-INPUT original text:\n\n```text\nB\n```\n",
+        encoding="utf-8",
+    )
+
+    samples = load_evidence_samples(evidence)
+
+    assert [item.sample_id for item in samples] == ["FQ-001", "FQ-002"]
+    assert "```text\nA\n```" in samples[0].evidence_package
+    assert "FQ-002" not in samples[0].evidence_package
+
+
+def test_focus_quality_judge_runs_provider_and_compares_owner_labels(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(
+        "## FQ-001 - business / case-001\n\nFocus claim / reviewer question:\n\n```text\nQ\n```\n",
+        encoding="utf-8",
+    )
+    owner_csv = tmp_path / "owner.csv"
+    owner_csv.write_text(
+        "sample_id,owner_grounding,owner_relevance,owner_specificity,owner_actionability,strict_notes\n"
+        "FQ-001,pass,pass,fail,unsure,manual note\n",
+        encoding="utf-8",
+    )
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "pass",
+                    "relevance": "fail",
+                    "specificity": "fail",
+                    "actionability": "unsure",
+                    "notes": "judge note",
+                },
+                "reason": "judged",
+            }
+        ]
+    )
+
+    samples = load_evidence_samples(evidence)
+    owner = load_owner_judgments(owner_csv)
+    judge = run_focus_quality_judge(samples, provider)
+    report = compare_focus_quality(owner=owner, judge=judge, model="fake")
+
+    assert judge[0].grounding == "pass"
+    assert provider.contexts[0][0]["type"] == "focus_quality_judge_rubric"
+    assert report.sample_size == 1
+    assert report.exact_all_dimensions == 0
+    assert report.dimensions[0].dimension == "grounding"
+    assert report.dimensions[0].agreement_rate == 1.0
+    assert report.dimensions[1].dimension == "relevance"
+    assert report.dimensions[1].agreement_rate == 0.0
+
+    output_csv = tmp_path / "judge.csv"
+    write_judgments_csv(output_csv, judge)
+    assert "judge_grounding" in output_csv.read_text(encoding="utf-8")
+
+    markdown = render_calibration_markdown(report)
+    assert "| relevance | 0/1 | 0.000 |" in markdown
+    assert "FQ-001" in markdown
+
+
+def test_cohen_kappa_scores_agreement_beyond_chance() -> None:
+    assert cohen_kappa(["pass", "fail"], ["pass", "fail"]) == 1.0
+    assert round(cohen_kappa(["pass", "pass", "fail"], ["pass", "fail", "fail"]), 3) == 0.4
+
+
+def test_focus_quality_judge_repairs_non_final_structured_action(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(
+        "## FQ-001 - business / case-001\n\nFocus claim / reviewer question:\n\n```text\nQ\n```\n",
+        encoding="utf-8",
+    )
+    provider = FakeProvider(
+        [
+            {
+                "action": "call_tool",
+                "tool_name": "judge",
+                "arguments": {
+                    "grounding": "pass",
+                    "relevance": "pass",
+                    "specificity": "pass",
+                    "actionability": "pass",
+                },
+            },
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "pass",
+                    "relevance": "pass",
+                    "specificity": "pass",
+                    "actionability": "pass",
+                    "notes": "repaired",
+                },
+                "reason": "focus quality judged",
+            },
+        ]
+    )
+
+    judgments = run_focus_quality_judge(load_evidence_samples(evidence), provider)
+
+    assert judgments[0].notes == "repaired"
+    assert provider.contexts[1][-1]["type"] == "schema_repair_feedback"
