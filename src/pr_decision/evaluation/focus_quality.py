@@ -14,6 +14,7 @@ from pr_decision.models import StrictModel
 from pr_decision.structured_action import parse_action
 
 FocusLabel = Literal["pass", "fail", "unsure"]
+JudgeVersion = Literal["v1", "grounding_v2"]
 DIMENSIONS = ("grounding", "relevance", "specificity", "actionability")
 
 
@@ -48,6 +49,7 @@ class DimensionAgreement(StrictModel):
 
 class FocusQualityCalibrationReport(StrictModel):
     model: str
+    judge_version: JudgeVersion = "v1"
     sample_size: int
     dimensions: list[DimensionAgreement]
     exact_all_dimensions: int = Field(ge=0)
@@ -92,10 +94,16 @@ def load_owner_judgments(path: Path) -> dict[str, FocusQualityJudgment]:
 def run_focus_quality_judge(
     samples: Sequence[FocusQualitySample],
     provider: ModelProvider,
+    *,
+    judge_version: JudgeVersion = "v1",
 ) -> list[FocusQualityJudgment]:
     judgments: list[FocusQualityJudgment] = []
     for sample in samples:
-        action = _generate_final_action(sample, provider)
+        action = (
+            _generate_grounding_first_action(sample, provider)
+            if judge_version == "grounding_v2"
+            else _generate_final_action(sample, provider)
+        )
         result = action.result
         judgments.append(
             FocusQualityJudgment(
@@ -110,8 +118,41 @@ def run_focus_quality_judge(
     return judgments
 
 
-def _generate_final_action(sample: FocusQualitySample, provider: ModelProvider):
-    context = _judge_context(sample)
+def _generate_grounding_first_action(sample: FocusQualitySample, provider: ModelProvider):
+    grounding_action = _generate_final_action(
+        sample,
+        provider,
+        context=_grounding_judge_context(sample),
+        repair_schema=(
+            '{"action":"final","result":{"grounding":"pass|fail|unsure",'
+            '"notes":"short evidence-scope note"},"reason":"grounding judged"}'
+        ),
+    )
+    grounding = _label(str(grounding_action.result["grounding"]))
+    action = _generate_final_action(
+        sample,
+        provider,
+        context=_judge_context(sample, locked_grounding=grounding),
+    )
+    result = dict(action.result)
+    result["grounding"] = grounding
+    return action.model_copy(update={"result": result})
+
+
+def _generate_final_action(
+    sample: FocusQualitySample,
+    provider: ModelProvider,
+    *,
+    context: list[dict[str, Any]] | None = None,
+    repair_schema: str | None = None,
+):
+    context = context or _judge_context(sample)
+    repair_schema = repair_schema or (
+        '{"action":"final","result":{"grounding":"pass|fail|unsure",'
+        '"relevance":"pass|fail|unsure","specificity":"pass|fail|unsure",'
+        '"actionability":"pass|fail|unsure","notes":"short evidence-based note"},'
+        '"reason":"focus quality judged"}'
+    )
     try:
         action = parse_action(provider.generate(context))
         if action.action == "final":
@@ -125,11 +166,7 @@ def _generate_final_action(sample: FocusQualitySample, provider: ModelProvider):
         {
             "type": "schema_repair_feedback",
             "instruction": (
-                f"{error} Retry once. Return only "
-                '{"action":"final","result":{"grounding":"pass|fail|unsure",'
-                '"relevance":"pass|fail|unsure","specificity":"pass|fail|unsure",'
-                '"actionability":"pass|fail|unsure","notes":"short evidence-based note"},'
-                '"reason":"focus quality judged"}'
+                f"{error} Retry once. Return only {repair_schema}"
             ),
         },
     ]
@@ -144,6 +181,7 @@ def compare_focus_quality(
     owner: dict[str, FocusQualityJudgment],
     judge: Sequence[FocusQualityJudgment],
     model: str,
+    judge_version: JudgeVersion = "v1",
 ) -> FocusQualityCalibrationReport:
     comparisons = [
         FocusQualityComparison(sample_id=item.sample_id, owner=owner[item.sample_id], judge=item)
@@ -172,6 +210,7 @@ def compare_focus_quality(
     )
     return FocusQualityCalibrationReport(
         model=model,
+        judge_version=judge_version,
         sample_size=len(comparisons),
         dimensions=dimensions,
         exact_all_dimensions=exact_all,
@@ -230,6 +269,7 @@ def render_calibration_markdown(report: FocusQualityCalibrationReport) -> str:
         "# Focus Quality Auto-Judge Calibration",
         "",
         f"Model: `{report.model}`",
+        f"Judge version: `{report.judge_version}`",
         f"Samples: {report.sample_size}",
         "",
         "| Dimension | Matches | Agreement | Cohen's kappa |",
@@ -279,7 +319,16 @@ def render_calibration_markdown(report: FocusQualityCalibrationReport) -> str:
     return "\n".join(lines)
 
 
-def _judge_context(sample: FocusQualitySample) -> list[dict[str, Any]]:
+def _judge_context(
+    sample: FocusQualitySample,
+    *,
+    locked_grounding: FocusLabel | None = None,
+) -> list[dict[str, Any]]:
+    grounding_instruction = (
+        f"Grounding has already been judged as `{locked_grounding}`. Reuse that exact value."
+        if locked_grounding is not None
+        else "Grounding=pass only when cited requirement and code evidence really support the focus claim/question."
+    )
     return [
         {
             "type": "focus_quality_judge_rubric",
@@ -290,9 +339,39 @@ def _judge_context(sample: FocusQualitySample) -> list[dict[str, Any]]:
                 "The result must contain grounding, relevance, specificity, actionability, notes. "
                 "Each label must be pass, fail, or unsure. Grounding=pass only when cited "
                 "requirement and code evidence really support the focus claim/question. "
+                f"{grounding_instruction} "
                 "Relevance=pass when the focus addresses the current PR requirement/change. "
                 "Specificity=pass when it names a concrete behavior, scenario, file, or code path. "
                 "Actionability=pass when a reviewer can perform a clear next check."
+            ),
+        },
+        {
+            "type": "focus_quality_evidence_package",
+            "sample_id": sample.sample_id,
+            "title": sample.title,
+            "content": sample.evidence_package,
+        },
+    ]
+
+
+def _grounding_judge_context(sample: FocusQualitySample) -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "focus_quality_grounding_v2_rubric",
+            "instruction": (
+                "Judge ONLY grounding for one AI code review focus using only the supplied "
+                "requirement text, EV-HUNK diff excerpts, focus text, and counter-evidence. "
+                "Return exactly one final StructuredAction JSON with result.grounding and "
+                "result.notes. Labels: pass, fail, unsure. Grounding=pass only when the cited "
+                "requirement and code evidence directly support the specific focus claim/question. "
+                "Apply these rules strictly: claim scope must not exceed evidence scope; release "
+                "notes, changelogs, and documentation support intent or public contract but do not "
+                "prove implementation correctness unless the focus is about documentation; tests "
+                "prove tested paths only and do not prove absence of bypasses; related evidence is "
+                "not supporting evidence; evidence conflict overrides plausibility; noisy unrelated "
+                "hunks must not inflate grounding. If a focus asks about all endpoints, all code "
+                "paths, all imports, full equivalence, no bypass, or fully ensuring behavior, require "
+                "broad evidence or mark fail/unsure."
             ),
         },
         {

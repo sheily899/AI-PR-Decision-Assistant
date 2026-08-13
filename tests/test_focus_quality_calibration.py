@@ -122,3 +122,44 @@ def test_focus_quality_judge_repairs_non_final_structured_action(tmp_path: Path)
 
     assert judgments[0].notes == "repaired"
     assert provider.contexts[1][-1]["type"] == "schema_repair_feedback"
+
+
+def test_grounding_v2_judges_grounding_first_and_locks_the_value(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(
+        "## FQ-001 - business / case-001\n\nFocus claim / reviewer question:\n\n```text\nQ\n```\n",
+        encoding="utf-8",
+    )
+    provider = FakeProvider(
+        [
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "fail",
+                    "notes": "claim scope exceeds evidence scope",
+                },
+                "reason": "grounding judged",
+            },
+            {
+                "action": "final",
+                "result": {
+                    "grounding": "pass",
+                    "relevance": "pass",
+                    "specificity": "pass",
+                    "actionability": "pass",
+                    "notes": "second pass wanted pass but must be locked",
+                },
+                "reason": "focus quality judged",
+            },
+        ]
+    )
+
+    judgments = run_focus_quality_judge(
+        load_evidence_samples(evidence),
+        provider,
+        judge_version="grounding_v2",
+    )
+
+    assert judgments[0].grounding == "fail"
+    assert provider.contexts[0][0]["type"] == "focus_quality_grounding_v2_rubric"
+    assert "Grounding has already been judged as `fail`" in provider.contexts[1][0]["instruction"]

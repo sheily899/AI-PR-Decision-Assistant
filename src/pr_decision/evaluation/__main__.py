@@ -58,6 +58,9 @@ def main() -> int:
         "--model", choices=["deepseek-v4-flash", "deepseek-v4-pro"], default="deepseek-v4-pro"
     )
     focus_quality.add_argument(
+        "--judge-version", choices=["v1", "grounding_v2"], default="v1"
+    )
+    focus_quality.add_argument(
         "--judge-output",
         type=Path,
         default=Path("storage/evaluation/focus-quality-auto-judge.csv"),
@@ -99,8 +102,17 @@ def main() -> int:
         samples = load_evidence_samples(args.evidence)
         owner = load_owner_judgments(args.owner_labels)
         provider = DeepSeekProvider(model=args.model)
-        judgments = run_focus_quality_judge(samples, provider)
-        report = compare_focus_quality(owner=owner, judge=judgments, model=args.model)
+        judgments = run_focus_quality_judge(
+            samples,
+            provider,
+            judge_version=args.judge_version,
+        )
+        report = compare_focus_quality(
+            owner=owner,
+            judge=judgments,
+            model=args.model,
+            judge_version=args.judge_version,
+        )
         write_judgments_csv(args.judge_output, judgments)
         args.json_output.parent.mkdir(parents=True, exist_ok=True)
         args.json_output.write_text(report.model_dump_json(indent=2), encoding="utf-8")
