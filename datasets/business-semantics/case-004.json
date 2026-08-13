@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged."
+        "statement": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Are partial, full, pending, and mixed transaction refunds classified consistently without regressing existing payment-status semantics?",
         "evidence_ids": [
           "GT-REQ-001",

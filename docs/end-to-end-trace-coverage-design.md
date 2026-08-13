@@ -2,7 +2,7 @@
 
 日期：2026-08-14
 
-状态：设计与可计算性审计完成；尚未实现评分器，尚未修改数据集或 Agent。
+状态：设计、可计算性审计与机械 annotation checkpoint 已完成；尚未冻结原子性/语义对齐，尚未实现评分器或修改 Agent。
 
 ## 1. 指标边界
 
@@ -287,3 +287,28 @@ Diff-only 同样只产生通用低置信度占位需求且无 Top Focus，应在
 
 在这些关系补齐前，可以展示“结构化 Evidence Link Completeness”，但不能称为
 `End-to-End Trace Coverage`，因为前者只证明链条字段存在，后者要求每一环在语义上正确。
+
+## 7. Annotation checkpoint 实施结果
+
+2026-08-14 已完成不会引入事后语义判断的机械部分：
+
+- `RequirementLabel.atomicity`、`FocusLabel.evidence_id` 与
+  `ground_truth.trace_annotation_version` 已加入统一数据契约，并保持旧轨道向后兼容；
+- 业务语义 n=23 已全部启用 trace v1，每个现有 GT Focus 获得稳定 `GT-FOCUS-001`；
+- validator 已强制检查 ID 唯一性、Requirement→Mapping/Focus 可达性，以及 Focus 引用 Mapping
+  与 Requirement 的关系一致性；
+- case-001、case-003、case-010 的 Diff-only/Requirement+Diff 共六条 session 已生成
+  `docs/trace-alignment-pilot-template.json`，模板绑定三份 artifact 的组合 SHA-256，并只记录现有
+  predicted IDs；
+- Mapping claim 仍无稳定 ID，模板明确记录 `mapping_claim_ids_available=false`，未使用数组下标伪造
+  标识。
+
+尚未完成且不得越界解释的部分：
+
+- 23 条 GT requirement 的 `atomicity` 当前均为 `pending_independent_review`。这是刻意的测量门禁：
+  当前执行者已看过部分模型输出，不能把事后拆分结果包装成 output-blind 冻结标签；
+- 六条 pilot template 的状态均为 `pending_blind_adjudication`，没有 `matched/missed`、mapping support
+  或 focus support 结论；
+- 因此当前仍不能计算或发布正式 End-to-End Trace Coverage。下一步必须由未接触对应模型输出的
+  独立标注者先基于需求来源与初始 patch 审核原子性，再对匿名化 session 做语义对齐；若无法满足
+  该隔离条件，应停止在结构完整性报告，而不是降低冻结标准。

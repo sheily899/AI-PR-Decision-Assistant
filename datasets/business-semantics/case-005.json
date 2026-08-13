@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Users with only script-view permission and read-only API tokens must receive 403 for DELETE, PUT, and PATCH operations on Script REST endpoints; only permitted execution remains writable."
+        "statement": "Users with only script-view permission and read-only API tokens must receive 403 for DELETE, PUT, and PATCH operations on Script REST endpoints; only permitted execution remains writable.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Can a view-only user or a read-only token still reach any destructive Script route through an alternate HTTP method or router path?",
         "evidence_ids": [
           "GT-REQ-001",

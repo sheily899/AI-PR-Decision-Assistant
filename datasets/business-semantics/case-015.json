@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Recursive authorization evaluation must skip only the relation currently being unwound and preserve distinct recursive paths that can satisfy the request."
+        "statement": "Recursive authorization evaluation must skip only the relation currently being unwound and preserve distinct recursive paths that can satisfy the request.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Does the targeted recursive-edge exclusion prevent cycles without discarding an independent path that should authorize the request?",
         "evidence_ids": [
           "GT-REQ-001",

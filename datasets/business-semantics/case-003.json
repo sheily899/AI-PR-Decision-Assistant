@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics."
+        "statement": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Do mutation validation and downstream calculation paths consistently reject mixed catalogue/order rules and apply the intended promotion scope?",
         "evidence_ids": [
           "GT-REQ-001",

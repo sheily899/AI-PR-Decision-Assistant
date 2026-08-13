@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it."
+        "statement": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Are archive-state restrictions consistently applied while preserving only the specified owner and super-admin exceptions?",
         "evidence_ids": [
           "GT-REQ-001",

@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification."
+        "statement": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Does the open-status filter prevent duplicate active actions while reliably creating a fresh action and email whenever the document re-enters the state?",
         "evidence_ids": [
           "GT-REQ-001",

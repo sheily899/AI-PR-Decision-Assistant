@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints."
+        "statement": "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Do all affected filter-data endpoints enforce project visibility before querying members and workflow configuration?",
         "evidence_ids": [
           "GT-REQ-001",

@@ -37,6 +37,92 @@ def test_business_semantics_manifest_freezes_only_currently_eligible_public_case
     ]
     assert sum(case["input_level"] == "L1" for case in cases) == 12
     assert sum(case["input_level"] == "L2" for case in cases) == 11
+    assert all(case["ground_truth"]["trace_annotation_version"] == "1" for case in cases)
+    assert all(
+        focus["evidence_id"].startswith("GT-FOCUS-")
+        for case in cases
+        for focus in case["ground_truth"]["review_focus"]
+    )
+    assert all(
+        requirement["atomicity"] == "pending_independent_review"
+        for case in cases
+        for requirement in case["ground_truth"]["requirement_points"]
+    )
+
+
+def test_trace_annotated_case_requires_stable_focus_ids(tmp_path: Path) -> None:
+    case = json.loads(
+        (BUSINESS_SEMANTICS_MANIFEST.parent / "case-001.json").read_text(encoding="utf-8")
+    )
+    case["ground_truth"]["trace_annotation_version"] = "1"
+    case["ground_truth"]["review_focus"][0].pop("evidence_id")
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="stable GT-FOCUS evidence_id"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_trace_annotated_case_requires_every_requirement_to_reach_mapping_and_focus(
+    tmp_path: Path,
+) -> None:
+    case = json.loads(
+        (BUSINESS_SEMANTICS_MANIFEST.parent / "case-001.json").read_text(encoding="utf-8")
+    )
+    case["ground_truth"]["trace_annotation_version"] = "1"
+    case["ground_truth"]["requirement_points"][0]["atomicity"] = "atomic"
+    case["ground_truth"]["requirement_points"].append(
+        {
+            "evidence_id": "GT-REQ-002",
+            "statement": "A second atomic requirement must remain traceable.",
+            "atomicity": "atomic",
+        }
+    )
+    case["ground_truth"]["review_focus"][0]["evidence_id"] = "GT-FOCUS-001"
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="every requirement must reach mapping and focus"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
+
+
+def test_trace_annotated_focus_must_cite_a_mapping_that_supports_its_requirement(
+    tmp_path: Path,
+) -> None:
+    case = json.loads(
+        (BUSINESS_SEMANTICS_MANIFEST.parent / "case-001.json").read_text(encoding="utf-8")
+    )
+    case["ground_truth"]["trace_annotation_version"] = "1"
+    case["ground_truth"]["requirement_points"][0]["atomicity"] = "atomic"
+    case["ground_truth"]["requirement_points"].append(
+        {
+            "evidence_id": "GT-REQ-002",
+            "statement": "A second atomic requirement must remain traceable.",
+            "atomicity": "atomic",
+        }
+    )
+    case["ground_truth"]["mapping"].append(
+        {
+            **case["ground_truth"]["mapping"][0],
+            "evidence_id": "GT-CODE-002",
+            "requirement_evidence_ids": ["GT-REQ-002"],
+        }
+    )
+    focus = case["ground_truth"]["review_focus"][0]
+    focus["evidence_id"] = "GT-FOCUS-001"
+    focus["evidence_ids"] = ["GT-REQ-002", "GT-CODE-001"]
+    case["ground_truth"]["review_focus"].append(
+        {
+            "evidence_id": "GT-FOCUS-002",
+            "question": "Does the first requirement use its own supporting mapping?",
+            "evidence_ids": ["GT-REQ-001", "GT-CODE-002"],
+        }
+    )
+    case_path = tmp_path / "case-001.json"
+    case_path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match="focus trace relationship is inconsistent"):
+        validate_manifest(_single_case_manifest(tmp_path, case, case_path))
 
 
 def test_validator_rejects_review_comment_leakage(tmp_path: Path) -> None:

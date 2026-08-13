@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Orders, payment providers, refunds, API responses, and order changes must support partial payment/refund states without misreporting pending, underpaid, or overpaid balances."
+        "statement": "Orders, payment providers, refunds, API responses, and order changes must support partial payment/refund states without misreporting pending, underpaid, or overpaid balances.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Do balance and order-status transitions remain correct when confirmed, pending, external, and offsetting refunds are combined with partial payments?",
         "evidence_ids": [
           "GT-REQ-001",

@@ -62,6 +62,9 @@ class FrozenInput(StrictModel):
 class RequirementLabel(StrictModel):
     evidence_id: str = Field(min_length=1)
     statement: str = Field(min_length=1)
+    atomicity: Literal["atomic", "composite", "pending_independent_review"] = (
+        "pending_independent_review"
+    )
 
 
 class MappingLabel(StrictModel):
@@ -74,6 +77,7 @@ class MappingLabel(StrictModel):
 
 
 class FocusLabel(StrictModel):
+    evidence_id: str | None = Field(default=None, pattern=r"^GT-FOCUS-[0-9]{3}$")
     question: str = Field(min_length=1)
     evidence_ids: list[str] = Field(min_length=2)
 
@@ -126,6 +130,7 @@ class CodeSemanticsAnnotation(StrictModel):
 
 
 class GroundTruth(StrictModel):
+    trace_annotation_version: Literal["1"] | None = None
     requirement_label_origin: Literal["explicit_input", "code_derived"]
     requirement_points: list[RequirementLabel] = Field(min_length=1)
     mapping: list[MappingLabel] = Field(min_length=1)
@@ -329,7 +334,57 @@ def _validate_case(entry: ManifestEntry, case: ShowcaseCase) -> None:
             raise DatasetValidationError(
                 f"{case.case_id}: focus requires requirement and code evidence"
             )
+    _validate_trace_relationships(case, requirement_ids, mapping_ids)
     _validate_code_semantics_labels(case, hunks)
+
+
+def _validate_trace_relationships(
+    case: ShowcaseCase, requirement_ids: set[str], mapping_ids: set[str]
+) -> None:
+    if case.ground_truth.trace_annotation_version is None:
+        return
+
+    focus_ids = [focus.evidence_id for focus in case.ground_truth.review_focus]
+    if any(focus_id is None for focus_id in focus_ids):
+        raise DatasetValidationError(
+            f"{case.case_id}: trace-annotated focus requires a stable GT-FOCUS evidence_id"
+        )
+    if len(focus_ids) != len(set(focus_ids)):
+        raise DatasetValidationError(f"{case.case_id}: trace focus evidence_id must be unique")
+    if len(requirement_ids) != len(case.ground_truth.requirement_points):
+        raise DatasetValidationError(f"{case.case_id}: trace requirement evidence_id must be unique")
+    if len(mapping_ids) != len(case.ground_truth.mapping):
+        raise DatasetValidationError(f"{case.case_id}: trace mapping evidence_id must be unique")
+
+    mapped_requirement_ids = {
+        requirement_id
+        for mapping in case.ground_truth.mapping
+        for requirement_id in mapping.requirement_evidence_ids
+    }
+    focused_requirement_ids = {
+        evidence_id
+        for focus in case.ground_truth.review_focus
+        for evidence_id in focus.evidence_ids
+        if evidence_id in requirement_ids
+    }
+    if mapped_requirement_ids != requirement_ids or focused_requirement_ids != requirement_ids:
+        raise DatasetValidationError(
+            f"{case.case_id}: every requirement must reach mapping and focus"
+        )
+
+    mappings_by_id = {mapping.evidence_id: mapping for mapping in case.ground_truth.mapping}
+    for focus in case.ground_truth.review_focus:
+        cited_requirement_ids = set(focus.evidence_ids) & requirement_ids
+        cited_mapping_ids = set(focus.evidence_ids) & mapping_ids
+        supported_requirement_ids = {
+            requirement_id
+            for mapping_id in cited_mapping_ids
+            for requirement_id in mappings_by_id[mapping_id].requirement_evidence_ids
+        }
+        if not cited_requirement_ids <= supported_requirement_ids:
+            raise DatasetValidationError(
+                f"{case.case_id}: focus trace relationship is inconsistent"
+            )
 
 
 def _validate_code_semantics_labels(case: ShowcaseCase, hunks: list) -> None:

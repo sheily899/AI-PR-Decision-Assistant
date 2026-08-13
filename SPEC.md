@@ -314,6 +314,21 @@ Inferred Constraint Precision 在没有预测时必须显示为未评分，而�
 因此该 feature flag 继续默认关闭，不得据此重跑全量 n=11/n=23。审计结果见
 `docs/phase2-few-shot-ablation-outcome.md`。
 
+#### 9.1.2 End-to-End Trace Coverage 标注契约（Phase 2）
+
+业务语义 Benchmark 可选择声明 `ground_truth.trace_annotation_version="1"`。启用后，统一
+dataset validator 除既有来源、冻结和泄漏检查外，还必须验证：每个 GT Focus 具有稳定且唯一的
+`GT-FOCUS-*` ID；每条 GT Requirement 同时进入至少一个 GT Mapping 与 GT Focus；每个 GT Focus
+引用的 GT Mapping 确实声明支持该 Focus 引用的 GT Requirement。Requirement 标签另记录
+`atomicity`（`atomic`、`composite` 或 `pending_independent_review`），未完成独立原子性审核的标签
+不得进入逐 requirement 的正式 End-to-End Trace Coverage 分母。
+
+Prediction-to-GT 对齐必须绑定 `requirement.json`、`mapping.json` 与 `risk.json` 的 session
+fingerprint。待裁决模板不得预填语义命中；只有具备独立盲化裁决元数据的记录才可标记为
+`blind_frozen`。当前 Mapping claim 尚无稳定 claim ID，因此不得使用数组下标冒充长期标识；在该
+关系契约补齐前，可以报告结构化 Evidence Link Completeness，但不得发布正式 End-to-End Trace
+Coverage KPI。详细定义见 `docs/end-to-end-trace-coverage-design.md`。
+
 核心消融 Diff-only vs Requirement+Diff 在本阶段必须完成。其余两组（无工具 vs bounded tools、无反证复核 vs 有反证复核）属于 Deferred D4，不作为本阶段 Release Gate。
 
 #### 9.2 Public Replay 与浏览器回归（D8）

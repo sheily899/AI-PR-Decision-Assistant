@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "Migrating an app to a named migration must unapply later migrations in that app without unnecessarily rolling back dependent migrations in other apps."
+        "statement": "Migrating an app to a named migration must unapply later migrations in that app without unnecessarily rolling back dependent migrations in other apps.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Does the revised rollback plan keep required cross-app dependency state intact while removing every later migration of the requested app?",
         "evidence_ids": [
           "GT-REQ-001",

@@ -39,10 +39,12 @@
     "generated_outputs_included": false
   },
   "ground_truth": {
+    "trace_annotation_version": "1",
     "requirement_points": [
       {
         "evidence_id": "GT-REQ-001",
-        "statement": "When a requested channel name conflicts with a channel the actor cannot access, creation or rename APIs must return a permission-denied response without revealing that channel's existence, name, or archived state."
+        "statement": "When a requested channel name conflicts with a channel the actor cannot access, creation or rename APIs must return a permission-denied response without revealing that channel's existence, name, or archived state.",
+        "atomicity": "pending_independent_review"
       }
     ],
     "mapping": [
@@ -59,6 +61,7 @@
     ],
     "review_focus": [
       {
+        "evidence_id": "GT-FOCUS-001",
         "question": "Do every create, subscribe, and rename path return the same non-disclosing response before any channel-name availability detail is exposed?",
         "evidence_ids": [
           "GT-REQ-001",
