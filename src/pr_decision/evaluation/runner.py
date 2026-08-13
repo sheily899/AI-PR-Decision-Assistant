@@ -32,6 +32,10 @@ from pr_decision.tool_loop import ToolLoopMetrics
 Mode = Literal["diff_only", "requirement_diff"]
 MODES: tuple[Mode, ...] = ("diff_only", "requirement_diff")
 
+# This is a frozen scoring correction, not a model-facing prompt or dataset mutation.
+# See docs/explicit-semantic-reclassification.md for the item-level evidence.
+HISTORICAL_EXPLICIT_REQUIREMENT_CASE_IDS = frozenset({"case-008"})
+
 
 class CostRecord(StrictModel):
     inference_calls: int = Field(ge=0)
@@ -166,7 +170,12 @@ def run_requirement_ablation(
                 else "not_supported"
             ),
             metric_judgments=judge_core_metrics(
-                by_mode["requirement_diff"], by_mode["diff_only"]
+                by_mode["requirement_diff"],
+                by_mode["diff_only"],
+                current_capabilities=_aggregate_requirement_capabilities(
+                    results, "requirement_diff"
+                ),
+                baseline_capabilities=_aggregate_requirement_capabilities(results, "diff_only"),
             ),
         ),
         limitations=[
@@ -309,11 +318,7 @@ def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
     code_labels_comparable = has_english_equivalents or code_semantics.get(
         "annotation_language"
     ) == "en"
-    explicit_points = (
-        [item["statement"] for item in truth["requirement_points"]]
-        if truth.get("requirement_label_origin") == "explicit_input"
-        else None
-    )
+    explicit_points = explicit_requirement_points_for_case(case)
     return CaseRun(
         mode=mode,
         metrics=metrics,
@@ -336,6 +341,23 @@ def _evaluate(case: dict, mode: Mode, outputs: SessionOutputs) -> CaseRun:
         ),
         conservative_degradation=bool(outputs.risk.limitations),
     )
+
+
+def explicit_requirement_points_for_case(case: dict) -> list[str] | None:
+    """Return only author-input-supported labels for Explicit Recall scoring.
+
+    Business-semantic cases declare ``explicit_input`` in their frozen contract.
+    The maintenance benchmark predates that contract; its one audited exception is
+    case-008, whose title and PR description directly state the Colorama / ANSI goal.
+    """
+    truth = case["ground_truth"]
+    is_explicit = (
+        truth.get("requirement_label_origin") == "explicit_input"
+        or case.get("case_id") in HISTORICAL_EXPLICIT_REQUIREMENT_CASE_IDS
+    )
+    if not is_explicit:
+        return None
+    return [item["statement"] for item in truth["requirement_points"]]
 
 
 def _aggregate(cases: list[CaseResult], mode: Mode) -> MetricValues:
@@ -494,6 +516,14 @@ def render_markdown(report: EvaluationReport) -> str:
         )
     lines.extend(
         [
+            "",
+            "### 评分口径修正",
+            "",
+            (
+                "上方聚合表中的 `Requirement Recall` 仅作为历史混合口径保留。"
+                "下方能力判断优先使用 `Explicit Requirement Recall`；"
+                "必须依赖 Diff 的代码语义约束另行报告，不能再作为 Requirement Interpreter 的失败。"
+            ),
             "",
             "## 分项能力判断",
             "",

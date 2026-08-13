@@ -45,7 +45,12 @@ class RequirementCapabilityMetrics(StrictModel):
     ]
 
 
-MetricName = Literal["requirement_recall", "mapping_precision", "focus_recall_at_3"]
+MetricName = Literal[
+    "requirement_recall",
+    "explicit_requirement_recall",
+    "mapping_precision",
+    "focus_recall_at_3",
+]
 JudgmentLevel = Literal["competitive", "directional_gap", "no_external_reference"]
 RelativeTrend = Literal["improved", "unchanged", "regressed"]
 
@@ -63,20 +68,50 @@ class MetricJudgment(StrictModel):
     rationale: str
 
 
-def judge_core_metrics(current: MetricValues, baseline: MetricValues) -> list[MetricJudgment]:
+def judge_core_metrics(
+    current: MetricValues,
+    baseline: MetricValues,
+    *,
+    current_capabilities: RequirementCapabilityMetrics | None = None,
+    baseline_capabilities: RequirementCapabilityMetrics | None = None,
+) -> list[MetricJudgment]:
     """Judge the Requirement+Diff arm against Diff-only and documented references."""
-    return [
+    current_explicit = (
+        current_capabilities.explicit_requirement_recall
+        if current_capabilities is not None
+        else None
+    )
+    baseline_explicit = (
+        baseline_capabilities.explicit_requirement_recall
+        if baseline_capabilities is not None
+        else None
+    )
+    requirement_judgment = (
         _judgment_with_reference(
-            metric_name="requirement_recall",
-            current_value=current.requirement_recall,
-            baseline_value=baseline.requirement_recall,
+            metric_name="explicit_requirement_recall",
+            current_value=current_explicit,
+            baseline_value=baseline_explicit,
             reference_source=(
                 "TraceLLM (Alturayeif et al., 2026, DOI 10.1007/s00766-026-00460-1): "
                 "optimized binary traceability recall is approximately 0.60-0.70; "
                 "this harder PR-intent task uses a calibrated 0.35-0.40 phase target."
             ),
             reference_range=(0.35, 0.40),
-        ),
+        )
+        if current_explicit is not None and baseline_explicit is not None
+        else MetricJudgment(
+            metric_name="explicit_requirement_recall",
+            current_value=0.0,
+            baseline_value=0.0,
+            relative_trend="unchanged",
+            reference_source="No explicit-input labels are available for this evaluated subset.",
+            reference_range=None,
+            judgment_level="no_external_reference",
+            rationale="Explicit Requirement Recall is not labeled for this subset and is not shown as zero.",
+        )
+    )
+    return [
+        requirement_judgment,
         _judgment_with_reference(
             metric_name="mapping_precision",
             current_value=current.mapping_precision,
@@ -106,7 +141,7 @@ def judge_core_metrics(current: MetricValues, baseline: MetricValues) -> list[Me
 
 def _judgment_with_reference(
     *,
-    metric_name: Literal["requirement_recall", "mapping_precision"],
+    metric_name: Literal["requirement_recall", "explicit_requirement_recall", "mapping_precision"],
     current_value: float,
     baseline_value: float,
     reference_source: str,

@@ -1,92 +1,166 @@
-# 业务语义 Benchmark 分层评估报告
+# Task 10 核心消融报告
 
-> 本报告基于 DeepSeek V4 Pro 生成的真实三 Agent Session，使用既有的确定性词法代理指标重新评分。它不是人工 Reviewer 时间实验，也不是统计显著性检验。
+> This is a deterministic offline proxy computed from real Agent Session outputs; it is not a real Reviewer timing experiment.
 
-## 评估范围与纪律
+> **2026-08-13 口径说明。** 本轨道所有冻结 requirement label 均为
+> `explicit_input`，因此历史 `Requirement Recall` 与修正后的
+> `Explicit Requirement Recall` 数值相同；它衡量的是作者已提供规则的提取，
+> 不衡量从 Diff 发现未写明约束的能力。
 
-- 数据集：`datasets/business-semantics/manifest.jsonl`，23 个冻结的公开 PR case。
-- Session：`storage/evaluation/sessions-business-semantics/`，每个 case 的 Diff-only 与 Requirement+Diff 独立运行，共 46/46 个完整 Session。
-- L1：12 个 case；Requirement+Diff 的需求文本来自经人工核验并冻结的独立 GitHub Issue/design source。
-- L2：11 个 case；Requirement+Diff 的需求文本为 PR description。
-- Diff-only：两个子集均按运行时 Context Resolver 判定为 L3；Requirement+Diff 的运行时等级与数据集声明完全一致（12 个 L1、11 个 L2）。
-- 所有 46 个 Session 都通过现有 schema、evidence 和质量门禁读取；无 failed case。保留了 19 个保守降级 run，全部位于 Diff-only（L1 8 个、L2 11 个），没有因低置信度而从统计中剔除。
+## 分层 Explicit Requirement Recall
 
-样本量提醒：L1 子集 n=12、L2 子集 n=11，均只是方向性证据，不能作为统计显著结论。Focus Recall@3 仍是词法代理，不能等同于语义命中率。
+| 子集 | Diff-only Explicit Recall | Requirement+Diff Explicit Recall | 原始混合口径 | 解释 |
+|---|---:|---:|---:|---|
+| L1（n=12） | 0.000 | 0.773 | 0.773 | 经核验的独立需求来源帮助提取显式规则。 |
+| L2（n=11） | 0.000 | 0.727 | 0.727 | PR 描述同样帮助提取显式规则。 |
+| 全部（n=23） | 0.000 | 0.751 | 0.751 | 方向性证据，非统计显著结论。 |
 
-## 分层结果
+业务语义 Benchmark 尚未冻结可与输出比较的 `code_semantics.constraints`，故其
+Semantic Constraint Recall 为 `not_labeled`，而不是 0。高 Explicit Recall 不能被
+误读为系统已证明能从 Diff 发现隐含业务约束。
 
-| 子集 | 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity | Schema Failure Rate |
-|---|---|---:|---:|---:|---:|---:|
-| L1（n=12） | Diff-only / L3 | 0.012 | 0.395 | 0.019 | 1.000 | 0.096 |
-| L1（n=12） | Requirement+Diff / L1 | 0.773 | 0.303 | 0.197 | 1.000 | 0.083 |
-| L2（n=11） | Diff-only / L3 | 0.033 | 0.470 | 0.000 | 1.000 | 0.045 |
-| L2（n=11） | Requirement+Diff / L2 | 0.727 | 0.420 | 0.188 | 1.000 | 0.041 |
-| 全部（n=23） | Diff-only / L3 | 0.022 | 0.431 | 0.010 | 1.000 | 0.072 |
-
-### L1：正式需求文档 vs Diff（n=12）
-
-| 指标 | Requirement+Diff | Diff-only | 相对趋势 | 分项判断 | 外部参照 |
-|---|---:|---:|---|---|---|
-| Requirement Recall | 0.773 | 0.012 | improved (+0.761) | `competitive` | TraceLLM 校准阶段目标 0.35–0.40 |
-| Mapping Precision | 0.303 | 0.395 | regressed (-0.092) | `directional_gap` | CoEST contextual range 0.35–0.58 |
-| Focus Recall@3 | 0.197 | 0.019 | improved (+0.178) | `no_external_reference` | 无可靠绝对外部参照；词法代理 |
-| Evidence Validity | 1.000 | 1.000 | unchanged | 不适用三档能力判断 | 现有 evidence audit |
-
-正式、独立来源的需求文本带来了非常大的 Requirement Recall 增量，但没有同步提升 Mapping Precision；映射反而下降 0.092。故这批数据支持“正式需求文本明显帮助识别需求点”，不支持“正式需求文本已证明能稳定改善需求到代码的映射”。
-
-### L2：PR 描述 vs Diff（n=11）
-
-| 指标 | Requirement+Diff | Diff-only | 相对趋势 | 分项判断 | 外部参照 |
-|---|---:|---:|---|---|---|
-| Requirement Recall | 0.727 | 0.033 | improved (+0.694) | `competitive` | TraceLLM 校准阶段目标 0.35–0.40 |
-| Mapping Precision | 0.420 | 0.470 | regressed (-0.050) | `directional_gap` | CoEST contextual range 0.35–0.58 |
-| Focus Recall@3 | 0.188 | 0.000 | improved (+0.188) | `no_external_reference` | 无可靠绝对外部参照；词法代理 |
-| Evidence Validity | 1.000 | 1.000 | unchanged | 不适用三档能力判断 | 现有 evidence audit |
-
-L2 的方向与 L1 一致：PR description 也大幅改善需求点识别和词法 Focus 覆盖，但没有改善、且轻微降低了 Mapping Precision。它与原开源维护型 n=11 同构，因而可用于跨领域比较；但受远程模型无固定 seed 的重采样噪音影响，不能把微小差异解释为精确效应量。
-
-### 全部业务语义 case 的 Diff-only 基线（n=23）
-
-该组不是“需求输入消融的结论组”，而是业务语义改动在无作者需求时的基础难度观察。为复用既有分项框架，以下以原开源维护型 n=11 的 Diff-only/L3 数值作为相对基线；不将其解释为业务场景的绝对达标线。
-
-| 指标 | 业务语义 Diff-only | 维护型 Diff-only | 相对趋势 | 分项判断 |
-|---|---:|---:|---|---|
-| Requirement Recall | 0.022 | 0.025 | regressed (-0.003) | `directional_gap` |
-| Mapping Precision | 0.431 | 0.388 | improved (+0.043) | `directional_gap` |
-| Focus Recall@3 | 0.010 | 0.019 | regressed (-0.009) | `no_external_reference` |
-| Evidence Validity | 1.000 | 1.000 | unchanged | 不适用三档能力判断 |
-
-无需求输入时，两条轨道的 Requirement Recall 和 Focus Recall@3 都极低；业务语义的 Mapping Precision 略高，但不足以抵消前两项的低值。因此没有证据表明业务 PR 在 Diff-only 条件下整体更容易或更难，只能说其需求识别同样高度依赖作者提供的语义上下文。
-
-## 跨轨道对比
-
-原开源维护型 Benchmark 采用最新可比的 `evaluation-report-pro-toolloop-final-l3.json`（n=11，运行时 Diff-only=L3）的结果。该对照和业务语义 session 均使用当前评分口径；它仍是不同批次的远程模型运行，不能用于严格的因果归因。
-
-| 轨道 / 子集 | 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity |
+| Case | 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity |
 |---|---|---:|---:|---:|---:|
-| 原开源维护型（n=11） | Diff-only | 0.025 | 0.388 | 0.019 | 1.000 |
-| 原开源维护型（n=11） | Requirement+Diff / L2 | 0.245 | 0.662 | 0.167 | 1.000 |
-| 业务语义 L1（n=12） | Diff-only | 0.012 | 0.395 | 0.019 | 1.000 |
-| 业务语义 L1（n=12） | Requirement+Diff / L1 | 0.773 | 0.303 | 0.197 | 1.000 |
-| 业务语义 L2（n=11） | Diff-only | 0.033 | 0.470 | 0.000 | 1.000 |
-| 业务语义 L2（n=11） | Requirement+Diff / L2 | 0.727 | 0.420 | 0.188 | 1.000 |
+| case-001 | Diff-only | 0.048 | 0.200 | 0.000 | 1.000 |
+| case-001 | Requirement+Diff | 1.000 | 1.000 | 0.250 | 1.000 |
+| case-002 | Diff-only | 0.000 | 1.000 | 0.000 | 1.000 |
+| case-002 | Requirement+Diff | 0.938 | 0.333 | 0.235 | 1.000 |
+| case-003 | Diff-only | 0.043 | 0.000 | 0.000 | 1.000 |
+| case-003 | Requirement+Diff | 0.826 | 0.000 | 0.250 | 1.000 |
+| case-004 | Diff-only | 0.000 | 0.000 | 0.000 | 1.000 |
+| case-004 | Requirement+Diff | 0.682 | 0.167 | 0.000 | 1.000 |
+| case-005 | Diff-only | 0.000 | 0.167 | 0.000 | 1.000 |
+| case-005 | Requirement+Diff | 1.000 | 0.500 | 0.222 | 1.000 |
+| case-006 | Diff-only | 0.000 | 0.000 | 0.056 | 1.000 |
+| case-006 | Requirement+Diff | 1.000 | 0.100 | 0.222 | 1.000 |
+| case-007 | Diff-only | 0.000 | 0.000 | 0.000 | 1.000 |
+| case-007 | Requirement+Diff | 1.000 | 0.250 | 0.000 | 1.000 |
+| case-008 | Diff-only | 0.105 | 0.000 | 0.000 | 1.000 |
+| case-008 | Requirement+Diff | 0.842 | 0.000 | 0.235 | 1.000 |
+| case-009 | Diff-only | 0.000 | 1.000 | 0.000 | 1.000 |
+| case-009 | Requirement+Diff | 0.636 | 0.200 | 0.125 | 1.000 |
+| case-010 | Diff-only | 0.050 | 0.500 | 0.000 | 1.000 |
+| case-010 | Requirement+Diff | 0.300 | 0.500 | 0.211 | 1.000 |
+| case-011 | Diff-only | 0.053 | 1.000 | 0.000 | 1.000 |
+| case-011 | Requirement+Diff | 0.211 | 0.250 | 0.267 | 1.000 |
+| case-012 | Diff-only | 0.000 | 0.091 | 0.000 | 1.000 |
+| case-012 | Requirement+Diff | 1.000 | 0.000 | 0.200 | 1.000 |
+| case-013 | Diff-only | 0.000 | 0.083 | 0.000 | 1.000 |
+| case-013 | Requirement+Diff | 0.800 | 0.500 | 0.214 | 1.000 |
+| case-014 | Diff-only | 0.000 | 1.000 | 0.000 | 1.000 |
+| case-014 | Requirement+Diff | 0.056 | 0.250 | 0.071 | 1.000 |
+| case-015 | Diff-only | 0.000 | 1.000 | 0.067 | 1.000 |
+| case-015 | Requirement+Diff | 1.000 | 0.200 | 0.267 | 1.000 |
+| case-016 | Diff-only | 0.000 | 0.200 | 0.111 | 1.000 |
+| case-016 | Requirement+Diff | 0.765 | 0.333 | 0.167 | 1.000 |
+| case-017 | Diff-only | 0.000 | 1.000 | 0.000 | 1.000 |
+| case-017 | Requirement+Diff | 0.727 | 0.500 | 0.182 | 1.000 |
+| case-018 | Diff-only | 0.077 | 0.500 | 0.000 | 1.000 |
+| case-018 | Requirement+Diff | 0.308 | 0.500 | 0.364 | 1.000 |
+| case-019 | Diff-only | 0.000 | 0.167 | 0.000 | 1.000 |
+| case-019 | Requirement+Diff | 0.947 | 1.000 | 0.333 | 1.000 |
+| case-020 | Diff-only | 0.000 | 0.500 | 0.000 | 1.000 |
+| case-020 | Requirement+Diff | 0.462 | 0.000 | 0.067 | 1.000 |
+| case-021 | Diff-only | 0.048 | 1.000 | 0.000 | 1.000 |
+| case-021 | Requirement+Diff | 0.857 | 1.000 | 0.091 | 1.000 |
+| case-022 | Diff-only | 0.083 | 0.167 | 0.000 | 1.000 |
+| case-022 | Requirement+Diff | 0.917 | 0.333 | 0.273 | 1.000 |
+| case-023 | Diff-only | 0.000 | 0.333 | 0.000 | 1.000 |
+| case-023 | Requirement+Diff | 1.000 | 0.333 | 0.188 | 1.000 |
 
-### 回答三个产品问题
+## 聚合指标
 
-1. **业务规则类改动是否更容易被识别？** 结论是分化的，而不是单向的。业务语义 L1/L2 的 Requirement+Diff Requirement Recall（0.773/0.727）明显高于维护型 L2（0.245）；但 Mapping Precision（0.303/0.420）明显低于维护型（0.662）。因此，模型在业务语义文本下更容易复述或识别规则，却更难把规则准确落到正确代码文件；不能把高 Recall 表述为端到端审查能力更强。
+| 模式 | Requirement Recall | Mapping Precision | Focus Recall@3 | Evidence Validity | Schema Failure Rate |
+|---|---:|---:|---:|---:|---:|
+| Diff-only | 0.022 | 0.431 | 0.010 | 1.000 | 0.072 |
+| Requirement+Diff | 0.751 | 0.359 | 0.193 | 1.000 | 0.063 |
 
-2. **真实 L1 的增量价值是否比 L2 更明显？** 只对需求点识别而言，是：L1 的 Requirement Recall 增量为 +0.761，高于 L2 的 +0.694。但这一优势没有延伸到 Mapping Precision（L1 -0.092，L2 -0.050）或 Focus Recall@3（L1 +0.178，L2 +0.188）。所以可以主张“真实 L1 对需求识别具有更强的方向性增益”，不能主张“L1 对整体 Review 结果有更强、已验证的增益”。
+## Requirement capability labels
 
-3. **对企业业务 PR 定位意味着什么？** 业务语义轨道验证了产品最关键的一半价值：当用户提供真实、可审计的需求来源时，Requirement Interpreter 能识别更多明确规则。但业务 PR 的“规则 → 实现位置”仍是当前瓶颈，且比维护型 Benchmark 更弱。MVP 应被定位为带证据链的审查准备工作台，帮助 Reviewer 查看需求与变更，而不是宣称已可靠完成企业业务规则覆盖判断。
+These scores keep author-provided requirements separate from Diff-derived semantic constraints. `not_labeled` and `not_comparable_language` are disclosure states, not zero scores.
 
-## 工具与质量观察
+| Mode | Explicit Requirement Recall | Explicit Label Status | Semantic Constraint Recall | Inferred Constraint Precision | Code-derived Label Status |
+|---|---:|---|---:|---:|---|
+| Diff-only | 0.000 | available | not scored | not scored | not_labeled |
+| Requirement+Diff | 0.751 | available | not scored | not scored | not_labeled |
 
-46 个 session 的累计 StructuredAction schema failure rate 为 13/160（8.125%）；评分阶段没有失败。Change Mapper 实际发生 9 次 accepted 工具调用：`check_control_nearby` 8 次、`find_callers` 1 次。该观察证明工具在业务语义轨道中会被触发，但本报告没有 no-tools 对照，不能据此主张工具带来指标增益。
+### 评分口径修正
 
-## 局限与最终数据评估边界
+上方聚合表中的 `Requirement Recall` 仅作为历史混合口径保留。下方能力判断优先使用 `Explicit Requirement Recall`；必须依赖 Diff 的代码语义约束另行报告，不能再作为 Requirement Interpreter 的失败。
 
-- n=12 与 n=11 都只是方向性证据，非统计显著结论。
-- Requirement Recall 与 Focus Recall@3 均为词法代理；尤其 Focus 的语义命中可能被低估。
-- “L1/L2”是需求来源可审计等级，不是需求质量、Diff 难度或模型输出正确性的完整排序。
-- 跨轨道比较包含不同仓库、不同改动大小与远程模型重采样噪音；不能精确归因给来源等级或领域本身。
-- 业务语义 Benchmark 在此冻结为独立评估轨道；后续不再通过新增 case 改变本报告结论。
+## 分项能力判断
+
+| 指标 | 当前值（Requirement+Diff） | Diff-only 基线 | 相对趋势 | 判断层级 | 外部参照区间 | 参照依据 |
+|---|---:|---:|---|---|---|---|
+| explicit_requirement_recall | 0.751 | 0.000 | improved | `competitive` | 0.35-0.40 | TraceLLM (Alturayeif et al., 2026, DOI 10.1007/s00766-026-00460-1): optimized binary traceability recall is approximately 0.60-0.70; this harder PR-intent task uses a calibrated 0.35-0.40 phase target. |
+  - 0.751 reaches or exceeds the reference upper bound 0.40.
+| mapping_precision | 0.359 | 0.431 | regressed | `directional_gap` | 0.35-0.58 | CoEST traceability benchmarks (Albergate, EasyClinic, SMOS, eTour, iTrust): best reported F1 commonly falls around 0.35-0.58; used as a contextual reference, not as an identical precision measure. |
+  - 0.359 is regressed relative to the baseline 0.431, but remains 0.000 below the reference lower bound 0.35.
+| focus_recall_at_3 | 0.193 | 0.010 | improved | `no_external_reference` | 无可靠绝对参照 | No reliable external academic reference was identified; current Focus Recall@3 is a lexical proxy and may undercount semantic matches. |
+  - Report the relative trend only; do not make an absolute pass/fail judgment.
+
+## 证据审计
+
+- case-001 / Diff-only: 8/8 条 Diff 路径与行号证据有效。
+- case-001 / Requirement+Diff: 8/8 条 Diff 路径与行号证据有效。
+- case-002 / Diff-only: 5/5 条 Diff 路径与行号证据有效。
+- case-002 / Requirement+Diff: 5/5 条 Diff 路径与行号证据有效。
+- case-003 / Diff-only: 15/15 条 Diff 路径与行号证据有效。
+- case-003 / Requirement+Diff: 12/12 条 Diff 路径与行号证据有效。
+- case-004 / Diff-only: 36/36 条 Diff 路径与行号证据有效。
+- case-004 / Requirement+Diff: 36/36 条 Diff 路径与行号证据有效。
+- case-005 / Diff-only: 13/13 条 Diff 路径与行号证据有效。
+- case-005 / Requirement+Diff: 13/13 条 Diff 路径与行号证据有效。
+- case-006 / Diff-only: 27/27 条 Diff 路径与行号证据有效。
+- case-006 / Requirement+Diff: 27/27 条 Diff 路径与行号证据有效。
+- case-007 / Diff-only: 6/6 条 Diff 路径与行号证据有效。
+- case-007 / Requirement+Diff: 6/6 条 Diff 路径与行号证据有效。
+- case-008 / Diff-only: 8/8 条 Diff 路径与行号证据有效。
+- case-008 / Requirement+Diff: 4/4 条 Diff 路径与行号证据有效。
+- case-009 / Diff-only: 7/7 条 Diff 路径与行号证据有效。
+- case-009 / Requirement+Diff: 9/9 条 Diff 路径与行号证据有效。
+- case-010 / Diff-only: 2/2 条 Diff 路径与行号证据有效。
+- case-010 / Requirement+Diff: 2/2 条 Diff 路径与行号证据有效。
+- case-011 / Diff-only: 17/17 条 Diff 路径与行号证据有效。
+- case-011 / Requirement+Diff: 17/17 条 Diff 路径与行号证据有效。
+- case-012 / Diff-only: 12/12 条 Diff 路径与行号证据有效。
+- case-012 / Requirement+Diff: 14/14 条 Diff 路径与行号证据有效。
+- case-013 / Diff-only: 14/14 条 Diff 路径与行号证据有效。
+- case-013 / Requirement+Diff: 14/14 条 Diff 路径与行号证据有效。
+- case-014 / Diff-only: 57/57 条 Diff 路径与行号证据有效。
+- case-014 / Requirement+Diff: 57/57 条 Diff 路径与行号证据有效。
+- case-015 / Diff-only: 33/33 条 Diff 路径与行号证据有效。
+- case-015 / Requirement+Diff: 33/33 条 Diff 路径与行号证据有效。
+- case-016 / Diff-only: 9/9 条 Diff 路径与行号证据有效。
+- case-016 / Requirement+Diff: 9/9 条 Diff 路径与行号证据有效。
+- case-017 / Diff-only: 10/10 条 Diff 路径与行号证据有效。
+- case-017 / Requirement+Diff: 10/10 条 Diff 路径与行号证据有效。
+- case-018 / Diff-only: 5/5 条 Diff 路径与行号证据有效。
+- case-018 / Requirement+Diff: 5/5 条 Diff 路径与行号证据有效。
+- case-019 / Diff-only: 14/14 条 Diff 路径与行号证据有效。
+- case-019 / Requirement+Diff: 14/14 条 Diff 路径与行号证据有效。
+- case-020 / Diff-only: 7/7 条 Diff 路径与行号证据有效。
+- case-020 / Requirement+Diff: 7/7 条 Diff 路径与行号证据有效。
+- case-021 / Diff-only: 8/8 条 Diff 路径与行号证据有效。
+- case-021 / Requirement+Diff: 8/8 条 Diff 路径与行号证据有效。
+- case-022 / Diff-only: 8/8 条 Diff 路径与行号证据有效。
+- case-022 / Requirement+Diff: 8/8 条 Diff 路径与行号证据有效。
+- case-023 / Diff-only: 5/5 条 Diff 路径与行号证据有效。
+- case-023 / Requirement+Diff: 5/5 条 Diff 路径与行号证据有效。
+
+核心假设代理判断：**not_supported**。
+
+成功运行：46/46。
+Pipeline 保守降级：case-001:diff_only, case-002:diff_only, case-003:diff_only, case-004:diff_only, case-005:diff_only, case-007:diff_only, case-008:diff_only, case-009:diff_only, case-010:diff_only, case-011:diff_only, case-013:diff_only, case-014:diff_only, case-017:diff_only, case-018:diff_only, case-019:diff_only, case-020:diff_only, case-021:diff_only, case-022:diff_only, case-023:diff_only。
+评估未过 Release Gate：case-001:diff_only, case-001:requirement_diff, case-002:diff_only, case-002:requirement_diff, case-003:diff_only, case-003:requirement_diff, case-004:diff_only, case-004:requirement_diff, case-005:diff_only, case-005:requirement_diff, case-006:diff_only, case-006:requirement_diff, case-007:diff_only, case-007:requirement_diff, case-008:diff_only, case-008:requirement_diff, case-009:diff_only, case-009:requirement_diff, case-010:diff_only, case-010:requirement_diff, case-011:diff_only, case-011:requirement_diff, case-012:diff_only, case-012:requirement_diff, case-013:diff_only, case-013:requirement_diff, case-014:diff_only, case-014:requirement_diff, case-015:diff_only, case-015:requirement_diff, case-016:diff_only, case-016:requirement_diff, case-017:diff_only, case-017:requirement_diff, case-018:diff_only, case-018:requirement_diff, case-019:diff_only, case-019:requirement_diff, case-020:diff_only, case-020:requirement_diff, case-021:diff_only, case-021:requirement_diff, case-022:diff_only, case-022:requirement_diff, case-023:diff_only, case-023:requirement_diff。
+失败运行：无。
+Pipeline 保守降级表示低置信度或反证失败的候选被移出 Top Review Focus，体现“宁可少说、不乱说”；它不同于运行失败，也不同于评估指标未过门槛。
+
+## 样本量限制
+
+- Only 23 public cases; results are directional, not statistically significant.
+- Scores are deterministic lexical proxies over real Agent Session outputs.
+- Provider token counts, monetary cost, and end-to-end latency are not captured yet.
+- No real Reviewer timing experiment was performed.
+
+这些代理结果不能替代真实 Reviewer 时间实验，也不能证明节省 30% 时间。

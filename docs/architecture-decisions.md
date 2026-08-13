@@ -893,6 +893,57 @@ Provider 或 API Key；真实分析仅保留在本地 Workbench。CI workflow �
 公开访客可以审阅产品的证据链与交互，而不会把公开 Pages 误解为可处理私有代码的 SaaS，或让 API Key/
 本地数据暴露进入发布物。Replay 证明的是可解释的展示与可复现 fixture，不证明在线模型能力或真实
 Reviewer 时间收益。
+### ADR-017：拆分显式需求提取与代码语义发现，停止使用混合 Requirement Recall
+
+**状态：** Accepted
+**日期：** 2026-08-13
+
+#### 背景
+
+历史维护型 n=11 的单一 `Requirement Recall` 将两类不同工作混在同一个分母：一类是
+可由 PR 标题、description 或独立需求来源直接得到的作者需求；另一类则必须阅读 Diff 和
+回归测试才能得到的行为约束。逐条复核此前标为 `requirement_genuinely_missed` 的四项后，
+bytes/print、custom equality 与 ExitStack suppression 都属于后者；只有 case-008 的
+Colorama 移除后保持受支持 Windows ANSI 输出属于前者。即 4 条历史“遗漏”中 3 条并非
+Requirement Interpreter 应负责的 Explicit Requirement。
+
+混合口径会系统性低估 Requirement Interpreter 的职责边界，也使 few-shot A/B 等改进
+尝试缺乏清晰目标：若针对作者需求提取调优，却以 Semantic Constraint case 计分，即使
+改进有效也无法被正确观察。
+
+#### 决策
+
+以 Phase 2A 的两分类重新解释历史数据：
+
+- `Explicit Requirement Recall` 只使用 `explicit_input` 标签，外加经逐条审计确认的
+  历史 case-008；没有标签时报告 `not_labeled`，不显示为零分。
+- `Semantic Constraint Recall` 只使用运行前冻结的 `code_semantics.constraints`，并与
+  Explicit 指标完全分开。输出/语言不可比较时披露为 `not_comparable_language`，而不是伪零分。
+- 历史 `Requirement Recall` 不删除，保留为“原始混合口径”供复现旧报告和理解测量纠偏，
+  但不再用于能力判断或改进归因。
+
+#### 复算结果与正确理解
+
+维护型 n=11 的原始混合 Requirement+Diff Recall 为 `0.324`；经重分类后的 Explicit
+Requirement Recall 为 `0.333`，Diff-only 为 `0.000`。这不是显著改善的总体证据，因为
+可计分 Explicit case 只有 1 个；它只纠正了“0.324 可以代表需求理解总体能力”的误读。
+
+业务语义 n=23 的 requirement labels 全部来自作者输入，故原始值与 Explicit 值相同：
+Diff-only `0.000`、Requirement+Diff `0.751`；分层为 L1 `0.773`、L2 `0.727`。这支持
+“需求文本帮助提取已提供的业务规则”，但不证明从代码发现未写明约束，且 n=12/n=11 仍仅是
+方向性证据。
+
+维护型 CodeSemanticReconciler 的 11/16（0.688）人工语义审核覆盖应重新定位为代码语义
+发现的第一次探索：它表明部分冻结语义能被独立候选恢复，同时也暴露 9 条目标外、3 条目标
+偏离候选及 case-004 无输出、case-009 语义偏离。它不是失败的多余功能，也尚不足以授权接入
+Risk 或宣称提升 Review 质量。
+
+#### 后果与收尾
+
+今后任何 Requirement Interpreter 改进都必须以 Explicit 标签评分；任何 Semantic
+能力主张都必须经过独立冻结标签与独立质量评估。当前评估修正到此冻结：不再新增模型改进、
+指标调优或评估轨道，项目后续转入面试材料整理。
+
 # ADR-016：暖纸张工作台与中文可读层
 
 **状态：已采纳（2026-08-12）**

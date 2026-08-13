@@ -15,7 +15,12 @@ from pr_decision.evaluation.metrics import (
     audit_evidence,
     evaluate_requirement_capabilities,
 )
-from pr_decision.evaluation.runner import SessionOutputs, _evaluate, run_requirement_ablation
+from pr_decision.evaluation.runner import (
+    SessionOutputs,
+    _evaluate,
+    explicit_requirement_points_for_case,
+    run_requirement_ablation,
+)
 from pr_decision.models import (
     Claim,
     CodeEvidence,
@@ -145,10 +150,24 @@ def test_metric_judgments_use_external_ranges_and_relative_baseline() -> None:
         }
     )
 
-    judgments = metrics_module.judge_core_metrics(candidate, baseline)
+    capabilities = metrics_module.RequirementCapabilityMetrics(
+        explicit_requirement_recall=0.37,
+        explicit_label_status="available",
+        code_derived_label_status="not_labeled",
+    )
+    baseline_capabilities = capabilities.model_copy(
+        update={"explicit_requirement_recall": 0.10}
+    )
+
+    judgments = metrics_module.judge_core_metrics(
+        candidate,
+        baseline,
+        current_capabilities=capabilities,
+        baseline_capabilities=baseline_capabilities,
+    )
 
     assert [item.metric_name for item in judgments] == [
-        "requirement_recall",
+        "explicit_requirement_recall",
         "mapping_precision",
         "focus_recall_at_3",
     ]
@@ -285,8 +304,8 @@ def test_requirement_ablation_aggregates_capability_metrics_by_mode(tmp_path: Pa
     )
 
     capabilities = report.aggregate.requirement_capabilities_by_mode["diff_only"]
-    assert capabilities.explicit_label_status == "not_labeled"
-    assert capabilities.explicit_requirement_recall is None
+    assert capabilities.explicit_label_status == "available"
+    assert capabilities.explicit_requirement_recall == 0.0
     assert capabilities.code_derived_label_status == "available"
     assert capabilities.semantic_constraint_recall is not None
     assert capabilities.inferred_constraint_precision is None
@@ -420,6 +439,19 @@ def test_requirement_capabilities_separate_explicit_and_code_derived_labels() ->
     assert metrics.semantic_constraint_recall == 1.0
     assert metrics.inferred_constraint_precision == 1.0
     assert metrics.code_derived_label_status == "available"
+
+
+def test_historical_reclassification_keeps_only_case_008_in_explicit_scoring() -> None:
+    case_008 = json.loads((ROOT / "datasets/showcase/case-008.json").read_text(encoding="utf-8"))
+    case_001 = json.loads((ROOT / "datasets/showcase/case-001.json").read_text(encoding="utf-8"))
+
+    assert explicit_requirement_points_for_case(case_008) == [
+        (
+            "Click should stop depending on and initializing Colorama while continuing ANSI-styled "
+            "terminal output on supported Windows versions."
+        )
+    ]
+    assert explicit_requirement_points_for_case(case_001) is None
 
 
 def test_requirement_capabilities_marks_missing_or_cross_language_labels_unscored() -> None:
