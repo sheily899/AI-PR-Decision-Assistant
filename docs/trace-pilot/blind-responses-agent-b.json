@@ -1,0 +1,44 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "requirement_matches": { "GT-REQ-001": [] },
+    "supported_mapping_ids": { "GT-REQ-001": [] },
+    "supported_focus_ids": { "GT-REQ-001": [] },
+    "notes": "The prediction concerns missing authored requirements, not workflow-state re-entry or creation of actions and notifications."
+  },
+  {
+    "blind_id": "BLIND-002",
+    "requirement_matches": { "GT-REQ-001": ["PRED-REQ-001", "PRED-REQ-002", "PRED-REQ-003"] },
+    "supported_mapping_ids": { "GT-REQ-001": ["PRED-MAP-001", "PRED-MAP-002"] },
+    "supported_focus_ids": { "GT-REQ-001": ["PRED-FOCUS-001", "PRED-FOCUS-002"] },
+    "notes": "The three predicted requirements collectively cover predicate use, type separation, and calculation semantics. The shown excerpts directly support predicate introduction and rejection of mixed predicates; the calculation excerpt only changes terminology and does not establish preservation of the stated calculation semantics, so PRED-MAP-003 and PRED-FOCUS-003 are not supported."
+  },
+  {
+    "blind_id": "BLIND-003",
+    "requirement_matches": { "GT-REQ-001": ["PRED-REQ-001"] },
+    "supported_mapping_ids": { "GT-REQ-001": ["PRED-MAP-001"] },
+    "supported_focus_ids": { "GT-REQ-001": ["PRED-FOCUS-001"] },
+    "notes": "Prediction, mapping, and focus all address consistent permission codename and human-readable-name renaming; the supplied migration excerpt constructs both fields from the new model name."
+  },
+  {
+    "blind_id": "BLIND-004",
+    "requirement_matches": { "GT-REQ-001": [] },
+    "supported_mapping_ids": { "GT-REQ-001": [] },
+    "supported_focus_ids": { "GT-REQ-001": [] },
+    "notes": "The predicted item is limited to sending an email on approval re-entry and does not cover the GT requirement that completed historical actions must not suppress a fresh workflow action as well as its notification."
+  },
+  {
+    "blind_id": "BLIND-005",
+    "requirement_matches": { "GT-REQ-001": [] },
+    "supported_mapping_ids": { "GT-REQ-001": [] },
+    "supported_focus_ids": { "GT-REQ-001": [] },
+    "notes": "The prediction concerns cautious diff interpretation rather than promotion predicate types, rule separation, rewards, or discount semantics."
+  },
+  {
+    "blind_id": "BLIND-006",
+    "requirement_matches": { "GT-REQ-001": [] },
+    "supported_mapping_ids": { "GT-REQ-001": [] },
+    "supported_focus_ids": { "GT-REQ-001": [] },
+    "notes": "The prediction concerns absence of authored requirements rather than renaming model-related default permission codenames and names."
+  }
+]
