@@ -1,0 +1,30 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "case_id": "case-003",
+    "mode": "requirement_diff",
+    "session_fingerprint": "sha256:1e065d673e802f0d6c065035065333b471386d7d2bda6d790b1ccd88241dd7c3",
+    "ground_truth_snapshot": "atomic_v2"
+  },
+  {
+    "blind_id": "BLIND-002",
+    "case_id": "case-004",
+    "mode": "diff_only",
+    "session_fingerprint": "sha256:486f48c23c7191ce5077b89163dbbe0a3917e3b9fac2152c93628a4986f573bf",
+    "ground_truth_snapshot": "atomic_v2"
+  },
+  {
+    "blind_id": "BLIND-003",
+    "case_id": "case-003",
+    "mode": "diff_only",
+    "session_fingerprint": "sha256:aaf267b31d71eac46b831a899243e5592b35a353c469209a412fe26cd31d6a2d",
+    "ground_truth_snapshot": "atomic_v2"
+  },
+  {
+    "blind_id": "BLIND-004",
+    "case_id": "case-004",
+    "mode": "requirement_diff",
+    "session_fingerprint": "sha256:cd4ec6e61398499fb3ab284a1c1bc1c2bf9961e9f35a0f1c47269798b73f7057",
+    "ground_truth_snapshot": "atomic_v2"
+  }
+]

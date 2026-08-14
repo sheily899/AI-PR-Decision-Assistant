@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -39,15 +40,52 @@ class RiskSynthesisResult(StrictModel):
     metrics: ToolLoopMetrics
 
 
+@dataclass(frozen=True)
+class RiskCandidate:
+    focus_id: str
+    claim: Claim
+    reviewer_question: str
+    counter_evidence: tuple[str, ...]
+    review_status: Literal["passed", "failed", "not_assessable"]
+    attention_priority: Literal["P0", "P1", "P2"]
+    security_severity: Literal["low", "medium", "high", "not_applicable"]
+    requirement_evidence_id: str
+    code_evidence_id: str
+    coverage_status: Literal["covered", "uncovered", "not_assessable"]
+    verified: bool
+    verification_reason: str | None = None
+
+    def to_review_focus(self) -> ReviewFocus:
+        return ReviewFocus(
+            focus_id=self.focus_id,
+            claim=self.claim,
+            reviewer_question=self.reviewer_question,
+            counter_evidence=list(self.counter_evidence),
+            review_status=self.review_status,
+            attention_priority=self.attention_priority,
+            security_severity=self.security_severity,
+        )
+
+
+@dataclass(frozen=True)
+class RiskPipelineDiagnostics:
+    candidate_count: int
+    verified_candidate_count: int
+    selected_candidate_count: int
+    limitation_count: int
+
+
 class RiskSynthesizer:
     def __init__(self, *, provider: ModelProvider, max_tool_calls: int = 3) -> None:
         self._provider = provider
         self._max_tool_calls = max_tool_calls
+        self._last_diagnostics: RiskPipelineDiagnostics | None = None
 
     def run(
         self, *, requirements: RequirementSet, mapping: MappingResult
     ) -> RiskSynthesisResult:
         classifications: list[dict[str, Any]] = []
+        candidate_drafts = _generate_candidates(requirements, mapping)
 
         def validate_final(payload: dict[str, Any]) -> dict[str, Any]:
             output = RiskFinalOutput.model_validate(payload)
@@ -71,6 +109,12 @@ class RiskSynthesizer:
             final_validator=validate_final,
         )
         if loop_result.status == "degraded":
+            self._last_diagnostics = RiskPipelineDiagnostics(
+                candidate_count=len(candidate_drafts),
+                verified_candidate_count=sum(1 for item in candidate_drafts if item.verified),
+                selected_candidate_count=0,
+                limitation_count=0,
+            )
             return RiskSynthesisResult(
                 status="degraded",
                 limitations=[loop_result.limitation or "Risk synthesis was limited."],
@@ -79,9 +123,14 @@ class RiskSynthesizer:
             )
 
         output = RiskFinalOutput.model_validate(loop_result.final_result)
-        focuses = output.top_review_focus
+        focuses, selected_drafts, limitations = _verify_and_rank_candidates(
+            output.top_review_focus,
+            candidate_drafts,
+            allow_candidate_fallback=mapping.coverage_status != "covered",
+        )
 
-        retained, limitations = _apply_review_gate(focuses)
+        retained, gate_limitations = _apply_review_gate(focuses)
+        limitations.extend(gate_limitations)
         assessment = RiskAssessment(
             claims=[item.claim for item in retained],
             reviewer_questions=[
@@ -97,6 +146,12 @@ class RiskSynthesizer:
             security_severity=_highest_severity(retained),
             top_review_focus=retained,
             limitations=limitations,
+        )
+        self._last_diagnostics = RiskPipelineDiagnostics(
+            candidate_count=len(candidate_drafts),
+            verified_candidate_count=sum(1 for item in candidate_drafts if item.verified),
+            selected_candidate_count=len(selected_drafts),
+            limitation_count=len(limitations),
         )
         return RiskSynthesisResult(
             status="completed",
@@ -115,6 +170,136 @@ def _recording_classifier(
         return result
 
     return invoke
+
+
+def _generate_candidates(
+    requirements: RequirementSet, mapping: MappingResult
+) -> list[RiskCandidate]:
+    candidates: list[RiskCandidate] = []
+    for index, requirement in enumerate(requirements.claims, start=1):
+        if requirement.confidence < 0.60:
+            continue
+        mapping_claim = _best_mapping_claim(requirement, mapping)
+        code_evidence_id = _first_code_evidence_id(mapping)
+        if code_evidence_id is None:
+            continue
+        requirement_evidence_id = requirement.evidence_ids[0]
+        coverage_status = mapping.coverage_status
+        focus_id = f"RISK-CAND-{index:03d}"
+        if coverage_status == "covered":
+            claim_value = f"当前实现是否仍满足：{requirement.value}"
+            reviewer_question = f"当前实现是否仍完整满足：{requirement.value}？"
+            counter_evidence = (
+                "相关代码已经展示出对应实现，但仍需要确认是否覆盖所有路径。",
+            )
+            review_status: Literal["passed", "failed", "not_assessable"] = "passed"
+            attention_priority: Literal["P0", "P1", "P2"] = "P1"
+        elif coverage_status == "uncovered":
+            claim_value = f"当前变更是否遗漏了满足：{requirement.value} 的实现路径"
+            reviewer_question = f"本次变更是否遗漏了满足：{requirement.value} 的实现路径？"
+            counter_evidence = (
+                "映射结果没有给出足够完整的实现证据，仍需人工确认遗漏路径。",
+            )
+            review_status = "not_assessable"
+            attention_priority = "P0"
+        else:
+            claim_value = f"当前证据不足以确认：{requirement.value} 是否已被实现"
+            reviewer_question = f"现有证据是否足以确认：{requirement.value} 已被实现？"
+            counter_evidence = (
+                "当前证据只覆盖局部路径，无法单独证明该需求已被完整实现。",
+            )
+            review_status = "not_assessable"
+            attention_priority = "P1"
+
+        claim = Claim(
+            value=claim_value,
+            confidence=min(requirement.confidence, mapping_claim.confidence),
+            basis="inferred",
+            evidence_ids=[requirement_evidence_id, code_evidence_id],
+        )
+        candidates.append(
+            RiskCandidate(
+                focus_id=focus_id,
+                claim=claim,
+                reviewer_question=reviewer_question,
+                counter_evidence=counter_evidence,
+                review_status=review_status,
+                attention_priority=attention_priority,
+                security_severity="not_applicable",
+                requirement_evidence_id=requirement_evidence_id,
+                code_evidence_id=code_evidence_id,
+                coverage_status=coverage_status,
+                verified=True,
+                verification_reason=None,
+            )
+        )
+    return candidates
+
+
+def _best_mapping_claim(
+    requirement: Claim, mapping: MappingResult
+) -> Claim:
+    requirement_ids = set(requirement.evidence_ids)
+    return max(
+        mapping.claims,
+        key=lambda claim: len(requirement_ids & set(claim.evidence_ids)),
+        default=mapping.claims[0],
+    )
+
+
+def _first_code_evidence_id(mapping: MappingResult) -> str | None:
+    return mapping.evidence[0].evidence_id if mapping.evidence else None
+
+
+def _verify_and_rank_candidates(
+    model_focuses: list[ReviewFocus],
+    candidates: list[RiskCandidate],
+    *,
+    allow_candidate_fallback: bool,
+) -> tuple[list[ReviewFocus], list[RiskCandidate], list[RiskLimitation]]:
+    retained = list(model_focuses)
+    selected_candidates: list[RiskCandidate] = []
+    limitations: list[RiskLimitation] = []
+
+    retained_signatures = {_focus_signature(item) for item in retained}
+    verified_candidates = [candidate for candidate in candidates if candidate.verified]
+    ranked_candidates = sorted(
+        verified_candidates,
+        key=lambda item: (
+            _candidate_rank(item.coverage_status),
+            -item.claim.confidence,
+            item.focus_id,
+        ),
+    )
+    if allow_candidate_fallback:
+        for candidate in ranked_candidates:
+            if len(retained) >= 3:
+                break
+            if _candidate_signature(candidate) in retained_signatures:
+                continue
+            retained.append(candidate.to_review_focus())
+            selected_candidates.append(candidate)
+            retained_signatures.add(_candidate_signature(candidate))
+
+    if len(retained) > 3:
+        retained = retained[:3]
+
+    return retained, selected_candidates, limitations
+
+
+def _candidate_rank(coverage_status: Literal["covered", "uncovered", "not_assessable"]) -> int:
+    order = {"uncovered": 0, "not_assessable": 1, "covered": 2}
+    return order[coverage_status]
+
+
+def _candidate_signature(candidate: RiskCandidate) -> tuple[str, str]:
+    return (candidate.requirement_evidence_id, candidate.code_evidence_id)
+
+
+def _focus_signature(focus: ReviewFocus) -> tuple[str, str]:
+    requirement_ids = [item for item in focus.claim.evidence_ids if item.startswith("REQ-")]
+    code_ids = [item for item in focus.claim.evidence_ids if item.startswith("EV-")]
+    return (requirement_ids[0] if requirement_ids else "", code_ids[0] if code_ids else "")
 
 
 def _validate_evidence(

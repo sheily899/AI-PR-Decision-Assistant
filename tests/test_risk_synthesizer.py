@@ -1,4 +1,8 @@
-from pr_decision.agents.risk import RiskSynthesizer
+from pr_decision.agents.risk import (
+    RiskPipelineDiagnostics,
+    RiskSynthesizer,
+    _generate_candidates,
+)
 from pr_decision.brief_renderer import render_risk_brief
 from pr_decision.model_provider import FakeProvider
 from pr_decision.models import Claim, CodeEvidence, MappingResult, RequirementSet
@@ -74,6 +78,37 @@ def final_action(*items: dict) -> dict:
     }
 
 
+def multi_requirements() -> RequirementSet:
+    return RequirementSet(
+        claims=[
+            Claim(
+                value="Only administrators can issue refunds.",
+                confidence=0.95,
+                basis="explicit",
+                evidence_ids=["REQ-001"],
+            ),
+            Claim(
+                value="The refund path must remain auditable.",
+                confidence=0.92,
+                basis="explicit",
+                evidence_ids=["REQ-002"],
+            ),
+            Claim(
+                value="Existing refund semantics should remain stable.",
+                confidence=0.91,
+                basis="explicit",
+                evidence_ids=["REQ-003"],
+            ),
+            Claim(
+                value="The review should surface the likely caller path.",
+                confidence=0.90,
+                basis="explicit",
+                evidence_ids=["REQ-004"],
+            ),
+        ]
+    )
+
+
 def test_risk_synthesizer_emits_traceable_focus_without_security_tool() -> None:
     result = RiskSynthesizer(provider=FakeProvider([final_action(focus())])).run(
         requirements=requirements(), mapping=mapping()
@@ -90,6 +125,25 @@ def test_risk_synthesizer_emits_traceable_focus_without_security_tool() -> None:
     assert result.metrics.tool_calls == 0
 
 
+def test_candidate_generator_varies_by_coverage_status() -> None:
+    base_requirements = requirements()
+    expectations = {
+        "covered": ("仍完整满足", "P1"),
+        "not_assessable": ("足以确认", "P1"),
+        "uncovered": ("遗漏", "P0"),
+    }
+
+    for coverage_status, (expected_phrase, expected_priority) in expectations.items():
+        candidate = _generate_candidates(
+            base_requirements, mapping().model_copy(update={"coverage_status": coverage_status})
+        )[0]
+
+        assert expected_phrase in candidate.reviewer_question
+        assert candidate.attention_priority == expected_priority
+        assert candidate.claim.evidence_ids == ["REQ-001", "EV-HUNK-001"]
+        assert candidate.verified is True
+
+
 def test_risk_prompt_explicitly_combines_evidence_from_separate_inputs() -> None:
     provider = FakeProvider([final_action(focus())])
     separate_mapping = mapping()
@@ -104,6 +158,30 @@ def test_risk_prompt_explicitly_combines_evidence_from_separate_inputs() -> None
     assert "Select the two evidence types independently from the two top-level inputs" in prompt
     assert "They do not need to coexist in any upstream claim" in prompt
     assert '["REQ-001", "EV-HUNK-001"]' in prompt
+
+
+def test_risk_synthesizer_fills_missing_focus_from_verified_candidates() -> None:
+    synthesizer = RiskSynthesizer(provider=FakeProvider([final_action()]))
+
+    result = synthesizer.run(
+        requirements=multi_requirements(),
+        mapping=mapping().model_copy(update={"coverage_status": "not_assessable"}),
+    )
+
+    assert result.status == "completed"
+    assert result.risk_assessment is not None
+    assert len(result.risk_assessment.top_review_focus) == 3
+    assert result.risk_assessment.top_review_focus[0].reviewer_question.startswith("现有证据是否足以确认")
+    assert result.risk_assessment.top_review_focus[0].claim.evidence_ids == [
+        "REQ-001",
+        "EV-HUNK-001",
+    ]
+    assert synthesizer._last_diagnostics == RiskPipelineDiagnostics(
+        candidate_count=4,
+        verified_candidate_count=4,
+        selected_candidate_count=3,
+        limitation_count=0,
+    )
 
 
 def test_model_can_request_threat_classification_through_structured_action() -> None:
