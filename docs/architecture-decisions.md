@@ -985,3 +985,41 @@ ReviewLens 的本地工作台与 Public Replay 使用暖纸张（奶黄/米白�
 用户展示遵循“默认只展示帮助判断的信息”：公共回放和本地结果均隐藏运行轨迹、内部输入等级、schema 状态、`FOCUS-*` 标识、不适用的安全标签和实验性代码派生约束；这些信息不帮助访客理解案例，只增加术语负担。处理记录仍保存在 Session，供诊断而非结果页阅读。
 
 `brief.md` 由结构化 artifact 确定性重渲染为四个中文章节：需求理解、相关代码、建议重点确认与限制说明。固定界面文案、状态名称、优先级说明、验收条件和限制原因使用中文；代码标识符、文件路径、Evidence ID、API 名称与原文引用保持不变。为不在展示时引入不可审计的机器翻译，历史 Session 已生成的业务 claim、Reviewer Question、反证和原始 Evidence 保留原语言；新的三 Agent 输出则直接要求使用简体中文。该边界既保证历史产物可追溯，也让新任务的审阅阅读面保持中文。
+
+### ADR-019：以 human-adjusted Strict E2E Trace Coverage 作为最终评估收束
+
+**状态：** Accepted
+
+**日期：** 2026-08-14
+
+#### 背景
+
+业务语义 n=23 已完成 L1/L2 来源核验和 32 条 atomic obligation 冻结。此前 ADR-018 只发布了 GT 原子化结论，尚未发布完整的 prediction-to-GT 端到端 Trace Coverage。与此同时，Focus Quality 自动 Judge 校准显示 Cohen κ 仅为 0.295，说明未校准 Judge 不能作为正式 KPI；AI blind adjudication 也可能对证据支撑过宽。
+
+#### 决策
+
+最终评估采用三层口径：
+
+1. `Explicit Requirement Recall` 继续作为确定性需求提取 KPI。
+2. `Strict E2E Trace Coverage` 作为最贴近产品价值的链路 KPI，分母为冻结的 32 条 atomic obligations。
+3. 自动 Focus Judge、Semantic Constraint、tool-call 消融等未完成或未校准实验全部降级为 Diagnostic / Experimental / Future Validation，不写入最终产品证明。
+
+Requirement+Diff / L2 的 AI blind 结果最初为 13/13。由于 100% 结果敏感，项目负责人按 atomic obligation 粒度全量复核 13 条链路，仅查看 `GT obligation → predicted requirement → mapping claim + EV-HUNK → reviewer focus`，将 3 条从 pass 降级为 fail。因此最终报告使用 human-adjusted L2：10/13，而不是原 AI blind 13/13。
+
+#### 最终结果
+
+| 指标 | 结果 |
+|---|---:|
+| Business n=23 Explicit Requirement Recall / Requirement+Diff | 0.751 |
+| L1 Explicit Requirement Recall / Requirement+Diff | 0.773 |
+| L2 Explicit Requirement Recall / Requirement+Diff | 0.727 |
+| Requirement+Diff Strict E2E Trace Coverage | 23/32 = 0.719 |
+| Requirement+Diff L1 Strict E2E | 13/19 = 0.684 |
+| Requirement+Diff L2 Strict E2E，人工复核后 | 10/13 = 0.769 |
+| Diff-only L3 Strict E2E | 0/32 = 0.000 |
+
+#### 后果
+
+当前 MVP 的最终可证明主张收束为：Requirement+Diff 能显著提升显式业务需求提取，并能在公开业务 PR Benchmark 上形成可审计的需求—代码—审阅问题链路。项目不宣称真实 Reviewer 时间节省、不宣称 tools 已证明带来指标增益、不宣称自动 Judge 可替代人工评估，也不把实验性代码派生约束接入 Risk。
+
+后续优化方向只记录、不在当前阶段实施：收紧 Change Mapper / Risk Synthesizer 的 evidence sufficiency 与 focus grounding，显式区分 implementation、test、doc、changelog、import/setup evidence，避免 release note 或 setup hunk 被当作实现证据。

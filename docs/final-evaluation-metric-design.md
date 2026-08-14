@@ -6,6 +6,27 @@ Scope: This audit designs the final Evaluation Layer for PR Decision Assistant. 
 models, datasets, confidence thresholds, or metric code. It reviews what the current system can honestly prove and
 what still needs human or product validation.
 
+## 2026-08-14 Final Status Update
+
+The design in this document has now been partially executed. The final evidence summary is recorded in
+`docs/final-experiment-evidence-summary.md`, and the machine-readable KPI table is recorded in
+`docs/final-evaluation-kpi-results.json`.
+
+The most important change from the design-only state is that End-to-End Trace Coverage has been implemented for the
+business-semantics benchmark using 32 frozen atomic obligations:
+
+| Metric | Final result | Status |
+|---|---:|---|
+| Requirement+Diff Strict E2E Trace Coverage | 23/32 = 0.719 | Final KPI with human-reviewed L2 adjustment |
+| Requirement+Diff L1 Strict E2E | 13/19 = 0.684 | AI blind adjudication; future human audit recommended |
+| Requirement+Diff L2 Strict E2E | 10/13 = 0.769 | Fully human-reviewed after original AI blind 13/13 |
+| Diff-only L3 Strict E2E | 0/32 = 0.000 | Baseline |
+
+The original L2 AI blind result of 13/13 is not used as a final KPI. It was manually reviewed at atomic-obligation
+granularity and adjusted to 10/13 because three obligations had insufficient mapping/focus grounding. Focus Quality
+Judge automation remains diagnostic only; its grounding agreement with revised owner labels was 19/30 with Cohen's
+kappa 0.295.
+
 ## Product Evaluation Question
 
 PR Decision Assistant is not a bug scanner and does not approve or reject pull requests. The product promise is:
