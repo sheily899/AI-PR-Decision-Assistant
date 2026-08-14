@@ -1,0 +1,546 @@
+[
+  {
+    "case_id": "case-001",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "design_doc",
+    "source_url": "https://code.djangoproject.com/ticket/27489",
+    "frozen_requirement_text": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity.",
+    "gt_requirement_statement": "When a Django model is renamed, the related default permission codenames and human-readable names must be renamed consistently so they do not retain the old model identity.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-002",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "design_doc",
+    "source_url": "https://code.djangoproject.com/ticket/23410",
+    "frozen_requirement_text": "Migrating an app to a named migration must unapply later migrations in that app without unnecessarily rolling back dependent migrations in other apps.",
+    "gt_requirement_statement": "Migrating an app to a named migration must unapply later migrations in that app without unnecessarily rolling back dependent migrations in other apps.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-003",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/saleor/saleor/issues/13330",
+    "frozen_requirement_text": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+    "gt_requirement_statement": "Promotion rules may use checkout/order price predicates and reward types.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-003",
+    "gt_requirement_id": "GT-REQ-002",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/saleor/saleor/issues/13330",
+    "frozen_requirement_text": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+    "gt_requirement_statement": "Catalogue and checkout/order promotion rule types must not be mixed.",
+    "gt_mapping_ids": [
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-002"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-003",
+    "gt_requirement_id": "GT-REQ-003",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/saleor/saleor/issues/13330",
+    "frozen_requirement_text": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics.",
+    "gt_requirement_statement": "Applicable promotion rules must preserve the documented discount calculation semantics.",
+    "gt_mapping_ids": [
+      "GT-CODE-003"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-003"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-004",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/saleor/saleor/issues/14279",
+    "frozen_requirement_text": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged.",
+    "gt_requirement_statement": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-004",
+    "gt_requirement_id": "GT-REQ-002",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/saleor/saleor/issues/14279",
+    "frozen_requirement_text": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged.",
+    "gt_requirement_statement": "Payment and charge balance reporting must not treat refunded value as still charged.",
+    "gt_mapping_ids": [
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-002"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-005",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/netbox-community/netbox/issues/22745",
+    "frozen_requirement_text": "Users with only script-view permission and read-only API tokens must receive 403 for DELETE, PUT, and PATCH operations on Script REST endpoints; only permitted execution remains writable.",
+    "gt_requirement_statement": "Users with only script-view permission and read-only API tokens must receive 403 for DELETE, PUT, and PATCH operations on Script REST endpoints; only permitted execution remains writable.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-006",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/zulip/zulip/issues/32138",
+    "frozen_requirement_text": "When a requested channel name conflicts with a channel the actor cannot access, creation or rename APIs must return a permission-denied response without revealing that channel's existence, name, or archived state.",
+    "gt_requirement_statement": "When a requested channel name conflicts with a channel the actor cannot access, creation or rename APIs must return a permission-denied response without revealing that channel's existence, name, or archived state.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-007",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "A duplicate approval POST or retry must not revert a just-published page to draft or crash after the workflow task has already completed.",
+    "gt_requirement_statement": "A duplicate approval POST or retry must not revert a just-published page to draft or crash after the workflow task has already completed.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-008",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "Orders, payment providers, refunds, API responses, and order changes must support partial payment/refund states without misreporting pending, underpaid, or overpaid balances.",
+    "gt_requirement_statement": "Orders, payment providers, refunds, API responses, and order changes must support partial payment/refund states without misreporting pending, underpaid, or overpaid balances.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-009",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "The feature-flagged shared CTE optimization must reduce repeated permission derivations while returning exactly the same visible work-package and project results for all authorization scenarios.",
+    "gt_requirement_statement": "The feature-flagged shared CTE optimization must reduce repeated permission derivations.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-009",
+    "gt_requirement_id": "GT-REQ-002",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "The feature-flagged shared CTE optimization must reduce repeated permission derivations while returning exactly the same visible work-package and project results for all authorization scenarios.",
+    "gt_requirement_statement": "The feature-flagged shared CTE optimization must return exactly the same visible work-package and project results for all authorization scenarios.",
+    "gt_mapping_ids": [
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-002"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-010",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification.",
+    "gt_requirement_statement": "When a document re-enters an approval state it previously left, a completed historical action must not suppress creation of a new workflow action and its notification.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-011",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/netbox-community/netbox/issues/21988",
+    "frozen_requirement_text": "Nested object resolution during an API write must enforce the same object-level view permission as direct retrieval and must not reveal protected object existence.",
+    "gt_requirement_statement": "Nested object resolution during an API write must enforce the same object-level view permission as direct retrieval and must not reveal protected object existence.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-012",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/zulip/zulip/issues/31219",
+    "frozen_requirement_text": "A retried send request with the same local_id and queue_id must not persist a second logical message.",
+    "gt_requirement_statement": "A retried send request with the same local_id and queue_id must not persist a second logical message.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-013",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/taigaio/taiga-back/issues/246",
+    "frozen_requirement_text": "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints.",
+    "gt_requirement_statement": "Unauthenticated or unauthorized callers must not obtain private-project member or workflow metadata through filter-data endpoints.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-014",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/taigaio/taiga-back/issues/213",
+    "frozen_requirement_text": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
+    "gt_requirement_statement": "After a project is archived, no user may edit it regardless of ordinary permissions.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-014",
+    "gt_requirement_id": "GT-REQ-002",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/taigaio/taiga-back/issues/213",
+    "frozen_requirement_text": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
+    "gt_requirement_statement": "After a project is archived, only the owner may export or delete it.",
+    "gt_mapping_ids": [
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-002"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-014",
+    "gt_requirement_id": "GT-REQ-003",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/taigaio/taiga-back/issues/213",
+    "frozen_requirement_text": "After a project is archived, no user may edit it regardless of ordinary permissions; only the owner may export or delete it, and only a super administrator may unarchive it.",
+    "gt_requirement_statement": "After a project is archived, only a super administrator may unarchive it.",
+    "gt_mapping_ids": [
+      "GT-CODE-003"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-003"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-015",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/openfga/openfga/issues/3195",
+    "frozen_requirement_text": "Recursive authorization evaluation must skip only the relation currently being unwound and preserve distinct recursive paths that can satisfy the request.",
+    "gt_requirement_statement": "Recursive authorization evaluation must skip only the relation currently being unwound and preserve distinct recursive paths that can satisfy the request.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-016",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/medusajs/medusa/issues/16012",
+    "frozen_requirement_text": "Concurrent captures, refunds, and promotion uses must not bypass their amount or usage limits through a check-then-act race.",
+    "gt_requirement_statement": "Concurrent captures must not bypass the authorized amount limit through a check-then-act race.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-016",
+    "gt_requirement_id": "GT-REQ-002",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/medusajs/medusa/issues/16012",
+    "frozen_requirement_text": "Concurrent captures, refunds, and promotion uses must not bypass their amount or usage limits through a check-then-act race.",
+    "gt_requirement_statement": "Concurrent refunds must not bypass the captured amount limit through a check-then-act race.",
+    "gt_mapping_ids": [
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-002"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-016",
+    "gt_requirement_id": "GT-REQ-003",
+    "source_type": "github_issue",
+    "source_url": "https://github.com/medusajs/medusa/issues/16012",
+    "frozen_requirement_text": "Concurrent captures, refunds, and promotion uses must not bypass their amount or usage limits through a check-then-act race.",
+    "gt_requirement_statement": "Concurrent promotion uses must not bypass amount or usage limits through a check-then-act race.",
+    "gt_mapping_ids": [
+      "GT-CODE-003"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-003"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-017",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "The account API must verify both authorization and the passkey-to-account binding before allowing the operation.",
+    "gt_requirement_statement": "The account API must verify both authorization and the passkey-to-account binding before allowing the operation.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-018",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "A workflow state configured with an allowed editing role must reject edits by users outside that role.",
+    "gt_requirement_statement": "A workflow state configured with an allowed editing role must reject edits by users outside that role.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-019",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "An optional application importing permissions before app readiness must not register a fallback policy that prevents the intended policy from being registered later.",
+    "gt_requirement_statement": "An optional application importing permissions before app readiness must not register a fallback policy that prevents the intended policy from being registered later.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-020",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "Refund and capture requests with zero or negative amounts must fail rather than treating zero as a full refund.",
+    "gt_requirement_statement": "Refund and capture requests with zero or negative amounts must fail rather than treating zero as a full refund.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-021",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "A return request must emit RETURN_REQUESTED; RETURN_RECEIVED may be emitted only when receive_now is true, so downstream refund and inventory handling is not triggered early.",
+    "gt_requirement_statement": "A return request must emit RETURN_REQUESTED; RETURN_RECEIVED may be emitted only when receive_now is true, so downstream refund and inventory handling is not triggered early.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-022",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "Inactive users must be denied by both auto-login and permission filtering paths.",
+    "gt_requirement_statement": "Inactive users must be denied by both auto-login and permission filtering paths.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-023",
+    "gt_requirement_id": "GT-REQ-001",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible.",
+    "gt_requirement_statement": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays.",
+    "gt_mapping_ids": [
+      "GT-CODE-001"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  },
+  {
+    "case_id": "case-023",
+    "gt_requirement_id": "GT-REQ-002",
+    "source_type": "pr_description",
+    "source_url": null,
+    "frozen_requirement_text": "Organization administrators with sufficient organization-level access must be able to bulk delete session replays; unresolved projects must not appear eligible.",
+    "gt_requirement_statement": "Unresolved projects must not appear eligible for bulk session-replay deletion.",
+    "gt_mapping_ids": [
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-002"
+    ],
+    "decision": null,
+    "proposed_atomic_requirements": [],
+    "review_notes": ""
+  }
+]

@@ -45,6 +45,7 @@ class BlindPilotItem(StrictModel):
 class BlindPilotPackage(StrictModel):
     schema_version: Literal[1] = 1
     rubric_version: Literal["e2e-trace-pilot-v1"] = "e2e-trace-pilot-v1"
+    ground_truth_snapshot: Literal["aggregate_v1", "atomic_v2"]
     instructions: list[str]
     items: list[BlindPilotItem] = Field(min_length=1)
 
@@ -72,6 +73,7 @@ class TraceAlignmentTemplate(StrictModel):
 
     schema_version: Literal[1]
     status: Literal["pending_blind_adjudication", "blind_frozen"]
+    ground_truth_snapshot: Literal["aggregate_v1", "atomic_v2"]
     case_id: str = Field(pattern=r"^case-[0-9]{3}$")
     mode: Literal["diff_only", "requirement_diff"]
     session_fingerprint: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
@@ -102,6 +104,11 @@ def build_blind_pilot_package(
         TraceAlignmentTemplate.model_validate(item)
         for item in json.loads(template_path.read_text(encoding="utf-8"))
     ]
+    for template in templates:
+        _validate_atomic_gt_snapshot(project_root, template)
+    snapshots = {template.ground_truth_snapshot for template in templates}
+    if len(snapshots) != 1:
+        raise ValueError("a blind pilot package must use exactly one GT snapshot")
     ordered = sorted(
         templates,
         key=lambda item: hashlib.sha256(
@@ -113,6 +120,7 @@ def build_blind_pilot_package(
         for index, template in enumerate(ordered, start=1)
     ]
     return BlindPilotPackage(
+        ground_truth_snapshot=snapshots.pop(),
         instructions=[
             "Judge semantic alignment only from the frozen GT and evidence shown here.",
             "Do not infer the hidden input mode or use repository facts outside this package.",
@@ -336,6 +344,32 @@ def _build_blind_item(
     )
 
 
+def _validate_atomic_gt_snapshot(
+    project_root: Path,
+    template: TraceAlignmentTemplate,
+) -> None:
+    """Reject a stale atomic template before it can mix GT snapshots in a blind package."""
+    if template.ground_truth_snapshot != "atomic_v2":
+        return
+
+    case_path = project_root / "datasets" / "business-semantics" / f"{template.case_id}.json"
+    ground_truth = json.loads(case_path.read_text(encoding="utf-8"))["ground_truth"]
+    expected = {
+        "requirement": [item["evidence_id"] for item in ground_truth["requirement_points"]],
+        "mapping": [item["evidence_id"] for item in ground_truth["mapping"]],
+        "focus": [item["evidence_id"] for item in ground_truth["review_focus"]],
+    }
+    actual = {
+        "requirement": template.gt_requirement_ids,
+        "mapping": template.gt_mapping_ids,
+        "focus": template.gt_focus_ids,
+    }
+    if actual != expected:
+        raise ValueError(
+            "atomic_v2 template GT IDs do not match the current frozen trace annotation"
+        )
+
+
 def _build_maintainer_index(template_path: Path, seed: str) -> list[dict]:
     templates = [
         TraceAlignmentTemplate.model_validate(item)
@@ -353,6 +387,7 @@ def _build_maintainer_index(template_path: Path, seed: str) -> list[dict]:
             "case_id": item.case_id,
             "mode": item.mode,
             "session_fingerprint": item.session_fingerprint,
+            "ground_truth_snapshot": item.ground_truth_snapshot,
         }
         for index, item in enumerate(ordered, start=1)
     ]

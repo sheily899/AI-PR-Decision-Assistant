@@ -1,0 +1,92 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "requirement_matches": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "notes": "FILL_IN_BEFORE_SUBMISSION"
+  },
+  {
+    "blind_id": "BLIND-002",
+    "requirement_matches": {
+      "GT-REQ-001": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": []
+    },
+    "notes": "FILL_IN_BEFORE_SUBMISSION"
+  },
+  {
+    "blind_id": "BLIND-003",
+    "requirement_matches": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "notes": "FILL_IN_BEFORE_SUBMISSION"
+  },
+  {
+    "blind_id": "BLIND-004",
+    "requirement_matches": {
+      "GT-REQ-001": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": []
+    },
+    "notes": "FILL_IN_BEFORE_SUBMISSION"
+  },
+  {
+    "blind_id": "BLIND-005",
+    "requirement_matches": {
+      "GT-REQ-001": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": []
+    },
+    "notes": "FILL_IN_BEFORE_SUBMISSION"
+  },
+  {
+    "blind_id": "BLIND-006",
+    "requirement_matches": {
+      "GT-REQ-001": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": []
+    },
+    "notes": "FILL_IN_BEFORE_SUBMISSION"
+  }
+]

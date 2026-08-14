@@ -2,7 +2,7 @@
 
 日期：2026-08-14
 
-状态：设计、可计算性审计与原子 GT 迁移已完成；尚未冻结新版原子 GT 对应的 prediction-to-GT 语义对齐，尚未实现评分器或修改 Agent。
+状态：设计、可计算性审计、原子 GT 迁移与新版匿名化对齐包已完成；尚未冻结新版原子 GT 对应的 prediction-to-GT 语义对齐，尚未实现评分器或修改 Agent。
 
 ## 1. 指标边界
 
@@ -297,9 +297,9 @@ Diff-only 同样只产生通用低置信度占位需求且无 Top Focus，应在
   保留为历史审计材料，不能与 32 条原子标签混合计分；
 - 六条 pilot template 的状态均为 `pending_blind_adjudication`，没有 `matched/missed`、mapping support
   或 focus support 结论；
-- 因此当前仍不能计算或发布正式 End-to-End Trace Coverage。下一步必须为新版原子 GT 重新生成
-  匿名化对齐包，并由未接触对应模型输出的独立标注者完成语义对齐；若无法满足该隔离条件，应停止在
-  结构完整性报告，而不是降低冻结标准。
+- 因此当前仍不能计算或发布正式 End-to-End Trace Coverage。新版原子 GT 的匿名化对齐包已经重建；
+  下一步必须由未接触对应模型输出的独立标注者完成语义对齐。若无法满足该隔离条件，应停止在结构完整性
+  报告，而不是降低冻结标准。
 
 ### 7.1 盲化裁决包
 
@@ -311,3 +311,16 @@ fingerprint 均被隐藏，A/B 顺序按固定 seed 随机化。`maintainer-sour
 
 旧试点的语义结论属于旧聚合标签快照；新版原子对齐开始前必须重新盲化。该迁移完成的是正式原子 GT
 与关系契约，不是 End-to-End Trace Coverage 指标结果。
+
+### 7.2 Atomic V2 对齐包
+
+已为同一组六条已生成 session 重建 `docs/trace-pilot/atomic-v2/`，模板位于
+`docs/trace-alignment-pilot-atomic-v2-template.json`。该包固定 `atomic_v2`：case-003 的
+每种模式都含三个独立的 `GT-REQ → GT-CODE → GT-FOCUS` 链。
+
+构建器会拒绝 GT ID 与当前冻结 trace annotation 不一致的 `atomic_v2` 模板，并拒绝在同一盲包中
+混合不同标签快照。顶层 `docs/trace-pilot/` 的 `aggregate_v1` 包仅保留为历史审计材料，不能用于
+32 条原子 requirement 的语义对齐或 Coverage 计分。
+
+本步骤没有判定候选输出的语义命中，也没有计算 Coverage；接下来仍需在隔离条件下填写并冻结
+`blind-responses.json`，之后才能实现或运行正式评分器。

@@ -18,9 +18,12 @@ from pr_decision.evaluation.trace_coverage import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PILOT_TEMPLATE = PROJECT_ROOT / "docs" / "trace-alignment-pilot-template.json"
+ATOMIC_V2_PILOT_TEMPLATE = (
+    PROJECT_ROOT / "docs" / "trace-alignment-pilot-atomic-v2-template.json"
+)
 
 
-def test_pilot_templates_are_pending_and_session_pinned() -> None:
+def test_legacy_pilot_templates_are_explicitly_pinned_to_aggregate_gt_snapshot() -> None:
     payload = json.loads(PILOT_TEMPLATE.read_text(encoding="utf-8"))
     templates = [TraceAlignmentTemplate.model_validate(item) for item in payload]
 
@@ -28,16 +31,40 @@ def test_pilot_templates_are_pending_and_session_pinned() -> None:
     assert {item.case_id for item in templates} == {"case-001", "case-003", "case-010"}
     assert {item.mode for item in templates} == {"diff_only", "requirement_diff"}
     assert all(item.status == "pending_blind_adjudication" for item in templates)
+    assert all(item.ground_truth_snapshot == "aggregate_v1" for item in templates)
     assert all(item.session_fingerprint.startswith("sha256:") for item in templates)
     assert all(item.gt_requirement_ids == ["GT-REQ-001"] for item in templates)
     assert all(item.gt_focus_ids == ["GT-FOCUS-001"] for item in templates)
     assert all(not item.mapping_claim_ids_available for item in templates)
 
 
+def test_atomic_v2_template_pins_the_current_atomic_gt_for_case_003() -> None:
+    payload = json.loads(ATOMIC_V2_PILOT_TEMPLATE.read_text(encoding="utf-8"))
+    templates = [TraceAlignmentTemplate.model_validate(item) for item in payload]
+    case_003 = [item for item in templates if item.case_id == "case-003"]
+
+    assert len(templates) == 6
+    assert all(item.ground_truth_snapshot == "atomic_v2" for item in templates)
+    assert len(case_003) == 2
+    assert all(
+        item.gt_requirement_ids == ["GT-REQ-001", "GT-REQ-002", "GT-REQ-003"]
+        for item in case_003
+    )
+    assert all(
+        item.gt_mapping_ids == ["GT-CODE-001", "GT-CODE-002", "GT-CODE-003"]
+        for item in case_003
+    )
+    assert all(
+        item.gt_focus_ids == ["GT-FOCUS-001", "GT-FOCUS-002", "GT-FOCUS-003"]
+        for item in case_003
+    )
+
+
 def test_frozen_alignment_requires_independent_adjudication_metadata() -> None:
     pending = {
         "schema_version": 1,
         "status": "pending_blind_adjudication",
+        "ground_truth_snapshot": "atomic_v2",
         "case_id": "case-001",
         "mode": "requirement_diff",
         "session_fingerprint": "sha256:" + "a" * 64,
@@ -76,6 +103,25 @@ def test_blind_pilot_package_hides_case_mode_and_original_prediction_ids() -> No
     assert all(item.gt_requirements for item in package.items)
     assert all(item.gt_mappings for item in package.items)
     assert all(item.predicted_mappings for item in package.items)
+
+
+def test_atomic_v2_blind_package_exposes_three_atomic_case_003_obligations() -> None:
+    package = build_blind_pilot_package(
+        project_root=PROJECT_ROOT,
+        template_path=ATOMIC_V2_PILOT_TEMPLATE,
+        seed="trace-pilot-atomic-v2",
+    )
+
+    matching = [
+        item
+        for item in package.items
+        if {entry.requirement_id for entry in item.gt_requirements}
+        == {"GT-REQ-001", "GT-REQ-002", "GT-REQ-003"}
+    ]
+    assert len(matching) == 2
+    assert package.ground_truth_snapshot == "atomic_v2"
+    assert all(len(item.gt_mappings) == 3 for item in matching)
+    assert all(len(item.gt_focus_questions) == 3 for item in matching)
 
 
 def test_blind_pilot_package_is_deterministically_randomized() -> None:
@@ -133,7 +179,7 @@ def test_atomicity_review_uses_only_frozen_gt_and_has_no_prefilled_decision() ->
 def test_trace_pilot_writer_creates_package_response_and_atomicity_files(tmp_path: Path) -> None:
     write_trace_pilot_artifacts(
         project_root=PROJECT_ROOT,
-        template_path=PILOT_TEMPLATE,
+        template_path=ATOMIC_V2_PILOT_TEMPLATE,
         output_dir=tmp_path,
         seed="trace-pilot-v1",
     )
@@ -148,6 +194,8 @@ def test_trace_pilot_writer_creates_package_response_and_atomicity_files(tmp_pat
     assert len(responses) == 6
     assert len(atomicity) == 32
     assert len(source_index) == 6
+    assert package["ground_truth_snapshot"] == "atomic_v2"
+    assert {item["ground_truth_snapshot"] for item in source_index} == {"atomic_v2"}
     assert "case_id" not in json.dumps(package)
     assert "case_id" in json.dumps(source_index)
 
