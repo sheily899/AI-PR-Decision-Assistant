@@ -36,10 +36,22 @@ interface ApiError {
 }
 
 const PROVIDERS: ProviderName[] = ["openai", "anthropic", "deepseek", "zhipu"];
-const AGENTS: Array<{ id: AgentName; label: string }> = [
-  { id: "requirement", label: "Requirement Interpreter" },
-  { id: "mapping", label: "Change Mapper" },
-  { id: "risk", label: "Risk Synthesizer" },
+const REVIEW_STEPS: Array<{ id: AgentName; label: string; description: string }> = [
+  {
+    id: "requirement",
+    label: "理解需求",
+    description: "从需求说明中提炼本次变更需要满足的规则。",
+  },
+  {
+    id: "mapping",
+    label: "定位相关代码",
+    description: "把需求关联到本次 Diff 中值得查看的代码位置。",
+  },
+  {
+    id: "risk",
+    label: "整理审阅重点",
+    description: "根据需求与代码证据，生成需要人工确认的问题。",
+  },
 ];
 
 export function SettingsPage() {
@@ -101,6 +113,13 @@ export function SettingsPage() {
 
   const canSave = settings !== null && !isSaving;
   const catalog = settings?.catalog;
+  const providersNeedingConnection = PROVIDERS.filter((provider) =>
+    Object.values(agentTargets).some((target) => target?.provider === provider) &&
+    !settings?.providers[provider].configured,
+  );
+  const configuredProviderCount = PROVIDERS.filter(
+    (provider) => settings?.providers[provider].configured,
+  ).length;
 
   const body = useMemo(
     () => ({
@@ -157,72 +176,86 @@ export function SettingsPage() {
             <span aria-hidden="true">+</span> 新建审阅
           </a>
           <a className="nav-item active" href="#settings" aria-current="page">
-            <span aria-hidden="true">⚙</span> 模型设置
+            <span aria-hidden="true">⚙</span> 模型与连接
           </a>
           <span className="nav-item muted">
             <span aria-hidden="true">○</span> 本地历史记录
           </span>
         </nav>
         <p className="local-note">
-          本地设置
+          本地工作台
           <br />
-          Key 不会回传到浏览器。
+          选择模型后即可连接。
         </p>
       </aside>
       <main className="main-content">
         <header className="page-header">
           <div>
-            <p className="eyebrow">本地模型设置</p>
-            <h1>配置模型与 API Key</h1>
+            <p className="eyebrow">本地工作台</p>
+            <h1>选择审阅模型</h1>
+            <p className="lede">为三个审阅步骤选择模型。首次选择某个模型时，可直接在下方连接它的官方 API。</p>
           </div>
           <span className="server-chip">
-            <span className="status-dot" /> 仅本机可用
+            <span className="status-dot" /> 本机模式
           </span>
         </header>
         <form className="settings-layout" onSubmit={saveSettings}>
           <section className="settings-column">
-            <section className="panel">
+            <section className="panel model-setup-panel">
               <div className="panel-heading">
                 <div>
-                  <h2>为每个 Agent 选择模型</h2>
-                  <p>每个 Agent 独立选择一个已支持的模型；选择前请先在下方填写对应 Provider 的 API Key。</p>
+                  <h2>审阅流程</h2>
+                  <p>模型各司其职；你只需要按审阅步骤选择即可。</p>
                 </div>
               </div>
               <div className="agent-settings-stack">
-                {AGENTS.map((agent) => {
-                  const current = agentTargets[agent.id] ?? defaultTarget;
+                {REVIEW_STEPS.map((step, index) => {
+                  const current = agentTargets[step.id] ?? defaultTarget;
                   return (
                     <AgentModelSelect
-                      key={agent.id}
-                      agent={agent}
+                      key={step.id}
+                      step={step}
+                      index={index + 1}
                       target={current}
                       catalog={catalog}
                       onChange={(target) =>
-                        setAgentTargets((previous) => ({ ...previous, [agent.id]: target }))
+                        setAgentTargets((previous) => ({ ...previous, [step.id]: target }))
                       }
                     />
                   );
                 })}
               </div>
+
+              {providersNeedingConnection.length > 0 ? (
+                <div className="connection-stack" aria-live="polite">
+                  {providersNeedingConnection.map((provider) => (
+                    <ProviderConnection
+                      key={provider}
+                      provider={provider}
+                      label={catalog?.[provider]?.label ?? provider}
+                      apiKey={draftKeys[provider]}
+                      onApiKeyChange={(apiKey) =>
+                        setDraftKeys((previous) => ({ ...previous, [provider]: apiKey }))
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
             </section>
 
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Provider 凭据</h2>
-                  <p>留空表示不修改；勾选清除后，会删除当前本机保存的该 Provider Key。</p>
-                </div>
-              </div>
-              <div className="provider-settings-grid">
-                {PROVIDERS.map((provider) => (
-                  <fieldset className="provider-card" key={provider}>
+            <details className="provider-management">
+              <summary>管理已连接的 Provider（{configuredProviderCount}）</summary>
+              <p>可更新或移除已保存的 API Key。未连接的 Provider 会在选择模型时出现。</p>
+              <div className="provider-management-list">
+                {PROVIDERS.filter((provider) => settings?.providers[provider].configured).map((provider) => (
+                  <fieldset className="provider-management-row" key={provider}>
                     <legend>{catalog?.[provider]?.label ?? provider}</legend>
                     <p className="provider-status">
                       {settings?.providers[provider].configured
                         ? `已配置：${settings.providers[provider].maskedKey}`
                         : "尚未配置"}
                     </p>
-                    <label htmlFor={`key-${provider}`}>新的 API Key</label>
+                    <label htmlFor={`key-${provider}`}>更新 API Key</label>
                     <input
                       id={`key-${provider}`}
                       aria-label={`${catalog?.[provider]?.label ?? provider} API Key`}
@@ -235,7 +268,7 @@ export function SettingsPage() {
                           [provider]: event.target.value,
                         }))
                       }
-                      placeholder="留空表示保持不变"
+                      placeholder="留空表示不修改"
                     />
                     <label className="consent">
                       <input
@@ -248,31 +281,29 @@ export function SettingsPage() {
                           }))
                         }
                       />
-                      清除这个 Provider 的本地 Key
+                      移除此 Provider 的 Key
                     </label>
                   </fieldset>
                 ))}
               </div>
-            </section>
+            </details>
           </section>
 
           <aside className="readiness-panel">
-            <p className="eyebrow">保存状态</p>
+            <p className="eyebrow">配置状态</p>
             <div className="readiness-state">
               <span className={`status-dot ${isLoading ? "pending" : "neutral"}`} />
-              <h2>{isLoading ? "正在读取本地设置" : "准备保存配置"}</h2>
-              <p>
-                默认模型：{defaultTarget.provider} / {defaultTarget.model}
-              </p>
+              <h2>{isLoading ? "正在读取设置" : "等待保存"}</h2>
+              <p>{isLoading ? "正在确认已连接的官方 Provider。" : "保存后，新的模型选择将在下一次审阅中生效。"}</p>
             </div>
             <button className="primary-action" type="submit" disabled={!canSave}>
-              {isSaving ? "正在保存…" : "保存本地设置"}
+              {isSaving ? "正在保存…" : "保存并应用"}
             </button>
             {savedMessage ? <p className="created-message">{savedMessage}</p> : null}
             {error ? <p className="error-message">{error}</p> : null}
             <div className="readiness-rule" />
             <p className="readiness-caption">
-              浏览器不会重新读取已保存的明文 Key。保存完成后，界面只保留脱敏状态。
+              API Key 不会以明文显示；你可以随时在“管理已连接的 Provider”中更新或移除它。
             </p>
           </aside>
         </form>
@@ -282,39 +313,81 @@ export function SettingsPage() {
 }
 
 function AgentModelSelect({
-  agent,
+  step,
+  index,
   target,
   catalog,
   onChange,
 }: {
-  agent: { id: AgentName; label: string };
+  step: { id: AgentName; label: string; description: string };
+  index: number;
   target: ModelTarget;
   catalog: ModelSettingsResponse["catalog"] | undefined;
   onChange: (target: ModelTarget) => void;
 }) {
   return (
-    <label className="agent-model-row" htmlFor={`${agent.id}-target`}>
-      <span>
-        <strong>{agent.label}</strong>
-        <small>选择此阶段实际调用的模型</small>
-      </span>
-      <select
-        id={`${agent.id}-target`}
-        aria-label={`${agent.label} 使用的模型`}
-        value={serializeTarget(target)}
-        onChange={(event) => onChange(parseTarget(event.target.value))}
-      >
-        {PROVIDERS.map((provider) => (
-          <optgroup key={provider} label={catalog?.[provider]?.label ?? provider}>
-            {modelsForProvider(catalog, provider, target).map((model) => (
-              <option key={`${provider}:${model}`} value={serializeTarget({ provider, model })}>
-                {catalog?.[provider]?.label ?? provider} · {model}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+    <section className="agent-model-row" aria-labelledby={`${step.id}-label`}>
+      <div className="step-copy">
+        <span className="step-index">0{index}</span>
+        <div>
+          <h3 id={`${step.id}-label`}>{step.label}</h3>
+          <p>{step.description}</p>
+        </div>
+      </div>
+      <label className="model-picker" htmlFor={`${step.id}-target`}>
+        <span>使用模型</span>
+        <select
+          id={`${step.id}-target`}
+          aria-label={`${step.label}使用的模型`}
+          value={serializeTarget(target)}
+          onChange={(event) => onChange(parseTarget(event.target.value))}
+        >
+          {PROVIDERS.map((provider) => (
+            <optgroup key={provider} label={catalog?.[provider]?.label ?? provider}>
+              {modelsForProvider(catalog, provider, target).map((model) => (
+                <option key={`${provider}:${model}`} value={serializeTarget({ provider, model })}>
+                  {catalog?.[provider]?.label ?? provider} · {model}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+    </section>
+  );
+}
+
+function ProviderConnection({
+  provider,
+  label,
+  apiKey,
+  onApiKeyChange,
+}: {
+  provider: ProviderName;
+  label: string;
+  apiKey: string;
+  onApiKeyChange: (apiKey: string) => void;
+}) {
+  return (
+    <section className="connection-panel" aria-labelledby={`connect-${provider}`}>
+      <div>
+        <p className="eyebrow">需要连接</p>
+        <h3 id={`connect-${provider}`}>连接 {label}</h3>
+        <p>输入官方 API Key 后，所选模型会在保存时一并启用。</p>
+      </div>
+      <label htmlFor={`connect-key-${provider}`}>
+        {label} API Key
+        <input
+          id={`connect-key-${provider}`}
+          aria-label={`${label} API Key`}
+          type="password"
+          autoComplete="off"
+          value={apiKey}
+          onChange={(event) => onApiKeyChange(event.target.value)}
+          placeholder="粘贴 API Key"
+        />
+      </label>
+    </section>
   );
 }
 

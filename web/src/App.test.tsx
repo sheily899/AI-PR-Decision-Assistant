@@ -56,9 +56,9 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.click(screen.getAllByRole("link", { name: /模型设置/ })[0]);
+    await user.click(screen.getAllByRole("link", { name: /模型与连接/ })[0]);
 
-    expect(await screen.findByRole("heading", { name: /配置模型/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "选择审阅模型" })).toBeInTheDocument();
   });
 
   it("仅向本地预检查端点发送用户提供的输入，并展示中文 L3 边界", async () => {

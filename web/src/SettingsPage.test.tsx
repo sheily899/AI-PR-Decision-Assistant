@@ -43,7 +43,7 @@ describe("SettingsPage", () => {
     render(<App />);
 
     expect(
-      await screen.findByRole("heading", { name: "配置模型与 API Key" }),
+      await screen.findByRole("heading", { name: "选择审阅模型" }),
     ).toBeInTheDocument();
     expect(screen.getByText("已配置：••••1234")).toBeInTheDocument();
     expect(screen.queryByText(/deepseek-secret/i)).not.toBeInTheDocument();
@@ -69,18 +69,19 @@ describe("SettingsPage", () => {
       );
 
     render(<App />);
-    await screen.findByRole("heading", { name: "配置模型与 API Key" });
+    await screen.findByRole("heading", { name: "选择审阅模型" });
 
     await user.selectOptions(
-      screen.getByLabelText("Requirement Interpreter 使用的模型"),
+      screen.getByLabelText("理解需求使用的模型"),
       "openai::gpt-5-mini",
     );
     await user.selectOptions(
-      screen.getByLabelText("Change Mapper 使用的模型"),
+      screen.getByLabelText("定位相关代码使用的模型"),
       "deepseek::deepseek-v4-flash",
     );
+    await user.click(screen.getAllByText(/管理已连接的 Provider/)[0]);
     await user.type(screen.getByLabelText("OpenAI API Key"), "openai-secret-9999");
-    await user.click(screen.getByRole("button", { name: "保存本地设置" }));
+    await user.click(screen.getByRole("button", { name: "保存并应用" }));
 
     const [, saveRequest] = fetchMock.mock.calls[1];
     expect(JSON.parse(String(saveRequest?.body))).toMatchObject({
@@ -98,5 +99,28 @@ describe("SettingsPage", () => {
     });
     expect(screen.queryByDisplayValue("openai-secret-9999")).not.toBeInTheDocument();
     expect(screen.getByText("已配置：••••9999")).toBeInTheDocument();
+  });
+
+  it("用审阅步骤说明模型用途，并在选中未连接的模型后就地填写 Key", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(SETTINGS_RESPONSE), { status: 200 }),
+    );
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "选择审阅模型" });
+
+    expect(screen.getByText("理解需求")).toBeInTheDocument();
+    expect(screen.getByText("定位相关代码")).toBeInTheDocument();
+    expect(screen.getByText("整理审阅重点")).toBeInTheDocument();
+    expect(screen.queryByText("Provider 凭据")).not.toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText("定位相关代码使用的模型"),
+      "anthropic::claude-sonnet-4-5",
+    );
+
+    expect(screen.getByRole("heading", { name: "连接 Claude" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Claude API Key")).toBeInTheDocument();
   });
 });

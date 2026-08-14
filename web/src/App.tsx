@@ -282,7 +282,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
             <span aria-hidden="true">+</span> 新建审阅
           </a>
           <a className="nav-item" href="#settings">
-            <span aria-hidden="true">⚙</span> 模型设置
+            <span aria-hidden="true">⚙</span> 模型与连接
           </a>
           <span className="nav-item muted">
             <span aria-hidden="true">○</span> 本地历史记录
@@ -433,7 +433,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
                 <p className="section-index">05</p>
                 <div>
                   <h2>模型边界</h2>
-                  <p>API Key 保留在本地后端；模型与 Key 请在“模型设置”中维护。</p>
+                  <p>选择远程模型前，请先在“模型与连接”中完成配置。</p>
                 </div>
               </div>
               <fieldset className="provider-choice">
@@ -456,7 +456,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
                 </label>
               </fieldset>
               <p className="privacy-note">
-                远程分析会使用本地后端已保存的模型设置；前端不会回显明文 Key。<a href="#settings">去模型设置</a>
+                远程分析会使用本地后端已保存的模型配置；前端不会回显明文 Key。<a href="#settings">配置模型</a>
               </p>
               <label className="consent">
                 <input
