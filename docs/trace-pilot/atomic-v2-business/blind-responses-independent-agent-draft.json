@@ -1,0 +1,282 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "requirement_matches": {
+      "GT-REQ-001": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-001", "PRED-REQ-003"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "候选需求合起来覆盖了 checkout/order predicate 可用于促销规则，以及包含 reward types 的适用规则语义。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-002"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "候选需求明确表达 catalogue-level 与 checkout/order-level promotion rule types 不得混用。"
+        }
+      ],
+      "GT-REQ-003": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-003"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "候选需求直接覆盖适用促销规则必须保持 documented discount calculation semantics。"
+        }
+      ]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "unsure",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001", "EV-HUNK-003"],
+          "reason": "EV-HUNK-003 展示了 order_predicate 输入字段，且 reward_value_type 相邻出现，但证据不足以完整确认 checkout/order price predicates 与 reward types 的实现/验证范围。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-002"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-005", "EV-HUNK-011"],
+          "reason": "EV-HUNK-005 和 EV-HUNK-011 展示了混用 catalogue/order predicates 被 INVALID 拒绝的测试路径，足以支持该 GT requirement 的代码定位。"
+        }
+      ],
+      "GT-REQ-003": [
+        {
+          "status": "unsure",
+          "prediction_ids": ["PRED-MAP-003"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-002"],
+          "reason": "EV-HUNK-002 只显示折扣计算说明文字从 sales 改为 catalogue promotions，相关但不足以确认适用 promotion rules 的完整 discount calculation semantics 被保持。"
+        }
+      ]
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-FOCUS-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001"],
+          "reason": "focus 相关，但只引用 changelog 类证据 EV-HUNK-001，缺少足够代码证据支撑 reviewer 核查点。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-FOCUS-002"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-005"],
+          "reason": "focus 问题直接围绕混用 rule type 是否可绕过，且引用了相关需求证据和混用校验测试代码。"
+        }
+      ],
+      "GT-REQ-003": [
+        {
+          "status": "unsure",
+          "prediction_ids": ["PRED-FOCUS-003"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-002"],
+          "reason": "focus 与折扣语义相关，但引用的 EV-HUNK-002 证据范围较窄，无法清楚支撑 reward types 与 stacking 规则矩阵的核查前提。"
+        }
+      ]
+    },
+    "notes": "需求抽取整体对齐；mapping/focus 在 GT-REQ-001 与 GT-REQ-003 上主要受代码证据不足限制。"
+  },
+  {
+    "blind_id": "BLIND-002",
+    "requirement_matches": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["EV-HUNK-001", "REQ-SOURCE"],
+          "reason": "候选需求只泛称添加空值/未定义检查，未覆盖订单按交易暴露 NONE/PARTIAL/FULL refund status 的业务义务。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["EV-HUNK-001", "REQ-SOURCE"],
+          "reason": "候选需求没有表达 payment/charge balance reporting 需要扣除 refunded value。"
+        }
+      ]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "mapping claim 与 GT refund status 不匹配，且 EV-HUNK-001 是 changelog 证据，不是足以支持代码定位的实现/测试/Schema 证据。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "mapping 未提及 balance reporting 或 refunded value 扣减，引用证据也不是相关代码证据。"
+        }
+      ]
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ]
+    },
+    "notes": "该 blind item 的候选输出基本未识别 GT 业务义务。"
+  },
+  {
+    "blind_id": "BLIND-003",
+    "requirement_matches": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001"],
+          "reason": "候选需求只是泛称从 Diff 推断修改，未覆盖 checkout/order price predicates 与 reward types。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001"],
+          "reason": "候选需求没有表达 catalogue 与 checkout/order promotion rule types 不得混用。"
+        }
+      ],
+      "GT-REQ-003": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001"],
+          "reason": "候选需求没有表达适用促销规则需保持 documented discount calculation semantics。"
+        }
+      ]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "mapping 过泛且 EV-HUNK-001 只显示 PromotionCreateInput type 字段 changelog，不能支持该 GT 的 price predicates 与 reward types。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "证据没有展示混用 catalogue/order rule type 的校验或拒绝逻辑。"
+        }
+      ],
+      "GT-REQ-003": [
+        {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "证据没有展示 discount calculation semantics 的实现、测试或验证逻辑。"
+        }
+      ]
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ],
+      "GT-REQ-003": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ]
+    },
+    "notes": "候选输出过泛，无法对应三条 GT。"
+  },
+  {
+    "blind_id": "BLIND-004",
+    "requirement_matches": {
+      "GT-REQ-001": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "候选需求明确覆盖按交易暴露订单 refund status。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-002"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "候选需求直接表达 balance reporting 不应将 refunded value 继续视为 charged。"
+        }
+      ]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-003", "EV-HUNK-013", "EV-HUNK-017", "EV-HUNK-018", "EV-HUNK-019"],
+          "reason": "证据展示 GraphQL enum、Order 字段、Schema enum 与状态定义，足以定位 refund status 暴露及 NONE/PARTIAL/FULL 分类语义。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-002"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-005", "EV-HUNK-007", "EV-HUNK-008", "EV-HUNK-009", "EV-HUNK-014"],
+          "reason": "证据展示 total_balance 解析逻辑与测试均引入 total_refunded 扣减，足以支持 refunded value 不再视为 charged。"
+        }
+      ]
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ],
+      "GT-REQ-002": [
+        {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "没有候选 top review focus。"
+        }
+      ]
+    },
+    "notes": "requirements 和 mappings 对齐良好，但未提供 top review focus。"
+  }
+]

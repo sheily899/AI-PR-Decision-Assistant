@@ -37,3 +37,12 @@ $env:PYTHONPATH = 'src'
 
 本目录当前包含 4 个匿名 session、10 条原子 GT requirement 判断。它仍是标注准备物，
 不是正式指标结果；只有回收并冻结独立语义对齐后，才能计算 End-to-End Trace Coverage。
+
+## 当前裁决状态
+
+`blind-responses-independent-agent-draft.json` 是一次隔离子 Agent 草案。该裁决者被限制只能读取
+`blind-package.json` 与 `blind-responses.json`，并按固定 rubric 逐 GT requirement 判断
+requirement、mapping 与 focus 三环。结果显示 10 条原子判断中仅 1 条形成完整 E2E trace。
+
+该文件只能作为 draft AI adjudication 和后续人工复核材料；它不是 human-calibrated KPI，也不能直接
+替代正式盲审冻结结果。
