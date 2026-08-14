@@ -64,11 +64,13 @@ const LEVEL_COPY: Record<InputLevel, { title: string; detail: string }> = {
 };
 
 export function App() {
+  const [hash, setHash] = useState(() => window.location.hash);
   const [reviewRoute, setReviewRoute] = useState<string | null>(() => reviewIdFromHash());
   const [replayRoute, setReplayRoute] = useState(() => replayCaseFromHash());
 
   useEffect(() => {
     const syncRoute = () => {
+      setHash(window.location.hash);
       setReviewRoute(reviewIdFromHash());
       setReplayRoute(replayCaseFromHash());
     };
@@ -99,11 +101,11 @@ export function App() {
     );
   }
 
-  if (window.location.hash === "#settings") {
+  if (hash === "#settings") {
     return <SettingsPage />;
   }
 
-  if (window.location.hash === "#replay") {
+  if (hash === "#replay") {
     return <ReplayCatalogue />;
   }
 
@@ -682,4 +684,3 @@ async function apiError(response: Response): Promise<Error> {
 function messageFrom(reason: unknown): string {
   return reason instanceof Error ? reason.message : "无法连接本地 API。";
 }
-

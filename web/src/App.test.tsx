@@ -30,6 +30,37 @@ describe("App", () => {
     cleanup();
   });
 
+  it("从新建审阅页进入模型设置时显示设置页面", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          defaultTarget: { provider: "deepseek", model: "deepseek-v4-pro" },
+          agentTargets: { requirement: null, mapping: null, risk: null },
+          providers: {
+            openai: { configured: false, maskedKey: null },
+            anthropic: { configured: false, maskedKey: null },
+            deepseek: { configured: true, maskedKey: "sk-••••1234" },
+            zhipu: { configured: false, maskedKey: null },
+          },
+          catalog: {
+            openai: { label: "OpenAI", suggestedModels: [] },
+            anthropic: { label: "Anthropic", suggestedModels: [] },
+            deepseek: { label: "DeepSeek", suggestedModels: [] },
+            zhipu: { label: "智谱", suggestedModels: [] },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    render(<App />);
+
+    await user.click(screen.getAllByRole("link", { name: /模型设置/ })[0]);
+
+    expect(await screen.findByRole("heading", { name: /配置模型/ })).toBeInTheDocument();
+  });
+
   it("仅向本地预检查端点发送用户提供的输入，并展示中文 L3 边界", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
