@@ -144,6 +144,89 @@ def test_hunk_selection_is_deterministic_for_the_same_input() -> None:
     assert [hunk.file_path for hunk in first.selected_hunks] == ["src/payments.py"]
 
 
+def test_hunk_selection_prefers_behavioral_evidence_over_changelog_overlap() -> None:
+    patch = """diff --git a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,2 +1,3 @@
+ # Changelog
++Promotion rules now support checkout order predicate reward type discount semantics and mixed catalogue checkout rule validation.
+diff --git a/src/promotions.py b/src/promotions.py
+--- a/src/promotions.py
++++ b/src/promotions.py
+@@ -10,2 +10,5 @@ def clean_predicates(promotion_type, catalogue_predicate, order_predicate):
+ def clean_predicates(promotion_type, catalogue_predicate, order_predicate):
++    if promotion_type == "ORDER" and catalogue_predicate:
++        raise ValidationError("catalogue predicate is invalid for order promotions")
+     return True
+diff --git a/tests/test_promotions.py b/tests/test_promotions.py
+--- a/tests/test_promotions.py
++++ b/tests/test_promotions.py
+@@ -1,2 +1,5 @@
+ def test_mixed_predicates_are_rejected():
++    with pytest.raises(ValidationError):
++        clean_predicates("ORDER", catalogue_predicate={"sku": "A"}, order_predicate={})
+     assert True
+"""
+    requirements = RequirementSet(
+        claims=[
+            Claim(
+                value="Catalogue and checkout/order promotion rule types must not be mixed.",
+                confidence=1.0,
+                basis="explicit",
+                evidence_ids=["REQ-001"],
+            )
+        ]
+    )
+
+    selection = select_hunks(parse_unified_diff(patch), requirements, max_tokens=140)
+
+    assert [hunk.file_path for hunk in selection.selected_hunks] == [
+        "src/promotions.py",
+        "tests/test_promotions.py",
+    ]
+    assert selection.omitted_files == ["CHANGELOG.md"]
+
+
+def test_change_mapper_context_labels_selected_hunk_evidence_kind() -> None:
+    patch = """diff --git a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,2 +1,3 @@
+ # Changelog
++Refund balances now account for refunded value.
+diff --git a/src/refunds.py b/src/refunds.py
+--- a/src/refunds.py
++++ b/src/refunds.py
+@@ -10,2 +10,4 @@ def total_balance(charged, refunded):
+ def total_balance(charged, refunded):
++    if refunded:
++        return charged - refunded
+     return charged
+diff --git a/tests/test_refunds.py b/tests/test_refunds.py
+--- a/tests/test_refunds.py
++++ b/tests/test_refunds.py
+@@ -1,2 +1,4 @@
+ def test_refunded_value_is_not_charged():
++    assert total_balance(100, 30) == 70
+     assert True
+"""
+    provider = mapping_provider()
+
+    ChangeMapper(provider=provider).run(
+        requirements=requirement_set(),
+        patch=patch,
+        input_level="L1",
+        max_tokens=220,
+    )
+
+    selected_hunks = provider.contexts[0][0]["content"]["selected_hunks"]
+    evidence_kinds = {item["file_path"]: item["evidence_kind"] for item in selected_hunks}
+    assert evidence_kinds["CHANGELOG.md"] == "weak_context"
+    assert evidence_kinds["src/refunds.py"] == "implementation"
+    assert evidence_kinds["tests/test_refunds.py"] == "test"
+
+
 def test_parser_rejects_a_traversal_target_path() -> None:
     malicious_patch = """diff --git a/a.py b/../../secret.py
 --- a/a.py

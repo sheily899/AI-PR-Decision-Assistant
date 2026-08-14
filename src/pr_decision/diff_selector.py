@@ -9,6 +9,25 @@ from pr_decision.models import RequirementSet, StrictModel
 
 TERM_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]{2,}")
 SENSITIVE_PATH_TERMS = ("auth", "payment", "permission", "security", "billing")
+WEAK_EVIDENCE_SUFFIXES = (".md", ".rst", ".txt")
+TEST_PATH_TERMS = ("/test", "/tests", "test_", "_test.py")
+BEHAVIORAL_TERMS = (
+    "assert",
+    "raise",
+    "return",
+    "if ",
+    "elif ",
+    "for ",
+    "while ",
+    "def ",
+    "class ",
+    "validate",
+    "permission",
+    "refund",
+    "balance",
+    "predicate",
+    "transaction",
+)
 
 
 class DiffSelection(StrictModel):
@@ -62,4 +81,23 @@ def _score(hunk: ParsedHunk, requirement_terms: set[str]) -> int:
     overlap = sum(term in searchable for term in requirement_terms)
     source_signal = 2 if hunk.file_path.endswith(".py") else 0
     sensitive_signal = 2 if any(term in searchable for term in SENSITIVE_PATH_TERMS) else 0
-    return overlap * 10 + source_signal + sensitive_signal
+    test_signal = 8 if _is_test_path(hunk.file_path) else 0
+    behavioral_signal = min(12, 3 * sum(term in searchable for term in BEHAVIORAL_TERMS))
+    weak_evidence_penalty = 30 if _is_weak_evidence_path(hunk.file_path) else 0
+    return (
+        overlap * 10
+        + source_signal
+        + sensitive_signal
+        + test_signal
+        + behavioral_signal
+        - weak_evidence_penalty
+    )
+
+
+def _is_test_path(file_path: str) -> bool:
+    normalized = file_path.casefold()
+    return any(term in normalized for term in TEST_PATH_TERMS)
+
+
+def _is_weak_evidence_path(file_path: str) -> bool:
+    return file_path.casefold().endswith(WEAK_EVIDENCE_SUFFIXES)

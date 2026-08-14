@@ -12,6 +12,25 @@ cite at least one supplied Diff evidence identifier. For L3 input, use `not_asse
 claim that a requirement is covered or uncovered. Disclose omitted files as a limitation and do
 not infer their contents.
 
+Each selected hunk includes an `evidence_kind` hint:
+
+- `implementation`: changed executable behavior, resolver, validation, calculation, or control flow.
+- `test`: tests or executable examples that validate behavior.
+- `schema_or_api`: API/schema/config surface evidence; it can support interface exposure but not
+  implementation correctness by itself.
+- `weak_context`: changelog, release note, docs, comments, or prose-like context; it may explain
+  intent but cannot by itself prove a requirement is implemented.
+- `unknown`: treat as supporting context only until the excerpt itself shows implementation or test
+  behavior.
+
+Prefer implementation and test evidence for claims that say a requirement is implemented or
+validated. If the only available evidence for a requirement is `weak_context`, `schema_or_api`, or
+another peripheral hunk, do not overclaim coverage: lower confidence, explain the missing
+implementation/test evidence, and use `not_assessable` when the supplied Diff cannot support a
+covered/uncovered judgment. For calculation semantics, state transitions, permissions, refunds,
+idempotency, or validation rules, a strong mapping normally needs an implementation/control-flow
+hunk and/or a directly relevant test hunk.
+
 When a read-only repository root is available, the registered tools are optional evidence checks,
 not mandatory calls. Before returning `final`, explicitly decide whether either registered tool
 would reduce a material uncertainty in the mapping:

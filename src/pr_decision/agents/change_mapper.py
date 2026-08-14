@@ -107,6 +107,9 @@ class ChangeMapper:
                         "file_path": item.file_path,
                         "line_start": item.line_start,
                         "line_end": item.line_end,
+                        "evidence_kind": _classify_evidence_kind(
+                            item.file_path, hunk.excerpt
+                        ),
                         "excerpt": hunk.excerpt,
                     }
                     for item, hunk in zip(diff_evidence, selection.selected_hunks, strict=True)
@@ -187,6 +190,41 @@ def _build_evidence(hunks: list[ParsedHunk]) -> list[CodeEvidence]:
             )
         )
     return evidence
+
+
+def _classify_evidence_kind(file_path: str, excerpt: str) -> str:
+    normalized_path = file_path.casefold()
+    normalized_excerpt = excerpt.casefold()
+    if normalized_path.endswith((".md", ".rst", ".txt")):
+        return "weak_context"
+    if (
+        "/test" in normalized_path
+        or "/tests" in normalized_path
+        or normalized_path.startswith("test_")
+        or "test_" in normalized_path
+        or "_test.py" in normalized_path
+        or "assert " in normalized_excerpt
+        or "pytest" in normalized_excerpt
+    ):
+        return "test"
+    if normalized_path.endswith(".py") and any(
+        token in normalized_excerpt
+        for token in (
+            "def ",
+            "class ",
+            "return ",
+            "raise ",
+            "if ",
+            "elif ",
+            "validate",
+            "resolver",
+            "calculate",
+        )
+    ):
+        return "implementation"
+    if normalized_path.endswith((".graphql", ".schema", ".json", ".yaml", ".yml")):
+        return "schema_or_api"
+    return "unknown"
 
 
 def _validate_mapping_contract(
