@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "date": "2026-08-14",
+  "trace_overall_human_adjusted": {
+    "pass": 23,
+    "unsure": 0,
+    "fail": 41,
+    "total": 64,
+    "coverage": 0.359
+  },
+  "trace_requirement_diff_human_adjusted": {
+    "pass": 23,
+    "unsure": 0,
+    "fail": 9,
+    "total": 32,
+    "coverage": 0.719
+  },
+  "trace_requirement_diff_l1": {
+    "pass": 13,
+    "unsure": 0,
+    "fail": 6,
+    "total": 19,
+    "coverage": 0.684
+  },
+  "trace_requirement_diff_l2_human_adjusted": {
+    "pass": 10,
+    "unsure": 0,
+    "fail": 3,
+    "total": 13,
+    "coverage": 0.769
+  },
+  "trace_diff_only_l3": {
+    "pass": 0,
+    "unsure": 0,
+    "fail": 32,
+    "total": 32,
+    "coverage": 0.0
+  },
+  "kpis": [
+    {
+      "metric": "Explicit Requirement Recall / business n=23 / Requirement+Diff",
+      "value": "0.751",
+      "denominator": "all explicit GT requirements",
+      "status": "final KPI - deterministic",
+      "source": "docs/business-semantics-evaluation-report.md",
+      "interpretation": "Author-provided business requirements are extracted much better when requirement text is supplied."
+    },
+    {
+      "metric": "Explicit Requirement Recall / business L1 / Requirement+Diff",
+      "value": "0.773",
+      "denominator": "L1 explicit GT requirements",
+      "status": "final KPI - deterministic",
+      "source": "docs/business-semantics-evaluation-report.md",
+      "interpretation": "Best current evidence for formal requirement document plus Diff."
+    },
+    {
+      "metric": "Explicit Requirement Recall / business L2 / Requirement+Diff",
+      "value": "0.727",
+      "denominator": "L2 explicit GT requirements",
+      "status": "final KPI - deterministic",
+      "source": "docs/business-semantics-evaluation-report.md",
+      "interpretation": "PR descriptions also support explicit requirement extraction, but this is weaker than true L1 evidence."
+    },
+    {
+      "metric": "Strict E2E Trace Coverage / Requirement+Diff all",
+      "value": "23/32 = 0.719",
+      "denominator": "32 atomic obligations",
+      "status": "final KPI - human-reviewed adjustment",
+      "source": "docs/trace-pilot/business-trace-v2",
+      "interpretation": "Full chain closes for 23/32 Requirement+Diff obligations after L2 human review adjustment."
+    },
+    {
+      "metric": "Strict E2E Trace Coverage / Requirement+Diff L1",
+      "value": "13/19 = 0.684",
+      "denominator": "19 L1 atomic obligations",
+      "status": "final KPI - AI blind adjudication, needs future human audit",
+      "source": "docs/trace-pilot/business-trace-v2",
+      "interpretation": "True L1 path shows strong but imperfect full-chain closure; failures cluster in multi-obligation cases."
+    },
+    {
+      "metric": "Strict E2E Trace Coverage / Requirement+Diff L2 human-reviewed",
+      "value": "10/13 = 0.769",
+      "denominator": "13 L2 atomic obligations",
+      "status": "final KPI - human-reviewed adjustment",
+      "source": "docs/trace-pilot/business-trace-v2/human-review-l2-overrides.json",
+      "interpretation": "The original AI blind 13/13 was too optimistic; full manual review downgrades three obligations."
+    },
+    {
+      "metric": "Strict E2E Trace Coverage / Diff-only L3",
+      "value": "0/32 = 0.000",
+      "denominator": "32 atomic obligations",
+      "status": "baseline KPI - deterministic grouping",
+      "source": "docs/trace-pilot/business-trace-v2",
+      "interpretation": "Diff-only has no author requirement source, so the strict requirement-to-focus chain does not close."
+    },
+    {
+      "metric": "Support-aware Mapping Evidence Sufficiency / Requirement+Diff AI blind",
+      "value": "30/32 = 0.938",
+      "denominator": "32 Requirement+Diff atomic obligations",
+      "status": "diagnostic KPI - needs L1/L2 human audit",
+      "source": "docs/trace-pilot/business-trace-v2/trace-coverage-by-arm-level.json",
+      "interpretation": "AI blind scoring says mapping evidence is usually sufficient, but L2 manual review found at least one over-accepted changeset/release-note mapping."
+    },
+    {
+      "metric": "Evidence-supported Focus Grounding / Requirement+Diff AI blind",
+      "value": "26/32 = 0.812",
+      "denominator": "32 Requirement+Diff atomic obligations",
+      "status": "diagnostic KPI - needs human calibration",
+      "source": "docs/trace-pilot/business-trace-v2/trace-coverage-by-arm-level.json",
+      "interpretation": "Focus grounding is promising but known to be over-accepted by AI adjudication; use as diagnostic, not standalone claim."
+    },
+    {
+      "metric": "Human/Owner-Calibrated Focus Quality Judge Agreement",
+      "value": "19/30 grounding matches; Cohen kappa 0.295",
+      "denominator": "30 sampled focus items",
+      "status": "not final KPI",
+      "source": "docs/focus-quality-judge-v1-revised-owner-outcome-2026-08-14.md",
+      "interpretation": "Automated judge is not calibrated enough for formal Focus Quality KPI; owner labels remain authoritative."
+    },
+    {
+      "metric": "Semantic Constraint Coverage",
+      "value": "not scored for business n=23; maintenance CodeSemanticReconciler evidence-covered 11/16",
+      "denominator": "separate semantic labels",
+      "status": "experimental only",
+      "source": "docs/phase2-capability-baseline.md",
+      "interpretation": "This remains a separate harder capability and must not be mixed back into Explicit Requirement Recall."
+    },
+    {
+      "metric": "Product/User Metrics",
+      "value": "not yet validated",
+      "denominator": "real reviewer studies required",
+      "status": "future validation only",
+      "source": "docs/final-evaluation-metric-design.md",
+      "interpretation": "No current claim for reviewer time reduction, preference, acceptance rate, or production false-positive rate."
+    }
+  ]
+}
