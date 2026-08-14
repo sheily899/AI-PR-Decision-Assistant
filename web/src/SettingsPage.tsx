@@ -82,7 +82,11 @@ export function SettingsPage() {
         if (cancelled) return;
         setSettings(payload);
         setDefaultTarget(payload.defaultTarget);
-        setAgentTargets(payload.agentTargets);
+        setAgentTargets({
+          requirement: payload.agentTargets.requirement ?? payload.defaultTarget,
+          mapping: payload.agentTargets.mapping ?? payload.defaultTarget,
+          risk: payload.agentTargets.risk ?? payload.defaultTarget,
+        });
       } catch (reason) {
         if (!cancelled) setError(messageFrom(reason));
       } finally {
@@ -180,60 +184,23 @@ export function SettingsPage() {
             <section className="panel">
               <div className="panel-heading">
                 <div>
-                  <h2>全局默认模型</h2>
-                  <p>默认模型会被三个 Agent 共用；只有单独覆盖时，才会使用专属模型。</p>
-                </div>
-              </div>
-              <ModelTargetEditor
-                target={defaultTarget}
-                catalog={catalog}
-                prefix="default"
-                labelPrefix="全局默认"
-                onChange={setDefaultTarget}
-              />
-            </section>
-
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>按 Agent 单独指定</h2>
-                  <p>留空则跟随全局默认模型。这里只改模型绑定，不改任何 Agent 业务逻辑。</p>
+                  <h2>为每个 Agent 选择模型</h2>
+                  <p>每个 Agent 独立选择一个已支持的模型；选择前请先在下方填写对应 Provider 的 API Key。</p>
                 </div>
               </div>
               <div className="agent-settings-stack">
                 {AGENTS.map((agent) => {
-                  const current = agentTargets[agent.id];
-                  const enabled = current !== null;
+                  const current = agentTargets[agent.id] ?? defaultTarget;
                   return (
-                    <fieldset className="agent-override-card" key={agent.id}>
-                      <legend>{agent.label}</legend>
-                      <label className="consent">
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={(event) => {
-                            setAgentTargets((previous) => ({
-                              ...previous,
-                              [agent.id]: event.target.checked ? { ...defaultTarget } : null,
-                            }));
-                          }}
-                        />
-                        单独指定该 Agent 的模型
-                      </label>
-                      {enabled ? (
-                        <ModelTargetEditor
-                          target={current}
-                          catalog={catalog}
-                          prefix={agent.id}
-                          labelPrefix={agent.label}
-                          onChange={(target) =>
-                            setAgentTargets((previous) => ({ ...previous, [agent.id]: target }))
-                          }
-                        />
-                      ) : (
-                        <p className="empty-source">当前跟随全局默认模型。</p>
-                      )}
-                    </fieldset>
+                    <AgentModelSelect
+                      key={agent.id}
+                      agent={agent}
+                      target={current}
+                      catalog={catalog}
+                      onChange={(target) =>
+                        setAgentTargets((previous) => ({ ...previous, [agent.id]: target }))
+                      }
+                    />
                   );
                 })}
               </div>
@@ -314,56 +281,61 @@ export function SettingsPage() {
   );
 }
 
-function ModelTargetEditor({
+function AgentModelSelect({
+  agent,
   target,
   catalog,
-  prefix,
-  labelPrefix,
   onChange,
 }: {
+  agent: { id: AgentName; label: string };
   target: ModelTarget;
   catalog: ModelSettingsResponse["catalog"] | undefined;
-  prefix: string;
-  labelPrefix: string;
   onChange: (target: ModelTarget) => void;
 }) {
-  const datalistId = `${prefix}-${target.provider}-models`;
-  const suggestions = catalog?.[target.provider]?.suggestedModels ?? [];
   return (
-    <div className="target-editor">
-      <label htmlFor={`${prefix}-provider`}>{labelPrefix} Provider</label>
+    <label className="agent-model-row" htmlFor={`${agent.id}-target`}>
+      <span>
+        <strong>{agent.label}</strong>
+        <small>选择此阶段实际调用的模型</small>
+      </span>
       <select
-        id={`${prefix}-provider`}
-        value={target.provider}
-        onChange={(event) =>
-          onChange({
-            provider: event.target.value as ProviderName,
-            model: "",
-          })
-        }
+        id={`${agent.id}-target`}
+        aria-label={`${agent.label} 使用的模型`}
+        value={serializeTarget(target)}
+        onChange={(event) => onChange(parseTarget(event.target.value))}
       >
         {PROVIDERS.map((provider) => (
-          <option key={provider} value={provider}>
-            {catalog?.[provider]?.label ?? provider}
-          </option>
+          <optgroup key={provider} label={catalog?.[provider]?.label ?? provider}>
+            {modelsForProvider(catalog, provider, target).map((model) => (
+              <option key={`${provider}:${model}`} value={serializeTarget({ provider, model })}>
+                {catalog?.[provider]?.label ?? provider} · {model}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
-
-      <label htmlFor={`${prefix}-model`}>{labelPrefix} 模型</label>
-      <input
-        id={`${prefix}-model`}
-        list={datalistId}
-        value={target.model}
-        onChange={(event) => onChange({ ...target, model: event.target.value })}
-        placeholder="输入模型名，或从建议里选择"
-      />
-      <datalist id={datalistId}>
-        {suggestions.map((model) => (
-          <option key={model} value={model} />
-        ))}
-      </datalist>
-    </div>
+    </label>
   );
+}
+
+function modelsForProvider(
+  catalog: ModelSettingsResponse["catalog"] | undefined,
+  provider: ProviderName,
+  selected: ModelTarget,
+): string[] {
+  const suggested = catalog?.[provider]?.suggestedModels ?? [];
+  return provider === selected.provider && !suggested.includes(selected.model)
+    ? [selected.model, ...suggested]
+    : suggested;
+}
+
+function serializeTarget(target: ModelTarget): string {
+  return `${target.provider}::${target.model}`;
+}
+
+function parseTarget(value: string): ModelTarget {
+  const [provider, ...modelParts] = value.split("::");
+  return { provider: provider as ProviderName, model: modelParts.join("::") };
 }
 
 async function apiError(response: Response): Promise<Error> {

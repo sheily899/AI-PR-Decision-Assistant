@@ -49,7 +49,7 @@ describe("SettingsPage", () => {
     expect(screen.queryByText(/deepseek-secret/i)).not.toBeInTheDocument();
   });
 
-  it("保存时发送明文 key，但保存后前端不回显明文", async () => {
+  it("可为每个 Agent 直接选择模型，并在保存时提交对应绑定", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(window, "fetch")
@@ -71,15 +71,23 @@ describe("SettingsPage", () => {
     render(<App />);
     await screen.findByRole("heading", { name: "配置模型与 API Key" });
 
-    await user.selectOptions(screen.getByLabelText("全局默认 Provider"), "openai");
-    await user.clear(screen.getByLabelText("全局默认 模型"));
-    await user.type(screen.getByLabelText("全局默认 模型"), "gpt-5-mini");
+    await user.selectOptions(
+      screen.getByLabelText("Requirement Interpreter 使用的模型"),
+      "openai::gpt-5-mini",
+    );
+    await user.selectOptions(
+      screen.getByLabelText("Change Mapper 使用的模型"),
+      "deepseek::deepseek-v4-flash",
+    );
     await user.type(screen.getByLabelText("OpenAI API Key"), "openai-secret-9999");
     await user.click(screen.getByRole("button", { name: "保存本地设置" }));
 
     const [, saveRequest] = fetchMock.mock.calls[1];
     expect(JSON.parse(String(saveRequest?.body))).toMatchObject({
-      defaultTarget: { provider: "openai", model: "gpt-5-mini" },
+      agentTargets: {
+        requirement: { provider: "openai", model: "gpt-5-mini" },
+        mapping: { provider: "deepseek", model: "deepseek-v4-flash" },
+      },
       providerCredentials: { openai: { apiKey: "openai-secret-9999", clearKey: false } },
     });
 

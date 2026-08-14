@@ -102,6 +102,18 @@ label, legend { color: #453c31; }.optional { color: #887963; }.required { color:
 .settings-column { display: grid; gap: 18px; }
 .target-editor { display: grid; }
 .agent-settings-stack { display: grid; gap: 1rem; }
+.agent-model-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(18rem, 1.35fr);
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.agent-model-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.agent-model-row strong, .agent-model-row small { display: block; }
+.agent-model-row strong { color: var(--ink); font-size: 1rem; }
+.agent-model-row small { margin-top: .28rem; color: var(--ink-muted); font-size: .82rem; line-height: 1.45; }
 .agent-override-card,
 .provider-card {
   margin: 0;
@@ -130,4 +142,5 @@ label, legend { color: #453c31; }.optional { color: #887963; }.required { color:
 
 @media (max-width: 940px) {
   .settings-layout { grid-template-columns: 1fr; }
+  .agent-model-row { grid-template-columns: 1fr; gap: .55rem; }
 }
