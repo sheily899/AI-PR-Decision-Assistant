@@ -21,6 +21,7 @@ Explicit Requirement -> Correct Code Evidence -> Supported Review Focus
 |---|---|
 | `blind-package.json` | 匿名化的 GT、候选 requirement/mapping/focus 与原始证据。 |
 | `blind-responses.json` | 空白回收表；每条 GT requirement 需要填写 requirement、mapping 与 focus 三段对齐。 |
+| `rubric-v2.md` | 当前冻结的 6 维 PASS / FAIL / UNSURE 盲审标准。 |
 | `maintainer-source-index.json` | 维护者反向索引，包含 case 与运行模式，不得交给盲审者。 |
 | `gt-atomicity-review.json` | 当前 n=23 的原子性审核表；不用于本次 prediction-to-GT 对齐。 |
 
@@ -46,3 +47,7 @@ requirement、mapping 与 focus 三环。结果显示 10 条原子判断中仅 1
 
 该文件只能作为 draft AI adjudication 和后续人工复核材料；它不是 human-calibrated KPI，也不能直接
 替代正式盲审冻结结果。
+
+下一轮裁决使用 `rubric-v2.md`：它将旧的三环判断拆分为 Requirement Match、Mapping Relevance、
+Mapping Evidence Sufficiency、Focus Quality、Focus Grounding 与 Strict E2E 聚合，避免让 Mapping
+失败自动污染 Focus Quality 判断。
