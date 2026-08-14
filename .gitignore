@@ -1,6 +1,8 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pytest-brief*/
+.pytest-workdir*/
 .ruff_cache/
 .tools/
 .venv/
@@ -10,7 +12,13 @@ dist/
 storage/sessions/
 storage/evaluation/sessions*/
 storage/evaluation/*-pro.json
+storage/evaluation/_temp_*
+storage/experiments/
+datasets/test/
 docs/evaluation-report-pro.md
 web/node_modules/
 web/dist/
+web/test-results/
+web/tsconfig.tsbuildinfo
+.idea/
 .pnpm-store/
