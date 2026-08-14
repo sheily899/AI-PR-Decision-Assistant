@@ -20,7 +20,12 @@ from pr_decision.agents.code_semantics import CodeSemanticReconciler, CodeSemant
 from pr_decision.agents.requirement import RequirementInterpreter
 from pr_decision.agents.risk import RiskSynthesizer
 from pr_decision.brief_renderer import render_risk_brief
-from pr_decision.model_provider import DeepSeekProvider, ModelProvider
+from pr_decision.model_provider import (
+    ModelProvider,
+    ProviderBundle,
+    normalize_provider_bundle,
+    provider_bundle_from_settings,
+)
 from pr_decision.models import (
     DegradedContext,
     MappingResult,
@@ -34,13 +39,21 @@ from pr_decision.session_store import (
     combine_tool_loop_metrics,
     renumber_trace_events,
 )
+from pr_decision.settings_store import (
+    InvalidModelSettingsError,
+    LocalSettingsStore,
+    ModelSettingsUpdate,
+    ModelSettingsView,
+    apply_settings_update,
+    settings_view,
+)
 from pr_decision.tool_trace import TraceEvent
 
 TaskStatus = Literal[
     "waiting_input", "running", "complete", "conservative_degradation", "failed"
 ]
 TERMINAL_STATUSES = {"waiting_input", "complete", "conservative_degradation", "failed"}
-ProviderFactory = Callable[[Any], ModelProvider]
+ProviderFactory = Callable[[Any], ModelProvider | ProviderBundle]
 
 
 class ReviewEvent(BaseModel):
@@ -89,17 +102,28 @@ class ReviewTaskService:
         self,
         *,
         sessions_root: Path = Path("storage/sessions"),
+        settings_path: Path = Path("storage/local-settings/model-settings.json"),
         provider_factory: ProviderFactory | None = None,
         run_in_background: bool = True,
     ) -> None:
         self._sessions_root = sessions_root
-        self._provider_factory = provider_factory or _default_provider_factory
+        self._settings_store = LocalSettingsStore(settings_path)
+        self._provider_factory = provider_factory or self._default_provider_factory
         self._run_in_background = run_in_background
         self._lock = RLock()
         self._event_changed = Condition(self._lock)
         self._tasks: dict[str, ReviewTaskSnapshot] = {}
         self._events: dict[str, list[ReviewEvent]] = {}
         self._brief_paths: dict[str, Path] = {}
+
+    def model_settings(self) -> ModelSettingsView:
+        return settings_view(self._settings_store.load())
+
+    def update_model_settings(self, update: ModelSettingsUpdate) -> ModelSettingsView:
+        current = self._settings_store.load()
+        updated = apply_settings_update(current, update)
+        self._settings_store.save(updated)
+        return settings_view(updated)
 
     def create(self, request: Any, context: ResolvedContext | DegradedContext) -> ReviewTaskSnapshot:
         review_id = str(uuid4())
@@ -216,10 +240,10 @@ class ReviewTaskService:
 
     def _execute(self, review_id: str, request: Any, context: ResolvedContext) -> None:
         try:
-            provider = self._provider_factory(request)
+            provider_bundle = normalize_provider_bundle(self._provider_factory(request))
             requirement_text, requirement_level, source_evidence_id = _requirement_input(context)
             self._update(review_id, "running", "requirement_interpretation", "Interpreting requirements.")
-            requirement = RequirementInterpreter(provider=provider).run(
+            requirement = RequirementInterpreter(provider=provider_bundle.requirement).run(
                 input_level=requirement_level,
                 requirement_text=requirement_text,
                 source_evidence_id=source_evidence_id,
@@ -230,7 +254,7 @@ class ReviewTaskService:
 
             self._update(review_id, "running", "change_mapping", "Mapping requirements to the Diff.")
             repo_root = Path(request.repo_path) if request.repo_path else None
-            mapping = ChangeMapper(provider=provider, repo_root=repo_root).run(
+            mapping = ChangeMapper(provider=provider_bundle.mapping, repo_root=repo_root).run(
                 requirements=requirement.requirement_set,
                 patch=request.patch,
                 input_level=context.input_level,
@@ -241,7 +265,7 @@ class ReviewTaskService:
                 return
 
             self._update(review_id, "running", "risk_synthesis", "Synthesizing review focus.")
-            risk = RiskSynthesizer(provider=provider).run(
+            risk = RiskSynthesizer(provider=provider_bundle.risk).run(
                 requirements=requirement.requirement_set,
                 mapping=mapping.mapping,
             )
@@ -257,7 +281,7 @@ class ReviewTaskService:
                     "code_semantic_reconciliation",
                     "Deriving code behavior constraints.",
                 )
-                code_semantics = CodeSemanticReconciler(provider=provider).run(
+                code_semantics = CodeSemanticReconciler(provider=provider_bundle.requirement).run(
                     mapping=mapping.mapping,
                     patch=request.patch,
                 )
@@ -317,6 +341,14 @@ class ReviewTaskService:
                 "Analysis could not complete. The original input was retained locally.",
                 ["The local analysis runtime was unavailable or returned an invalid response."],
             )
+
+    def _default_provider_factory(self, request: Any) -> ProviderBundle:
+        if request.execution_mode != "remote" or not request.remote_model_consent:
+            raise RuntimeError("No local model provider is configured.")
+        try:
+            return provider_bundle_from_settings(self._settings_store.load())
+        except InvalidModelSettingsError as error:
+            raise RuntimeError(str(error)) from error
 
     def _degrade(self, review_id: str, limitations: list[str]) -> None:
         self._update(
@@ -383,9 +415,3 @@ def _format_sources(sources: list[RequirementSource]) -> str:
             lines.append("Constraints: " + "; ".join(source.constraints))
         parts.append("\n".join(lines))
     return "\n\n".join(parts)
-
-
-def _default_provider_factory(request: Any) -> ModelProvider:
-    if request.execution_mode == "remote" and request.remote_model_consent:
-        return DeepSeekProvider(model="deepseek-v4-pro")
-    raise RuntimeError("No local model provider is configured.")

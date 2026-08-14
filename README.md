@@ -18,7 +18,8 @@ Requirement → Code Evidence → Review Focus
   - Risk Synthesizer：生成最多 3 个有证据支撑的 Reviewer Focus。
 - 结构化 Session：保存 `requirement.json`、`mapping.json`、`risk.json`、`brief.md`、`tool-trace.jsonl` 和 metrics，便于复查与评估。
 - Public Replay：可在无 API Key、无模型调用的情况下查看预计算公开案例。
-- 本地 Remote Provider：用户每次显式授权后，后端从本机环境变量读取 `DEEPSEEK_API_KEY` 执行真实分析；浏览器不接收、不保存 API Key。
+- 本地多模型设置：支持在“模型设置”页保存 OpenAI、Claude、DeepSeek、智谱等 API Key，并配置全局默认模型与 Requirement / Change Mapper / Risk Agent 的单独模型覆盖。
+- 本地 Remote Provider：用户每次显式授权后，后端只在本机读取已保存的 Provider Key 执行真实分析；浏览器不接收、不回显、不保存明文 API Key。
 
 ## 快速开始
 
@@ -28,13 +29,22 @@ Requirement → Code Evidence → Review Focus
 python -m pip install -e .[dev]
 ```
 
-### 2. 配置 DeepSeek API Key（真实分析需要）
+### 2. 配置本地模型与 API Key（真实分析需要）
 
 ```powershell
-[Environment]::SetEnvironmentVariable("DEEPSEEK_API_KEY", "<your-key>", "User")
+[Environment]::SetEnvironmentVariable("OPENAI_API_KEY", "<your-openai-key>", "User")
+[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "<your-claude-key>", "User")
+[Environment]::SetEnvironmentVariable("DEEPSEEK_API_KEY", "<your-deepseek-key>", "User")
+[Environment]::SetEnvironmentVariable("ZHIPU_API_KEY", "<your-zhipu-key>", "User")
 ```
 
-重启终端后启动后端。前端页面中选择 Remote provider 并勾选本次授权后，才会把本次输入发送给远程模型。
+重启终端后启动后端。进入前端的“模型设置”页后，可以：
+
+- 选择一个全局默认模型；
+- 为 Requirement Interpreter、Change Mapper、Risk Synthesizer 分别指定覆盖模型；
+- 录入或清空各 Provider 的本地 API Key。
+
+这些 Key 只保存在本机后端的本地设置文件中，前端只显示“是否已配置”和脱敏状态。开始真实分析前，用户仍需在本次任务里显式勾选远程授权。
 
 ### 3. 启动本地工作台
 
@@ -129,4 +139,3 @@ tests/                        离线回归测试
 - API Key 只存在于本地后端环境变量中，不写入 Session、不发送到浏览器、不提交到 Git。
 - Public Replay 不调用模型、不访问本地仓库、不接收私有 Diff。
 - 需求、Diff、仓库内容和外部响应都视为不可信输入，不作为项目指令执行。
-

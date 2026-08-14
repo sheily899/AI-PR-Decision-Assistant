@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pr_decision.agents.code_semantics import CodeSemanticReconciler
 from pr_decision.context_resolver import ContextResolver, InvalidContextStateError
 from pr_decision.diff_parser import parse_unified_diff
-from pr_decision.model_provider import DeepSeekProvider
+from pr_decision.model_provider import create_provider
 from pr_decision.models import ContextInput, DegradedContext, MappingResult, RequirementSource
 from pr_decision.path_guard import PathGuard, PathPolicyError
 from pr_decision.review_service import (
@@ -22,6 +22,14 @@ from pr_decision.review_service import (
     ReviewNotFoundError,
     ReviewTaskService,
     ReviewTaskSnapshot,
+)
+from pr_decision.settings_store import (
+    AgentTargetOverrides,
+    InvalidModelSettingsError,
+    ModelSettingsUpdate,
+    ModelSettingsView,
+    ModelTarget,
+    ProviderCredentialUpdate,
 )
 
 
@@ -111,6 +119,57 @@ class ReviewTaskResponse(ApiModel):
     safe_recommendations: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     brief_available: bool = False
+
+
+class ProviderCredentialUpdateInput(ApiModel):
+    api_key: str | None = None
+    clear_key: bool = False
+
+
+class ModelTargetInput(ApiModel):
+    provider: Literal["openai", "anthropic", "deepseek", "zhipu"]
+    model: str = Field(min_length=1)
+
+
+class AgentModelTargetsInput(ApiModel):
+    requirement: ModelTargetInput | None = None
+    mapping: ModelTargetInput | None = None
+    risk: ModelTargetInput | None = None
+
+
+class ModelSettingsRequest(ApiModel):
+    default_target: ModelTargetInput
+    agent_targets: AgentModelTargetsInput
+    provider_credentials: dict[
+        Literal["openai", "anthropic", "deepseek", "zhipu"], ProviderCredentialUpdateInput
+    ] = Field(default_factory=dict)
+
+
+class ProviderCredentialStatusView(ApiModel):
+    configured: bool
+    masked_key: str | None = None
+
+
+class ProviderCatalogEntryView(ApiModel):
+    label: str
+    suggested_models: list[str] = Field(default_factory=list)
+
+
+class AgentModelTargetsView(ApiModel):
+    requirement: ModelTargetInput | None = None
+    mapping: ModelTargetInput | None = None
+    risk: ModelTargetInput | None = None
+
+
+class ModelSettingsResponse(ApiModel):
+    default_target: ModelTargetInput
+    agent_targets: AgentModelTargetsView
+    providers: dict[
+        Literal["openai", "anthropic", "deepseek", "zhipu"], ProviderCredentialStatusView
+    ]
+    catalog: dict[
+        Literal["openai", "anthropic", "deepseek", "zhipu"], ProviderCatalogEntryView
+    ]
 
 
 class ReviewEventResponse(ApiModel):
@@ -227,6 +286,31 @@ async def handle_request_validation_error(
     return _error_response("VALIDATION_ERROR", "Request data is invalid.", details)
 
 
+@app.get(
+    "/api/settings/models",
+    response_model=ModelSettingsResponse,
+)
+def get_model_settings() -> ModelSettingsResponse:
+    return _model_settings_response(_review_service().model_settings())
+
+
+@app.put(
+    "/api/settings/models",
+    response_model=ModelSettingsResponse,
+    responses={422: {"model": ApiErrorResponse}},
+)
+def update_model_settings(request: ModelSettingsRequest) -> ModelSettingsResponse:
+    try:
+        view = _review_service().update_model_settings(_to_model_settings_update(request))
+    except InvalidModelSettingsError as error:
+        raise ReviewApiError(
+            code="MODEL_SETTINGS_INVALID",
+            message="The model settings are incomplete or inconsistent.",
+            details=[str(error)],
+        ) from error
+    return _model_settings_response(view)
+
+
 @app.post(
     "/api/reviews/preflight",
     response_model=ReviewPreflightResponse,
@@ -282,7 +366,12 @@ def run_code_semantics_benchmark(
         )
     case = json.loads(case_path.read_text(encoding="utf-8"))
     mapping = MappingResult.model_validate_json(mapping_path.read_text(encoding="utf-8"))
-    result = CodeSemanticReconciler(provider=DeepSeekProvider(model=request.model)).run(
+    result = CodeSemanticReconciler(
+        provider=create_provider(
+            target=ModelTarget(provider="deepseek", model=request.model),
+            api_key=_review_service()._settings_store.load().provider_credentials["deepseek"],
+        )
+    ).run(
         mapping=mapping, patch=case["input"]["patch"]
     )
     output_dir = root / "storage" / "experiments" / "code-semantics-n11" / case_id
@@ -472,6 +561,21 @@ def _build_sources(request: ReviewPreflightRequest) -> list[RequirementSource]:
 
 def _review_service() -> ReviewTaskService:
     return app.state.review_service
+
+
+def _to_model_settings_update(request: ModelSettingsRequest) -> ModelSettingsUpdate:
+    return ModelSettingsUpdate(
+        default_target=ModelTarget.model_validate(request.default_target.model_dump()),
+        agent_targets=AgentTargetOverrides.model_validate(request.agent_targets.model_dump()),
+        provider_credentials={
+            provider: ProviderCredentialUpdate.model_validate(update.model_dump())
+            for provider, update in request.provider_credentials.items()
+        },
+    )
+
+
+def _model_settings_response(view: ModelSettingsView) -> ModelSettingsResponse:
+    return ModelSettingsResponse.model_validate(view.model_dump(mode="json"))
 
 
 def _task_response(snapshot: ReviewTaskSnapshot) -> ReviewTaskResponse:

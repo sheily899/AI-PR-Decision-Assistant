@@ -50,7 +50,7 @@ MVP 不做：
 
 Diff 是唯一的硬必填输入。用户只提供 Diff 时，系统允许以 L3 运行并明确限制需求覆盖判断；缺少可解析 Diff 或存在未解决来源冲突时，系统进入 L0，保留草稿并引导补充，不进入业务判断。Context Resolver 只披露输入完整性和可用能力；某项具体业务规则（例如权限规则）是否缺失，必须由后续 Requirement Interpreter 基于实际输入说明，不得在预检查阶段虚构结论。
 
-本地 FastAPI 负责输入校验、Context Resolver 预检查、受控的 Pipeline 运行、Session 落盘和进度事件；浏览器只调用该本地服务。未提交的表单草稿保存在当前浏览器的本机存储中，以便刷新后恢复；草稿不包含 API Key、远程模型授权或分析产物，成功创建任务后自动清除。默认优先使用通过能力探测的本地 `ModelProvider`；远程 Provider 只能在用户对本次运行明确确认将需求/Diff/可选仓库上下文发送至该服务后使用。模型 API Key 只存在于本地服务端环境变量，绝不发送给浏览器、写入 Session 或提交到 Git。
+本地 FastAPI 负责输入校验、Context Resolver 预检查、受控的 Pipeline 运行、Session 落盘和进度事件；浏览器只调用该本地服务。未提交的表单草稿保存在当前浏览器的本机存储中，以便刷新后恢复；草稿不包含 API Key、远程模型授权或分析产物，成功创建任务后自动清除。远程 Provider 只能在用户对本次运行明确确认将需求/Diff/可选仓库上下文发送至该服务后使用。模型 API Key 只保存在本机后端的本地设置存储中，绝不发送给浏览器、写入 Session 或提交到 Git。用户可以在设置页配置全局默认模型，并为 Requirement Interpreter、Change Mapper、Risk Synthesizer 分别指定模型覆盖；这些覆盖只改变模型绑定，不改变 Agent 业务逻辑或输出契约。
 
 ### 3.3 Reviewer 主流程
 
@@ -353,7 +353,7 @@ GitHub Pages 上构建静态 `web/dist`，不注入模型密钥；浏览器回�
 | 层 | MVP 选择 | 稳定扩展边界 |
 |---|---|---|
 | Backend | Python 3.11+、FastAPI、Pydantic v2、Uvicorn | `domain` 不依赖 Web/模型/存储；API 只是 adapter |
-| LLM | FakeProvider 用于测试；通过能力探测的本地 Provider 优先；Ollama 为首个 Adapter 候选 | `ModelProvider` + `StructuredAction`；远程 Provider 需显式授权 |
+| LLM | FakeProvider 用于测试；本地设置页可配置 OpenAI / Claude / DeepSeek / 智谱等远程 Provider；支持全局默认模型与按 Agent 覆盖 | `ModelProvider` + `StructuredAction`；新增 Provider 或模型时不修改 Agent 业务逻辑；远程 Provider 需显式授权 |
 | 代码分析 | Python 标准库 `ast`、只读文本搜索 | `CodeAnalysisTool`；Phase 2 可接 tree-sitter |
 | 存储 | JSON/JSONL/Markdown 文件会话 | `SessionStore`；未来可接 SQLite/PostgreSQL |
 | 需求来源 | 本地 Markdown 和公开 GitHub Fixture | `RequirementConnector`；未来可接 Jira/TAPD/飞书 |
@@ -367,6 +367,7 @@ MVP 不引入数据库、LangChain 或 LangGraph。原因不是它们不适用�
 ## 11. 隐私与安全
 
 - 默认本地运行；未经用户明确确认，不向外部 LLM 或服务上传代码、Diff、需求文档或项目数据；
+- 模型 API Key 由本机后端单机保存与读取；前端只可提交更新请求，读取时永不回显明文；
 - GitHub Pages 只发布来源清晰、公开、脱敏的 Fixture 和预计算结果；
 - GitHub Pages 只提供 Replay，不提供真实模型调用、本地仓库访问或 API Key 输入；真实分析由用户本地运行的 FastAPI 与前端完成；
 - 绝不提交 API Key、GitHub Token、Webhook、真实企业 PRD、私有 Diff 或本地运行 session；

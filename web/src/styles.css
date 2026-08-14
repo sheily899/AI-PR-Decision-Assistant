@@ -97,3 +97,37 @@ label, legend { color: #453c31; }.optional { color: #887963; }.required { color:
   .replay-catalogue-header h1 { font-size: clamp(2.2rem, 11vw, 3.25rem); }
   .replay-entry-actions { flex-wrap: wrap; }
 }
+
+.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; padding-top: 32px; }
+.settings-column { display: grid; gap: 18px; }
+.target-editor { display: grid; }
+.agent-settings-stack { display: grid; gap: 1rem; }
+.agent-override-card,
+.provider-card {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+}
+.agent-override-card legend,
+.provider-card legend {
+  padding: 0 6px;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+.provider-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+.provider-status {
+  margin: 0 0 0.85rem;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 940px) {
+  .settings-layout { grid-template-columns: 1fr; }
+}

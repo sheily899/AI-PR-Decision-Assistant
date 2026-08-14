@@ -1,0 +1,94 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "./App";
+
+const SETTINGS_RESPONSE = {
+  defaultTarget: { provider: "deepseek", model: "deepseek-v4-pro" },
+  agentTargets: {
+    requirement: { provider: "openai", model: "gpt-5" },
+    mapping: null,
+    risk: { provider: "anthropic", model: "claude-sonnet-4-5" },
+  },
+  providers: {
+    openai: { configured: true, maskedKey: "••••5678" },
+    anthropic: { configured: false, maskedKey: null },
+    deepseek: { configured: true, maskedKey: "••••1234" },
+    zhipu: { configured: false, maskedKey: null },
+  },
+  catalog: {
+    openai: { label: "OpenAI", suggestedModels: ["gpt-5", "gpt-5-mini"] },
+    anthropic: { label: "Claude", suggestedModels: ["claude-sonnet-4-5"] },
+    deepseek: { label: "DeepSeek", suggestedModels: ["deepseek-v4-pro", "deepseek-v4-flash"] },
+    zhipu: { label: "智谱", suggestedModels: ["glm-4.5"] },
+  },
+};
+
+describe("SettingsPage", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.location.hash = "settings";
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("读取本地设置并只展示脱敏后的 key 状态", async () => {
+    vi.spyOn(window, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(SETTINGS_RESPONSE), { status: 200 }),
+    );
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { name: "配置模型与 API Key" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("已配置：••••1234")).toBeInTheDocument();
+    expect(screen.queryByText(/deepseek-secret/i)).not.toBeInTheDocument();
+  });
+
+  it("保存时发送明文 key，但保存后前端不回显明文", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .spyOn(window, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify(SETTINGS_RESPONSE), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...SETTINGS_RESPONSE,
+            defaultTarget: { provider: "openai", model: "gpt-5-mini" },
+            providers: {
+              ...SETTINGS_RESPONSE.providers,
+              openai: { configured: true, maskedKey: "••••9999" },
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "配置模型与 API Key" });
+
+    await user.selectOptions(screen.getByLabelText("全局默认 Provider"), "openai");
+    await user.clear(screen.getByLabelText("全局默认 模型"));
+    await user.type(screen.getByLabelText("全局默认 模型"), "gpt-5-mini");
+    await user.type(screen.getByLabelText("OpenAI API Key"), "openai-secret-9999");
+    await user.click(screen.getByRole("button", { name: "保存本地设置" }));
+
+    const [, saveRequest] = fetchMock.mock.calls[1];
+    expect(JSON.parse(String(saveRequest?.body))).toMatchObject({
+      defaultTarget: { provider: "openai", model: "gpt-5-mini" },
+      providerCredentials: { openai: { apiKey: "openai-secret-9999", clearKey: false } },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("本地模型设置已保存。API Key 只保存在本机后端。"),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByDisplayValue("openai-secret-9999")).not.toBeInTheDocument();
+    expect(screen.getByText("已配置：••••9999")).toBeInTheDocument();
+  });
+});
