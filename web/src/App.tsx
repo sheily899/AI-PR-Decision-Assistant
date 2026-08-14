@@ -428,7 +428,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
                 <p className="section-index">05</p>
                 <div>
                   <h2>模型授权</h2>
-                  <p>当前版本仅支持远程模型。请先在“模型与连接”里完成配置，再授权本次审阅。</p>
+                  <p>请先在“模型与连接”里完成配置，再授权本次审阅。</p>
                 </div>
               </div>
               <p className="privacy-note">
