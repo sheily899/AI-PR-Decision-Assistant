@@ -43,5 +43,19 @@ $env:PYTHONPATH = 'src'
 
 ## 当前裁决状态
 
-`blind-responses-independent-agent-draft.json` 是一次只读取盲包的隔离子 Agent 草案，便于复核
-对齐工作流是否可执行。它不是人工裁决，尚未冻结，不能用于正式 End-to-End Trace Coverage 计分。
+`blind-responses-independent-agent-draft.json` 是一次只读取旧版盲包的隔离子 Agent 草案，便于复核
+对齐工作流是否可执行。当前盲包已补齐完整 claim、`evidence_ids`、原始证据目录与 GT Focus 关系；
+旧草案不再适用于增强包，不能用于正式 End-to-End Trace Coverage 计分。
+
+## 审计所需字段
+
+增强后的 `blind-package.json` 对每个匿名样本提供：
+
+- 冻结的原子 GT Requirement、GT Mapping（含原始 Diff 片段）和带 requirement/code 关系的 GT Focus；
+- Requirement Interpreter 的完整 statement、acceptance criteria、confidence、basis 与 `evidence_ids`；
+- Change Mapper 的完整 claim、confidence、basis、`evidence_ids` 及其引用的原始 Diff 片段；
+- Review Focus 的完整 claim、question、confidence、basis、`evidence_ids` 与 counter-evidence；
+- `evidence_catalog`：所有候选实际引用的 `EV-HUNK-*` 原始 Diff 片段，以及 `REQ-SOURCE` 需求原文。
+
+因此 owner 可以仅凭一个匿名 JSON，逐 requirement 标记 `pass`、`fail` 或 `unsure`，而无需访问仓库、
+session 或反向索引。

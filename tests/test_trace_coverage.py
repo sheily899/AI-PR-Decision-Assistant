@@ -124,6 +124,39 @@ def test_atomic_v2_blind_package_exposes_three_atomic_case_003_obligations() -> 
     assert all(len(item.gt_focus_questions) == 3 for item in matching)
 
 
+def test_atomic_v2_blind_package_contains_auditable_claims_evidence_and_gt_relations() -> None:
+    package = build_blind_pilot_package(
+        project_root=PROJECT_ROOT,
+        template_path=ATOMIC_V2_PILOT_TEMPLATE,
+        seed="trace-pilot-atomic-v2",
+    )
+    promotion_item = next(
+        item
+        for item in package.items
+        if {entry.requirement_id for entry in item.gt_requirements}
+        == {"GT-REQ-001", "GT-REQ-002", "GT-REQ-003"}
+        and len(item.predicted_requirements) == 3
+    )
+
+    assert all(item.evidence_ids for item in promotion_item.predicted_requirements)
+    assert all(item.confidence is not None for item in promotion_item.predicted_requirements)
+    assert all(item.basis is not None for item in promotion_item.predicted_requirements)
+    assert {focus.focus_id for focus in promotion_item.gt_focuses} == {
+        "GT-FOCUS-001",
+        "GT-FOCUS-002",
+        "GT-FOCUS-003",
+    }
+    assert all(focus.requirement_ids and focus.mapping_ids for focus in promotion_item.gt_focuses)
+    assert any(
+        evidence.evidence_id.startswith("EV-HUNK-") and evidence.content.startswith("@@")
+        for evidence in promotion_item.evidence_catalog
+    )
+    assert any(
+        evidence.evidence_id == "REQ-SOURCE" and evidence.content
+        for evidence in promotion_item.evidence_catalog
+    )
+
+
 def test_blind_pilot_package_is_deterministically_randomized() -> None:
     first = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")
     second = build_blind_pilot_package(PROJECT_ROOT, PILOT_TEMPLATE, seed="trace-pilot-v1")

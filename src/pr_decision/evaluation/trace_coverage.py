@@ -15,6 +15,9 @@ class BlindRequirement(StrictModel):
     requirement_id: str
     statement: str
     acceptance_criteria: list[dict[str, str]] = Field(default_factory=list)
+    confidence: float | None = None
+    basis: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
 
 
 class BlindMapping(StrictModel):
@@ -22,6 +25,8 @@ class BlindMapping(StrictModel):
     claim: str
     evidence_ids: list[str]
     evidence_excerpts: list[str]
+    confidence: float | None = None
+    basis: str | None = None
 
 
 class BlindFocus(StrictModel):
@@ -30,6 +35,21 @@ class BlindFocus(StrictModel):
     reviewer_question: str
     evidence_ids: list[str]
     counter_evidence: list[str]
+    confidence: float | None = None
+    basis: str | None = None
+
+
+class BlindGTFocus(StrictModel):
+    focus_id: str
+    question: str
+    requirement_ids: list[str]
+    mapping_ids: list[str]
+    evidence_ids: list[str]
+
+
+class BlindEvidence(StrictModel):
+    evidence_id: str
+    content: str
 
 
 class BlindPilotItem(StrictModel):
@@ -37,9 +57,11 @@ class BlindPilotItem(StrictModel):
     gt_requirements: list[BlindRequirement]
     gt_mappings: list[BlindMapping]
     gt_focus_questions: list[str]
+    gt_focuses: list[BlindGTFocus] = Field(default_factory=list)
     predicted_requirements: list[BlindRequirement]
     predicted_mappings: list[BlindMapping]
     predicted_focuses: list[BlindFocus]
+    evidence_catalog: list[BlindEvidence] = Field(default_factory=list)
 
 
 class BlindPilotPackage(StrictModel):
@@ -302,11 +324,32 @@ def _build_blind_item(
         )
         for item in case["ground_truth"]["mapping"]
     ]
+    gt_focuses = [
+        BlindGTFocus(
+            focus_id=item["evidence_id"],
+            question=item["question"],
+            requirement_ids=[
+                evidence_id
+                for evidence_id in item["evidence_ids"]
+                if evidence_id.startswith("GT-REQ-")
+            ],
+            mapping_ids=[
+                evidence_id
+                for evidence_id in item["evidence_ids"]
+                if evidence_id.startswith("GT-CODE-")
+            ],
+            evidence_ids=item["evidence_ids"],
+        )
+        for item in case["ground_truth"]["review_focus"]
+    ]
     predicted_requirements = [
         BlindRequirement(
             requirement_id=f"PRED-REQ-{number:03d}",
             statement=item["statement"]["value"],
             acceptance_criteria=item.get("acceptance_criteria", []),
+            confidence=item["statement"]["confidence"],
+            basis=item["statement"]["basis"],
+            evidence_ids=_alias_evidence_ids(item["statement"].get("evidence_ids", [])),
         )
         for number, item in enumerate(requirement.get("points", []), start=1)
     ]
@@ -320,6 +363,8 @@ def _build_blind_item(
                 for evidence_id in item.get("evidence_ids", [])
                 if evidence_id in excerpts
             ],
+            confidence=item["confidence"],
+            basis=item["basis"],
         )
         for number, item in enumerate(mapping.get("claims", []), start=1)
     ]
@@ -330,6 +375,8 @@ def _build_blind_item(
             reviewer_question=item["reviewer_question"],
             evidence_ids=_alias_evidence_ids(item["claim"].get("evidence_ids", [])),
             counter_evidence=item.get("counter_evidence", []),
+            confidence=item["claim"]["confidence"],
+            basis=item["claim"]["basis"],
         )
         for number, item in enumerate(risk.get("top_review_focus", []), start=1)
     ]
@@ -338,10 +385,53 @@ def _build_blind_item(
         gt_requirements=gt_requirements,
         gt_mappings=gt_mappings,
         gt_focus_questions=[item["question"] for item in case["ground_truth"]["review_focus"]],
+        gt_focuses=gt_focuses,
         predicted_requirements=predicted_requirements,
         predicted_mappings=predicted_mappings,
         predicted_focuses=predicted_focuses,
+        evidence_catalog=_build_evidence_catalog(
+            requirement_text=case["input"]["requirement"]["description"],
+            evidence_excerpts=excerpts,
+            requirement_points=requirement.get("points", []),
+            mapping_claims=mapping.get("claims", []),
+            focus_items=risk.get("top_review_focus", []),
+        ),
     )
+
+
+def _build_evidence_catalog(
+    *,
+    requirement_text: str,
+    evidence_excerpts: dict[str, str],
+    requirement_points: list[dict],
+    mapping_claims: list[dict],
+    focus_items: list[dict],
+) -> list[BlindEvidence]:
+    cited_ids = {"EV-REQ-INPUT"}
+    cited_ids.update(
+        evidence_id
+        for point in requirement_points
+        for evidence_id in point["statement"].get("evidence_ids", [])
+    )
+    cited_ids.update(
+        evidence_id
+        for claim in mapping_claims
+        for evidence_id in claim.get("evidence_ids", [])
+    )
+    cited_ids.update(
+        evidence_id
+        for focus in focus_items
+        for evidence_id in focus["claim"].get("evidence_ids", [])
+    )
+    catalog: list[BlindEvidence] = []
+    for evidence_id in sorted(cited_ids):
+        if evidence_id == "EV-REQ-INPUT":
+            catalog.append(BlindEvidence(evidence_id="REQ-SOURCE", content=requirement_text))
+        elif evidence_id in evidence_excerpts:
+            catalog.append(
+                BlindEvidence(evidence_id=evidence_id, content=evidence_excerpts[evidence_id])
+            )
+    return catalog
 
 
 def _validate_atomic_gt_snapshot(
