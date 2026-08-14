@@ -1,0 +1,119 @@
+[
+  {
+    "schema_version": 1,
+    "status": "pending_blind_adjudication",
+    "ground_truth_snapshot": "atomic_v2",
+    "case_id": "case-003",
+    "mode": "diff_only",
+    "session_fingerprint": "sha256:aaf267b31d71eac46b831a899243e5592b35a353c469209a412fe26cd31d6a2d",
+    "gt_requirement_ids": [
+      "GT-REQ-001",
+      "GT-REQ-002",
+      "GT-REQ-003"
+    ],
+    "gt_mapping_ids": [
+      "GT-CODE-001",
+      "GT-CODE-002",
+      "GT-CODE-003"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001",
+      "GT-FOCUS-002",
+      "GT-FOCUS-003"
+    ],
+    "predicted_requirement_ids": [
+      "REQ-DIFF-01"
+    ],
+    "predicted_focus_ids": [],
+    "mapping_claim_ids_available": false,
+    "adjudication": null
+  },
+  {
+    "schema_version": 1,
+    "status": "pending_blind_adjudication",
+    "ground_truth_snapshot": "atomic_v2",
+    "case_id": "case-003",
+    "mode": "requirement_diff",
+    "session_fingerprint": "sha256:1e065d673e802f0d6c065035065333b471386d7d2bda6d790b1ccd88241dd7c3",
+    "gt_requirement_ids": [
+      "GT-REQ-001",
+      "GT-REQ-002",
+      "GT-REQ-003"
+    ],
+    "gt_mapping_ids": [
+      "GT-CODE-001",
+      "GT-CODE-002",
+      "GT-CODE-003"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001",
+      "GT-FOCUS-002",
+      "GT-FOCUS-003"
+    ],
+    "predicted_requirement_ids": [
+      "REQ-1",
+      "REQ-2",
+      "REQ-3"
+    ],
+    "predicted_focus_ids": [
+      "FOCUS-1",
+      "FOCUS-2",
+      "FOCUS-3"
+    ],
+    "mapping_claim_ids_available": false,
+    "adjudication": null
+  },
+  {
+    "schema_version": 1,
+    "status": "pending_blind_adjudication",
+    "ground_truth_snapshot": "atomic_v2",
+    "case_id": "case-004",
+    "mode": "diff_only",
+    "session_fingerprint": "sha256:486f48c23c7191ce5077b89163dbbe0a3917e3b9fac2152c93628a4986f573bf",
+    "gt_requirement_ids": [
+      "GT-REQ-001",
+      "GT-REQ-002"
+    ],
+    "gt_mapping_ids": [
+      "GT-CODE-001",
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001",
+      "GT-FOCUS-002"
+    ],
+    "predicted_requirement_ids": [
+      "INF-001"
+    ],
+    "predicted_focus_ids": [],
+    "mapping_claim_ids_available": false,
+    "adjudication": null
+  },
+  {
+    "schema_version": 1,
+    "status": "pending_blind_adjudication",
+    "ground_truth_snapshot": "atomic_v2",
+    "case_id": "case-004",
+    "mode": "requirement_diff",
+    "session_fingerprint": "sha256:cd4ec6e61398499fb3ab284a1c1bc1c2bf9961e9f35a0f1c47269798b73f7057",
+    "gt_requirement_ids": [
+      "GT-REQ-001",
+      "GT-REQ-002"
+    ],
+    "gt_mapping_ids": [
+      "GT-CODE-001",
+      "GT-CODE-002"
+    ],
+    "gt_focus_ids": [
+      "GT-FOCUS-001",
+      "GT-FOCUS-002"
+    ],
+    "predicted_requirement_ids": [
+      "REQ-001",
+      "REQ-002"
+    ],
+    "predicted_focus_ids": [],
+    "mapping_claim_ids_available": false,
+    "adjudication": null
+  }
+]

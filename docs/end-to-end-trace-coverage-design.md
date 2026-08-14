@@ -324,3 +324,10 @@ fingerprint 均被隐藏，A/B 顺序按固定 seed 随机化。`maintainer-sour
 
 本步骤没有判定候选输出的语义命中，也没有计算 Coverage；接下来仍需在隔离条件下填写并冻结
 `blind-responses.json`，之后才能实现或运行正式评分器。
+
+### 7.3 业务语义抽样修正
+
+为避免试点样本偏离产品定位，新增 `docs/trace-pilot/atomic-v2-business/`。该包不复用
+framework-ish 的 Django permission rename 样本，而只抽取 Saleor 促销/结算与 Saleor 退款/支付状态
+两个 L1 业务语义 case，覆盖 4 个匿名 session、10 条原子 requirement 判断。它用于下一轮 owner
+或独立盲化对齐；旧 `atomic-v2` 目录保留为机制验证和历史审计材料，不能与新业务语义试点混合计分。

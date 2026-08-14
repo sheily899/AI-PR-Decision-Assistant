@@ -47,6 +47,9 @@ $env:PYTHONPATH = 'src'
 对齐工作流是否可执行。当前盲包已补齐完整 claim、`evidence_ids`、原始证据目录与 GT Focus 关系；
 旧草案不再适用于增强包，不能用于正式 End-to-End Trace Coverage 计分。
 
+用户对旧试点中第 7 条人工判断维持原判；该判断只适用于本目录的历史抽样语境。新的产品定位抽样
+已单独放入 `docs/trace-pilot/atomic-v2-business/`，避免把维护/框架型样本与业务语义 pilot 混用。
+
 ## 审计所需字段
 
 增强后的 `blind-package.json` 对每个匿名样本提供：

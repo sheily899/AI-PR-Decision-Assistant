@@ -1,0 +1,804 @@
+{
+  "schema_version": 1,
+  "rubric_version": "e2e-trace-pilot-v1",
+  "ground_truth_snapshot": "atomic_v2",
+  "instructions": [
+    "Judge semantic alignment only from the frozen GT and evidence shown here.",
+    "Do not infer the hidden input mode or use repository facts outside this package.",
+    "A mapping passes only when its cited code evidence supports the matched GT requirement.",
+    "A focus passes only when it is triggered by the matched requirement and supported mapping."
+  ],
+  "items": [
+    {
+      "blind_id": "BLIND-001",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "Promotion rules may use checkout/order price predicates and reward types.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        },
+        {
+          "requirement_id": "GT-REQ-002",
+          "statement": "Catalogue and checkout/order promotion rule types must not be mixed.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        },
+        {
+          "requirement_id": "GT-REQ-003",
+          "statement": "Applicable promotion rules must preserve the documented discount calculation semantics.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Passes the promotion type into rule validation before accepting checkout/order predicates and reward-related input.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -60,7 +66,15 @@ def clean_input(\n         cleaned_input = super().clean_input(info, instance, data, **kwargs)\n         errors: defaultdict[str, list[ValidationError]] = defaultdict(list)\n \n-        clean_promotion_rule(cleaned_input, errors, PromotionRuleCreateErrorCode)\n+        promotion = cleaned_input[\"promotion\"]\n+        promotion_type = promotion.type\n+\n+        clean_promotion_rule(\n+            cleaned_input,\n+            promotion_type,\n+            errors,\n+            PromotionRuleCreateErrorCode,\n+        )\n \n         if errors:\n             raise ValidationError(errors)"
+          ],
+          "confidence": null,
+          "basis": null
+        },
+        {
+          "mapping_id": "GT-CODE-002",
+          "claim": "Rejects a catalogue predicate on an ORDER promotion and an order predicate on a CATALOGUE promotion.",
+          "evidence_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -1,30 +1,160 @@\n from typing import TYPE_CHECKING, Union\n \n+from django.conf import settings\n from django.core.exceptions import ValidationError\n+from django.db.models import Q\n from graphene.utils.str_converters import to_camel_case\n \n-from .....discount import RewardValueType\n+from .....discount import PromotionType, RewardValueType\n+from .....discount.models import PromotionRule\n from ....core.validators import validate_price_precision\n \n if TYPE_CHECKING:\n     from decimal import Decimal\n \n \n-def clean_promotion_rule(cleaned_input, errors, error_class, index=None):\n-    if \"catalogue_predicate\" not in cleaned_input:\n-        errors[\"catalogue_predicate\"].append(\n+def clean_promotion_rule(\n+    cleaned_input, promotion_type, errors, error_class, index=None, instance=None\n+):\n+    catalogue_predicate = cleaned_input.get(\"catalogue_predicate\")\n+    order_predicate = cleaned_input.get(\"order_predicate\")\n+    if instance:\n+        catalogue_predicate = catalogue_predicate or instance.catalogue_predicate\n+        order_predicate = order_predicate or instance.order_predicate\n+    invalid_predicates = _clean_predicates(\n+        catalogue_predicate,\n+        order_predicate,\n+        errors,\n+        error_class,\n+        index,\n+        promotion_type,\n+    )\n+    if not invalid_predicates:\n+        channel_currencies = _get_channel_currencies(cleaned_input, instance)\n+        _clean_catalogue_predicate(\n+            cleaned_input, catalogue_predicate, errors, error_class, index, instance\n+        )\n+        _clean_order_predicate(\n+            cleaned_input,\n+            order_predicate,\n+            channel_currencies,\n+            errors,\n+            error_class,\n+            index,\n+            instance,\n+        )\n+        _clean_reward(\n+            cleaned_input,\n+            catalogue_predicate,\n+            order_predicate,\n+            channel_currencies,\n+            errors,\n+            error_class,\n+            index,\n+            instance,\n+        )\n+\n+    return cleaned_input\n+\n+\n+def _clean_predicates(\n+    catalogue_predicate,\n+    order_predicate,\n+    errors,\n+    error_class,\n+    index,\n+    promotion_type,\n+):\n+    \"\"\"Validate if predicates are provided and if they aren't mixed.\n+\n+    - At least one predicate is required - `catalogue` or `order` predicate.\n+    - Promotion can have only one predicate type, raise error if there are mixed.\n+    \"\"\"\n+    invalid_predicates = False\n+    if promotion_type == PromotionType.CATALOGUE:\n+        if catalogue_predicate is None:\n+            errors[\"catalogue_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"For `catalogue` predicate type, `cataloguePredicate` \"\n+                        \"must be provided.\"\n+                    ),\n+                    code=error_class.REQUIRED.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+        if order_predicate:\n+            errors[\"order_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"`Order` predicate cannot be provided for promotion rule with \"\n+                        \"`catalogue` predicate type.\"\n+                    ),\n+                    code=error_class.INVALID.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+    if promotion_type == PromotionType.ORDER:\n+        if order_predicate is None:\n+            errors[\"order_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"For `order` predicate type, `orderPredicate` \"\n+                        \"must be provided.\"\n+                    ),\n+                    code=error_class.REQUIRED.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+        if catalogue_predicate:\n+            errors[\"catalogue_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"`Catalogue` predicate cannot be provided for promotion rule \"\n+                        \"with `order` predicate type.\"\n+                    ),\n+                    code=error_class.INVALID.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+    return invalid_predicates\n+\n+\n+def _clean_catalogue_predicate(\n+    cleaned_input, catalogue_predicate, errors, error_class, index, instance\n+):\n+    \"\"\"Clean and validate catalogue predicate.\n+\n+    - Reward type can't be specified for rule with catalogue predicate.\n+    \"\"\"\n+\n+    if not catalogue_predicate:\n+        return\n+\n+    reward_type = cleaned_input.get(\"reward_type\")\n+    if instance and \"reward_type\" not in cleaned_input:\n+        reward_type = reward_type or instance.reward_type\n+    if reward_type:\n+        errors[\"reward_type\"].append(\n             ValidationError(\n-                \"The cataloguePredicate field is required.\",\n-                code=error_class.REQUIRED.value,\n+                message=(\n+                    \"The rewardType can't be specified for rule \"\n+                    \"with cataloguePredicate.\"\n+                ),\n+                code=error_class.INVALID.value,\n                 params={\"index\": index} if index is not None else {},\n             )\n         )\n     else:\n-        clean_reward(cleaned_input, errors, error_class, index)\n-\n+        if \"catalogue_predicate\" not in cleaned_input:\n+            return\n         try:\n             cleaned_input[\"catalogue_predicate\"] = clean_predicate(\n-                cleaned_input.get(\"catalogue_predicate\"),\n+                catalogue_predicate,\n                 error_class,\n                 index,\n             )"
+          ],
+          "confidence": null,
+          "basis": null
+        },
+        {
+          "mapping_id": "GT-CODE-003",
+          "claim": "Separates order-promotion discount handling from existing base calculation and proportional line-discount behavior.",
+          "evidence_ids": [
+            "GT-CODE-003"
+          ],
+          "evidence_excerpts": [
+            "@@ -245,13 +251,13 @@ def checkout_total(\n     shipping_price = base_checkout_delivery_price(checkout_info, lines)\n     discount = checkout_info.checkout.discount\n \n-    # only entire_order discount with apply_once_per_order set to False is not\n-    # already included in the total price\n-    discount_not_included = (\n-        checkout_info.voucher.type == VoucherType.ENTIRE_ORDER\n+    # order promotion discount and entire_order voucher discount with\n+    # apply_once_per_order set to False are not included in the total price yet\n+    discounted_object_promotion = bool(checkout_info.discounts)\n+    discount_not_included = discounted_object_promotion or (\n+        checkout_info.voucher\n+        and checkout_info.voucher.type == VoucherType.ENTIRE_ORDER\n         and not checkout_info.voucher.apply_once_per_order\n-        if checkout_info.voucher\n-        else False\n     )\n     # Discount is subtracted from both gross and net values, which may cause negative\n     # net value if we are having a discount that covers whole price.\n@@ -268,21 +274,44 @@ def apply_checkout_discount_on_checkout_line(\n ):\n     \"\"\"Calculate the checkout line price with discounts.\n \n-    Include the entire order voucher discount.\n+    Include the entire order voucher discount or discount from order\n+    promotion (this discount is applied only when voucher code is not set).\n     The discount amount is calculated for every line proportionally to\n     the rate of total line price to checkout total price.\n     \"\"\"\n     voucher = checkout_info.voucher\n-    if (\n-        not voucher\n-        or voucher.apply_once_per_order\n+    if voucher and (\n+        voucher.apply_once_per_order\n         or voucher.type in [VoucherType.SHIPPING, VoucherType.SPECIFIC_PRODUCT]\n     ):\n         return line_total_price\n \n+    if not voucher and not checkout_info.discounts:\n+        return line_total_price\n+\n     total_discount_amount = checkout_info.checkout.discount_amount\n-    line_total_price = line_total_price\n-    currency = checkout_info.checkout.currency\n+    return _get_discounted_checkout_line_price(\n+        checkout_line_info,\n+        lines,\n+        line_total_price,\n+        total_discount_amount,\n+        checkout_info.channel,\n+    )\n+\n+\n+def _get_discounted_checkout_line_price(\n+    checkout_line_info: \"CheckoutLineInfo\",\n+    lines: Iterable[\"CheckoutLineInfo\"],\n+    line_total_price: Money,\n+    total_discount_amount: \"Decimal\",\n+    channel: \"Channel\",\n+):\n+    \"\"\"Apply checkout discount on checkout line price.\n+\n+    Propagate the discount amount proportionally to total prices of items.\n+    Ensure that the sum of discounts is equal to the discount amount.\n+    \"\"\"\n+    currency = channel.currency_code\n \n     lines = list(lines)\n "
+          ],
+          "confidence": null,
+          "basis": null
+        }
+      ],
+      "gt_focus_questions": [
+        "Do checkout/order predicate and reward-type inputs receive the intended validation before a promotion rule is created?",
+        "Do mutation validation paths consistently reject mixed catalogue and checkout/order rule types?",
+        "Do downstream checkout calculation paths preserve the documented discount semantics when an order promotion applies?"
+      ],
+      "gt_focuses": [
+        {
+          "focus_id": "GT-FOCUS-001",
+          "question": "Do checkout/order predicate and reward-type inputs receive the intended validation before a promotion rule is created?",
+          "requirement_ids": [
+            "GT-REQ-001"
+          ],
+          "mapping_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_ids": [
+            "GT-REQ-001",
+            "GT-CODE-001"
+          ]
+        },
+        {
+          "focus_id": "GT-FOCUS-002",
+          "question": "Do mutation validation paths consistently reject mixed catalogue and checkout/order rule types?",
+          "requirement_ids": [
+            "GT-REQ-002"
+          ],
+          "mapping_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_ids": [
+            "GT-REQ-002",
+            "GT-CODE-002"
+          ]
+        },
+        {
+          "focus_id": "GT-FOCUS-003",
+          "question": "Do downstream checkout calculation paths preserve the documented discount semantics when an order promotion applies?",
+          "requirement_ids": [
+            "GT-REQ-003"
+          ],
+          "mapping_ids": [
+            "GT-CODE-003"
+          ],
+          "evidence_ids": [
+            "GT-REQ-003",
+            "GT-CODE-003"
+          ]
+        }
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "Introduce checkout and order promotion predicates that can be used in promotion rules to determine eligibility based on checkout or order-level conditions.",
+          "acceptance_criteria": [
+            {
+              "given": "a set of promotion rules using checkout and order predicates",
+              "when": "evaluating applicable promotions for a customer's checkout",
+              "then": "the predicates correctly identify eligible promotions without requiring catalogue-level data"
+            }
+          ],
+          "confidence": 0.9,
+          "basis": "explicit",
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ]
+        },
+        {
+          "requirement_id": "PRED-REQ-002",
+          "statement": "Catalogue-level promotion rule types and checkout/order-level promotion rule types must not be mixed within the same promotion evaluation context.",
+          "acceptance_criteria": [
+            {
+              "given": "a promotion rule set containing a mix of catalogue and checkout/order rule types",
+              "when": "attempting to evaluate the rules together",
+              "then": "the system rejects the mixed configuration or excludes rules of the incompatible type"
+            }
+          ],
+          "confidence": 0.9,
+          "basis": "explicit",
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ]
+        },
+        {
+          "requirement_id": "PRED-REQ-003",
+          "statement": "Applicable promotion rules must preserve the documented discount calculation semantics when checkout and order predicates are used, including reward types.",
+          "acceptance_criteria": [
+            {
+              "given": "one or more applicable promotion rules with checkout/order predicates and reward types",
+              "when": "calculating discounts for the checkout",
+              "then": "the final discount matches the documented semantics (e.g., order of application, stacking, or exclusion)"
+            }
+          ],
+          "confidence": 0.85,
+          "basis": "explicit",
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "Introduce checkout and order promotion predicates that can be used in promotion rules to determine eligibility based on checkout or order-level conditions.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-003"
+          ],
+          "evidence_excerpts": [
+            "@@ -15,6 +16,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Add taxes to undiscounted prices - #14095 by @jakubkuc\n - Mark as deprecated: `ordersTotal`, `reportProductSales` and `homepageEvents` - #14806 by @8r2y5\n - Add `identifier` field to App graphql object. Identifier field is the same as Manifest.id field (explicit ID set by the app).\n+- Introduce `checkoutAndOrder` promotion rules that allow applying discounts during checkout calculations when the checkout meets certain conditions. - #14696 by @IKarbowiak, @zedzior\n \n ### Saleor Apps\n ",
+            "@@ -72,6 +84,13 @@ class PromotionRuleBaseInput(BaseInputObjectType):\n             \"for the reward to be applied.\"\n         ),\n     )\n+    order_predicate = graphene.Field(\n+        OrderPredicateInput,\n+        description=(\n+            \"Defines the conditions on the checkout/draft order level that must be met \"\n+            \"for the reward to be applied.\" + ADDED_IN_319 + PREVIEW_FEATURE\n+        ),\n+    )\n     reward_value_type = RewardValueTypeEnum(\n         description=(\n             \"Defines the promotion rule reward value type. \""
+          ],
+          "confidence": 0.9,
+          "basis": "explicit"
+        },
+        {
+          "mapping_id": "PRED-MAP-002",
+          "claim": "Catalogue-level promotion rule types and checkout/order-level promotion rule types must not be mixed within the same promotion evaluation context.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-011"
+          ],
+          "evidence_excerpts": [
+            "@@ -53,3 +63,526 @@ def test_clean_predicate_invalid_predicate(predicate):\n \n     # then\n     assert validation_error.value.code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_predicates_invalid_order_predicate(product):\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_predicates_invalid_catalogue_predicate(product):\n+    # given\n+    checkout_and_order_predicate = {\n+        \"discounted_object_predicate\": {\"subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        checkout_and_order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+    )\n+\n+\n+def test_clean_predicates_missing_catalogue_predicate(product):\n+    # given\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        None,\n+        None,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+\n+\n+def test_clean_predicates_missing_order_predicate(product):\n+    # given\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        None,\n+        None,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_predicates_mixed_promotion_predicates_invalid_catalogue_predicate(\n+    product,\n+):\n+    # given\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+    )\n+\n+\n+def test_clean_predicates_mixed_promotion_predicates_invalid_order(\n+    product,\n+):\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        {},\n+        order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_catalogue_predicate_reward_type_provided():\n+    # given\n+    catalogue_predicate = {\n+        \"productPredicate\": {\"ids\": [\"ABC\"]},\n+        \"categoryPredicate\": {\"ids\": [\"ABC\"]},\n+    }\n+    cleaned_input = {\n+        \"catalogue_predicate\": catalogue_predicate,\n+        \"reward_type\": RewardType.SUBTOTAL_DISCOUNT,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_catalogue_predicate(\n+        cleaned_input,\n+        catalogue_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_type\"]) == 1\n+    assert errors[\"reward_type\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_order_predicate_missing_reward_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_type\"]) == 1\n+    assert errors[\"reward_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_order_predicate_reward_type_in_instance(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert not errors\n+\n+\n+def test_clean_order_predicate_price_based_predicate_mixed_currencies():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_type\": RewardType.SUBTOTAL_DISCOUNT,\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"channels\"]) == 1\n+    assert (\n+        errors[\"channels\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_order_mixed_currencies_instance_given_invalid_predicate(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert (\n+        errors[\"order_predicate\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_order_mixed_currencies_instance_given_invalid_channels(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discountedObjectPredicate\": {\"baseSubtotalPrice\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"add_channels\": [\"AB\", \"CD\"],\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"add_channels\"]) == 1\n+    assert (\n+        errors[\"add_channels\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_reward_lack_of_reward_value_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_value\": 10,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+\n+\n+def test_clean_reward_no_reward_value():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_value_type\": RewardValueType.FIXED,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value\"]) == 1\n+    assert errors[\"reward_value\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_reward_lack_of_reward_value_and_reward_value_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 2\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+    assert len(errors[\"reward_value\"]) == 1\n+    assert errors[\"reward_value\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_reward_value_missing_channels():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.FIXED\n+    channel_currencies = {}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"channels\"]) == 1\n+    assert errors[\"channels\"][0].code == PromotionCreateErrorCode.MISSING_CHANNELS.value\n+\n+\n+def test_clean_reward_value_multiple_currencies():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.FIXED\n+    channel_currencies = {\"USD\", \"PLN\"}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_reward_value_multiple_currencies_error_not_raised_for_percentage_disc():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.PERCENTAGE\n+    channel_currencies = {\"USD\", \"PLN\"}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert not errors",
+            "@@ -0,0 +1,113 @@\n+import pytest\n+\n+from ..product.utils import (\n+    create_collection,\n+    create_collection_channel_listing,\n+)\n+from ..shop.utils.preparing_shop import prepare_default_shop\n+from ..utils import assign_permissions\n+from .utils import create_promotion, raw_create_promotion, raw_update_promotion_rule\n+\n+\n+def prepare_collection(\n+    e2e_staff_api_client,\n+):\n+    shop_data = prepare_default_shop(e2e_staff_api_client)\n+    channel_id = shop_data[\"channel\"][\"id\"]\n+\n+    collection_data = create_collection(e2e_staff_api_client)\n+    collection_id = collection_data[\"id\"]\n+\n+    create_collection_channel_listing(e2e_staff_api_client, collection_id, channel_id)\n+\n+    return channel_id, collection_id\n+\n+\n+@pytest.mark.e2e\n+def test_unable_to_have_promotion_rule_with_mixed_predicates_CORE_2125(\n+    e2e_staff_api_client,\n+    shop_permissions,\n+    permission_manage_product_types_and_attributes,\n+    permission_manage_discounts,\n+):\n+    # Before\n+    permissions = [\n+        *shop_permissions,\n+        permission_manage_product_types_and_attributes,\n+        permission_manage_discounts,\n+    ]\n+    assign_permissions(e2e_staff_api_client, permissions)\n+\n+    (\n+        channel_id,\n+        collection_id,\n+    ) = prepare_collection(\n+        e2e_staff_api_client,\n+    )\n+\n+    # Step 1- Create promotion with rule with mixed predicates\n+    invalid_promotion_name = \"Promotion with mixed predicates\"\n+    invalid_promotion_type = \"CATALOGUE\"\n+    invalid_promotion_reward_value = \"20\"\n+    invalid_promotion_rules = [\n+        {\n+            \"name\": \"rule for promotion with mixed predicates\",\n+            \"channels\": [channel_id],\n+            \"cataloguePredicate\": {\"collectionPredicate\": {\"ids\": [collection_id]}},\n+            \"orderPredicate\": {\n+                \"discountedObjectPredicate\": {\"baseTotalPrice\": {\"eq\": \"10\"}}\n+            },\n+            \"rewardType\": \"SUBTOTAL_DISCOUNT\",\n+            \"rewardValue\": invalid_promotion_reward_value,\n+            \"rewardValueType\": \"PERCENTAGE\",\n+        }\n+    ]\n+    data = raw_create_promotion(\n+        e2e_staff_api_client,\n+        invalid_promotion_name,\n+        invalid_promotion_type,\n+        invalid_promotion_rules,\n+    )\n+    errors = data[\"errors\"]\n+    assert errors[0][\"message\"] == (\n+        \"`Order` predicate cannot be provided for promotion rule with \"\n+        \"`catalogue` predicate type.\"\n+    )\n+    assert errors[0][\"code\"] == \"INVALID\"\n+    assert errors[0][\"field\"] == \"orderPredicate\"\n+\n+    # Step 2- Create promotion with rule with order predicate\n+    promotion_name = \"Promotion\"\n+    promotion_type = \"ORDER\"\n+    reward_value = \"20\"\n+    rules = [\n+        {\n+            \"name\": \"rule for promotion with order predicate\",\n+            \"channels\": [channel_id],\n+            \"orderPredicate\": {\n+                \"discountedObjectPredicate\": {\"baseTotalPrice\": {\"eq\": \"10\"}}\n+            },\n+            \"rewardType\": \"SUBTOTAL_DISCOUNT\",\n+            \"rewardValue\": reward_value,\n+            \"rewardValueType\": \"PERCENTAGE\",\n+        }\n+    ]\n+    promotion_data = create_promotion(\n+        e2e_staff_api_client, promotion_name, promotion_type, rules\n+    )\n+    promotion_rule_id = promotion_data[\"rules\"][0][\"id\"]\n+\n+    # Step 3 - Check the promotion rule cannot be updated with catalogue predicate\n+    update_input = {\n+        \"cataloguePredicate\": {\"collectionPredicate\": {\"ids\": [collection_id]}}\n+    }\n+    data = raw_update_promotion_rule(\n+        e2e_staff_api_client, promotion_rule_id, update_input\n+    )\n+    error = data[\"errors\"][0]\n+    assert (\n+        error[\"message\"]\n+        == \"`Catalogue` predicate cannot be provided for promotion rule with `order` predicate type.\"\n+    )\n+    assert error[\"code\"] == \"INVALID\"\n+    assert error[\"field\"] == \"cataloguePredicate\""
+          ],
+          "confidence": 0.9,
+          "basis": "explicit"
+        },
+        {
+          "mapping_id": "PRED-MAP-003",
+          "claim": "Applicable promotion rules must preserve the documented discount calculation semantics when checkout and order predicates are used, including reward types.",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -26,7 +28,7 @@ def calculate_base_line_unit_price(\n ) -> Money:\n     \"\"\"Calculate line unit price including discounts and vouchers.\n \n-    The price includes sales, specific product and applied once per order\n+    The price includes catalogue promotions, specific product and applied once per order\n     voucher discounts.\n     The price does not include the entire order discount.\n     \"\"\""
+          ],
+          "confidence": 0.85,
+          "basis": "inferred"
+        }
+      ],
+      "predicted_focuses": [
+        {
+          "focus_id": "PRED-FOCUS-001",
+          "claim": "Checkout/order predicates correctly identify eligible promotions without requiring catalogue-level data",
+          "reviewer_question": "Does the implementation of checkout/order predicates (e.g., in EV-HUNK-001) rely on any catalogue-level data that would violate the requirement, and how are edge cases like empty checkouts handled?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "counter_evidence": [
+            "No explicit guard against catalogue data leakage in predicate evaluation found yet."
+          ],
+          "confidence": 0.9,
+          "basis": "explicit"
+        },
+        {
+          "focus_id": "PRED-FOCUS-002",
+          "claim": "Catalogue-level and checkout/order-level rule types are not mixed within the same promotion evaluation context",
+          "reviewer_question": "Are there any code paths where the segregation of rule types (catalogue vs. checkout/order) can be bypassed or where a mixed configuration might inadvertently be accepted?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005"
+          ],
+          "counter_evidence": [
+            "Validation logic may still be under test; check for edge-case bypasses."
+          ],
+          "confidence": 0.9,
+          "basis": "explicit"
+        },
+        {
+          "focus_id": "PRED-FOCUS-003",
+          "claim": "Discount calculation semantics are preserved when checkout/order predicates are active, including reward types",
+          "reviewer_question": "Do unit and integration tests (e.g., around EV-HUNK-002) cover the full matrix of reward types and stacking rules to ensure no semantic breakage when predicates switch from catalogue to checkout/order?",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "counter_evidence": [
+            "Existing tests may not cover all reward type combinations with new predicates."
+          ],
+          "confidence": 0.85,
+          "basis": "inferred"
+        }
+      ],
+      "evidence_catalog": [
+        {
+          "evidence_id": "EV-HUNK-001",
+          "content": "@@ -15,6 +16,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Add taxes to undiscounted prices - #14095 by @jakubkuc\n - Mark as deprecated: `ordersTotal`, `reportProductSales` and `homepageEvents` - #14806 by @8r2y5\n - Add `identifier` field to App graphql object. Identifier field is the same as Manifest.id field (explicit ID set by the app).\n+- Introduce `checkoutAndOrder` promotion rules that allow applying discounts during checkout calculations when the checkout meets certain conditions. - #14696 by @IKarbowiak, @zedzior\n \n ### Saleor Apps\n "
+        },
+        {
+          "evidence_id": "EV-HUNK-002",
+          "content": "@@ -26,7 +28,7 @@ def calculate_base_line_unit_price(\n ) -> Money:\n     \"\"\"Calculate line unit price including discounts and vouchers.\n \n-    The price includes sales, specific product and applied once per order\n+    The price includes catalogue promotions, specific product and applied once per order\n     voucher discounts.\n     The price does not include the entire order discount.\n     \"\"\""
+        },
+        {
+          "evidence_id": "EV-HUNK-003",
+          "content": "@@ -72,6 +84,13 @@ class PromotionRuleBaseInput(BaseInputObjectType):\n             \"for the reward to be applied.\"\n         ),\n     )\n+    order_predicate = graphene.Field(\n+        OrderPredicateInput,\n+        description=(\n+            \"Defines the conditions on the checkout/draft order level that must be met \"\n+            \"for the reward to be applied.\" + ADDED_IN_319 + PREVIEW_FEATURE\n+        ),\n+    )\n     reward_value_type = RewardValueTypeEnum(\n         description=(\n             \"Defines the promotion rule reward value type. \""
+        },
+        {
+          "evidence_id": "EV-HUNK-005",
+          "content": "@@ -53,3 +63,526 @@ def test_clean_predicate_invalid_predicate(predicate):\n \n     # then\n     assert validation_error.value.code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_predicates_invalid_order_predicate(product):\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_predicates_invalid_catalogue_predicate(product):\n+    # given\n+    checkout_and_order_predicate = {\n+        \"discounted_object_predicate\": {\"subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        checkout_and_order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+    )\n+\n+\n+def test_clean_predicates_missing_catalogue_predicate(product):\n+    # given\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        None,\n+        None,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+\n+\n+def test_clean_predicates_missing_order_predicate(product):\n+    # given\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        None,\n+        None,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_predicates_mixed_promotion_predicates_invalid_catalogue_predicate(\n+    product,\n+):\n+    # given\n+    catalogue_predicate = {\n+        \"product_predicate\": {\n+            \"ids\": [graphene.Node.to_global_id(\"Product\", product.id)]\n+        }\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        catalogue_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.ORDER,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"catalogue_predicate\"]) == 1\n+    assert (\n+        errors[\"catalogue_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+    )\n+\n+\n+def test_clean_predicates_mixed_promotion_predicates_invalid_order(\n+    product,\n+):\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_predicates(\n+        {},\n+        order_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        PromotionType.CATALOGUE,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert errors[\"order_predicate\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_catalogue_predicate_reward_type_provided():\n+    # given\n+    catalogue_predicate = {\n+        \"productPredicate\": {\"ids\": [\"ABC\"]},\n+        \"categoryPredicate\": {\"ids\": [\"ABC\"]},\n+    }\n+    cleaned_input = {\n+        \"catalogue_predicate\": catalogue_predicate,\n+        \"reward_type\": RewardType.SUBTOTAL_DISCOUNT,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_catalogue_predicate(\n+        cleaned_input,\n+        catalogue_predicate,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_type\"]) == 1\n+    assert errors[\"reward_type\"][0].code == PromotionCreateErrorCode.INVALID.value\n+\n+\n+def test_clean_order_predicate_missing_reward_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_type\"]) == 1\n+    assert errors[\"reward_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_order_predicate_reward_type_in_instance(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert not errors\n+\n+\n+def test_clean_order_predicate_price_based_predicate_mixed_currencies():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_type\": RewardType.SUBTOTAL_DISCOUNT,\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"channels\"]) == 1\n+    assert (\n+        errors[\"channels\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_order_mixed_currencies_instance_given_invalid_predicate(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"order_predicate\"]) == 1\n+    assert (\n+        errors[\"order_predicate\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_order_mixed_currencies_instance_given_invalid_channels(\n+    order_promotion_with_rule,\n+):\n+    # given\n+    rule = order_promotion_with_rule.rules.first()\n+    order_predicate = {\n+        \"discountedObjectPredicate\": {\"baseSubtotalPrice\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"add_channels\": [\"AB\", \"CD\"],\n+    }\n+    currencies = {\"USD\", \"PLN\"}\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_order_predicate(\n+        cleaned_input,\n+        order_predicate,\n+        currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        rule,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"add_channels\"]) == 1\n+    assert (\n+        errors[\"add_channels\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_reward_lack_of_reward_value_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_value\": 10,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+\n+\n+def test_clean_reward_no_reward_value():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+        \"reward_value_type\": RewardValueType.FIXED,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value\"]) == 1\n+    assert errors[\"reward_value\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_reward_lack_of_reward_value_and_reward_value_type():\n+    # given\n+    order_predicate = {\n+        \"discounted_object_predicate\": {\"base_subtotal_price\": {\"range\": {\"gte\": 100}}}\n+    }\n+    cleaned_input = {\n+        \"order_predicate\": order_predicate,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward(\n+        cleaned_input,\n+        {},\n+        order_predicate,\n+        {},\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 2\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+    )\n+    assert len(errors[\"reward_value\"]) == 1\n+    assert errors[\"reward_value\"][0].code == PromotionCreateErrorCode.REQUIRED.value\n+\n+\n+def test_clean_reward_value_missing_channels():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.FIXED\n+    channel_currencies = {}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"channels\"]) == 1\n+    assert errors[\"channels\"][0].code == PromotionCreateErrorCode.MISSING_CHANNELS.value\n+\n+\n+def test_clean_reward_value_multiple_currencies():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.FIXED\n+    channel_currencies = {\"USD\", \"PLN\"}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert len(errors) == 1\n+    assert len(errors[\"reward_value_type\"]) == 1\n+    assert (\n+        errors[\"reward_value_type\"][0].code\n+        == PromotionCreateErrorCode.MULTIPLE_CURRENCIES_NOT_ALLOWED.value\n+    )\n+\n+\n+def test_clean_reward_value_multiple_currencies_error_not_raised_for_percentage_disc():\n+    # given\n+    reward_type = RewardType.SUBTOTAL_DISCOUNT\n+    reward_value = 10\n+    reward_value_type = RewardValueType.PERCENTAGE\n+    channel_currencies = {\"USD\", \"PLN\"}\n+    cleaned_input = {\n+        \"reward_value\": reward_value,\n+        \"reward_type\": reward_type,\n+        \"reward_value_type\": reward_value_type,\n+    }\n+    errors = defaultdict(list)\n+\n+    # when\n+    _clean_reward_value(\n+        cleaned_input,\n+        reward_value,\n+        reward_value_type,\n+        channel_currencies,\n+        errors,\n+        PromotionCreateErrorCode,\n+        None,\n+        None,\n+    )\n+\n+    # then\n+    assert not errors"
+        },
+        {
+          "evidence_id": "EV-HUNK-011",
+          "content": "@@ -0,0 +1,113 @@\n+import pytest\n+\n+from ..product.utils import (\n+    create_collection,\n+    create_collection_channel_listing,\n+)\n+from ..shop.utils.preparing_shop import prepare_default_shop\n+from ..utils import assign_permissions\n+from .utils import create_promotion, raw_create_promotion, raw_update_promotion_rule\n+\n+\n+def prepare_collection(\n+    e2e_staff_api_client,\n+):\n+    shop_data = prepare_default_shop(e2e_staff_api_client)\n+    channel_id = shop_data[\"channel\"][\"id\"]\n+\n+    collection_data = create_collection(e2e_staff_api_client)\n+    collection_id = collection_data[\"id\"]\n+\n+    create_collection_channel_listing(e2e_staff_api_client, collection_id, channel_id)\n+\n+    return channel_id, collection_id\n+\n+\n+@pytest.mark.e2e\n+def test_unable_to_have_promotion_rule_with_mixed_predicates_CORE_2125(\n+    e2e_staff_api_client,\n+    shop_permissions,\n+    permission_manage_product_types_and_attributes,\n+    permission_manage_discounts,\n+):\n+    # Before\n+    permissions = [\n+        *shop_permissions,\n+        permission_manage_product_types_and_attributes,\n+        permission_manage_discounts,\n+    ]\n+    assign_permissions(e2e_staff_api_client, permissions)\n+\n+    (\n+        channel_id,\n+        collection_id,\n+    ) = prepare_collection(\n+        e2e_staff_api_client,\n+    )\n+\n+    # Step 1- Create promotion with rule with mixed predicates\n+    invalid_promotion_name = \"Promotion with mixed predicates\"\n+    invalid_promotion_type = \"CATALOGUE\"\n+    invalid_promotion_reward_value = \"20\"\n+    invalid_promotion_rules = [\n+        {\n+            \"name\": \"rule for promotion with mixed predicates\",\n+            \"channels\": [channel_id],\n+            \"cataloguePredicate\": {\"collectionPredicate\": {\"ids\": [collection_id]}},\n+            \"orderPredicate\": {\n+                \"discountedObjectPredicate\": {\"baseTotalPrice\": {\"eq\": \"10\"}}\n+            },\n+            \"rewardType\": \"SUBTOTAL_DISCOUNT\",\n+            \"rewardValue\": invalid_promotion_reward_value,\n+            \"rewardValueType\": \"PERCENTAGE\",\n+        }\n+    ]\n+    data = raw_create_promotion(\n+        e2e_staff_api_client,\n+        invalid_promotion_name,\n+        invalid_promotion_type,\n+        invalid_promotion_rules,\n+    )\n+    errors = data[\"errors\"]\n+    assert errors[0][\"message\"] == (\n+        \"`Order` predicate cannot be provided for promotion rule with \"\n+        \"`catalogue` predicate type.\"\n+    )\n+    assert errors[0][\"code\"] == \"INVALID\"\n+    assert errors[0][\"field\"] == \"orderPredicate\"\n+\n+    # Step 2- Create promotion with rule with order predicate\n+    promotion_name = \"Promotion\"\n+    promotion_type = \"ORDER\"\n+    reward_value = \"20\"\n+    rules = [\n+        {\n+            \"name\": \"rule for promotion with order predicate\",\n+            \"channels\": [channel_id],\n+            \"orderPredicate\": {\n+                \"discountedObjectPredicate\": {\"baseTotalPrice\": {\"eq\": \"10\"}}\n+            },\n+            \"rewardType\": \"SUBTOTAL_DISCOUNT\",\n+            \"rewardValue\": reward_value,\n+            \"rewardValueType\": \"PERCENTAGE\",\n+        }\n+    ]\n+    promotion_data = create_promotion(\n+        e2e_staff_api_client, promotion_name, promotion_type, rules\n+    )\n+    promotion_rule_id = promotion_data[\"rules\"][0][\"id\"]\n+\n+    # Step 3 - Check the promotion rule cannot be updated with catalogue predicate\n+    update_input = {\n+        \"cataloguePredicate\": {\"collectionPredicate\": {\"ids\": [collection_id]}}\n+    }\n+    data = raw_update_promotion_rule(\n+        e2e_staff_api_client, promotion_rule_id, update_input\n+    )\n+    error = data[\"errors\"][0]\n+    assert (\n+        error[\"message\"]\n+        == \"`Catalogue` predicate cannot be provided for promotion rule with `order` predicate type.\"\n+    )\n+    assert error[\"code\"] == \"INVALID\"\n+    assert error[\"field\"] == \"cataloguePredicate\""
+        },
+        {
+          "evidence_id": "REQ-SOURCE",
+          "content": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics."
+        }
+      ]
+    },
+    {
+      "blind_id": "BLIND-002",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        },
+        {
+          "requirement_id": "GT-REQ-002",
+          "statement": "Payment and charge balance reporting must not treat refunded value as still charged.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Computes and persists NONE, PARTIAL, or FULL refund status from refunded and charged transaction amounts.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -1082,6 +1098,76 @@ def update_order_authorize_data(\n         )\n \n \n+def _get_total_refunded(\n+    order_payments: QuerySet[\"Payment\"],\n+    order_transactions: Iterable[\"TransactionItem\"],\n+) -> Decimal:\n+    \"\"\"Return the refunded amount for the order.\n+\n+    When the order is processed with legacy payments, the refunded amount is\n+    calculated based on the successful refund transactions of the last payment,\n+    as the captured amount for the payment is decreased during the refund\n+    process. Otherwise, the sum of the refunded values of the order's\n+    transactionItems is used.\n+    \"\"\"\n+    last_payment = get_last_payment(order_payments)\n+    payment_is_active = last_payment and last_payment.is_active\n+    payment_is_fully_refunded = (\n+        last_payment and last_payment.charge_status == ChargeStatus.FULLY_REFUNDED\n+    )\n+    if payment_is_active or payment_is_fully_refunded:\n+        refunded_amount = (\n+            last_payment.transactions.filter(\n+                kind=TransactionKind.REFUND, is_success=True\n+            ).aggregate(total=Sum(\"amount\"))[\"total\"]\n+            or Decimal(0)\n+        )\n+        return refunded_amount\n+    return sum([tr.refunded_value for tr in order_transactions], Decimal(0))\n+\n+\n+def update_order_refund_status(\n+    order: Order,\n+    order_payments: QuerySet[\"Payment\"],\n+    order_transactions: Iterable[\"TransactionItem\"],\n+):\n+    \"\"\"Update the current refund status for the order.\n+\n+    The order is fully refunded when the refunded amount is equal to or bigger\n+    than the charged amount. The order is partially refunded when the refunded\n+    amount covers only a part of the charged amount. The order is not refunded\n+    when the refunded amount is 0.\n+    \"\"\"\n+    total_refunded = _get_total_refunded(\n+        order_payments, order_transactions=order_transactions\n+    )\n+    total_charged = order.total_charged_amount or Decimal(0)\n+\n+    if total_refunded <= Decimal(0):\n+        order.refund_status = OrderRefundStatus.NONE\n+    elif total_refunded >= total_charged:\n+        order.refund_status = OrderRefundStatus.FULL\n+    else:\n+        order.refund_status = OrderRefundStatus.PARTIAL\n+\n+\n+def update_order_refund_data(\n+    order: Order,\n+    order_payments: QuerySet[\"Payment\"] | None = None,\n+    order_transactions: QuerySet[\"TransactionItem\"] | None = None,\n+    with_save=True,\n+):\n+    if order_payments is None:\n+        order_payments = order.payments.all()\n+    if order_transactions is None:\n+        order_transactions = order.payment_transactions.all()\n+    update_order_refund_status(\n+        order, order_payments=order_payments, order_transactions=order_transactions\n+    )\n+    if with_save:\n+        order.save(update_fields=[\"refund_status\", \"updated_at\"])\n+\n+\n def updates_amounts_for_order(order: Order, save: bool = True):\n     order_payments = order.payments.all()\n     order_transactions = order.payment_transactions.all()"
+          ],
+          "confidence": null,
+          "basis": null
+        },
+        {
+          "mapping_id": "GT-CODE-002",
+          "claim": "Subtracts refunded and pending-refund transaction values when resolving the order total balance.",
+          "evidence_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -2391,12 +2414,17 @@ def _resolve_total_balance(data):\n                 zero_money(order.currency),\n             )\n             total_charged = prices.Money(Decimal(0), order.currency)\n+            total_refunded = prices.Money(Decimal(0), order.currency)\n \n             for transaction in transactions:\n                 total_charged += transaction.amount_charged\n                 total_charged += transaction.amount_charge_pending\n+                total_refunded += transaction.amount_refunded\n+                total_refunded += transaction.amount_refund_pending\n             order_granted_refunds_difference = order.total.gross - total_granted_refund\n-            return total_charged - order_granted_refunds_difference\n+            return (\n+                total_charged - total_refunded - order_granted_refunds_difference\n+            )\n \n         granted_refunds = OrderGrantedRefundsByOrderIdLoader(info.context).load(\n             order.id"
+          ],
+          "confidence": null,
+          "basis": null
+        }
+      ],
+      "gt_focus_questions": [
+        "Are no-refund, partial-refund, and full-refund transaction states classified consistently for an order?",
+        "Does balance reporting subtract refunded value so it is not still presented as charged?"
+      ],
+      "gt_focuses": [
+        {
+          "focus_id": "GT-FOCUS-001",
+          "question": "Are no-refund, partial-refund, and full-refund transaction states classified consistently for an order?",
+          "requirement_ids": [
+            "GT-REQ-001"
+          ],
+          "mapping_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_ids": [
+            "GT-REQ-001",
+            "GT-CODE-001"
+          ]
+        },
+        {
+          "focus_id": "GT-FOCUS-002",
+          "question": "Does balance reporting subtract refunded value so it is not still presented as charged?",
+          "requirement_ids": [
+            "GT-REQ-002"
+          ],
+          "mapping_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_ids": [
+            "GT-REQ-002",
+            "GT-CODE-002"
+          ]
+        }
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "The change appears to modify a code block by adding a conditional check, likely to handle a null or undefined case to prevent runtime errors.",
+          "acceptance_criteria": [
+            {
+              "given": "the modified function is invoked with a null argument",
+              "when": "the new conditional check is evaluated",
+              "then": "the function should not throw a type error and should handle the null case gracefully"
+            }
+          ],
+          "confidence": 0.3,
+          "basis": "inferred",
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "The change appears to modify a code block by adding a conditional check, likely to handle a null or undefined case to prevent runtime errors.",
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -34,6 +34,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Removed the deprecated `note` field from the `Checkout` type. Use `customerNote` instead.\n - Removed the deprecated `isDigital` field from the `ProductType` type, the `isDigital` input from `ProductTypeInput`, the `DIGITAL` value from the `ProductTypeEnum` filter, and the `DIGITAL` value from `ProductTypeSortField`. These had no effect; use metadata or attributes instead (or `SHIPPING_REQUIRED` for sorting).\n - Fixed `productVariantBulkUpdate` returning a 500 error when `channelListings.create` targeted a channel the variant was already listed in. The mutation now returns a `DUPLICATED_INPUT_ITEM` error recommending the `update` field, and respects the selected `errorPolicy` - #19355 by @ayesha-waris\n+- Added `refundStatus` and `refundStatusDisplay` fields to the `Order` type, reflecting refunds processed through the transaction system. Previously, refunds via `TransactionItem` did not update the `paymentStatus` field. - #XXXX by @vojtesa\n \n ### Webhooks\n "
+          ],
+          "confidence": 0.3,
+          "basis": "inferred"
+        }
+      ],
+      "predicted_focuses": [],
+      "evidence_catalog": [
+        {
+          "evidence_id": "EV-HUNK-001",
+          "content": "@@ -34,6 +34,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Removed the deprecated `note` field from the `Checkout` type. Use `customerNote` instead.\n - Removed the deprecated `isDigital` field from the `ProductType` type, the `isDigital` input from `ProductTypeInput`, the `DIGITAL` value from the `ProductTypeEnum` filter, and the `DIGITAL` value from `ProductTypeSortField`. These had no effect; use metadata or attributes instead (or `SHIPPING_REQUIRED` for sorting).\n - Fixed `productVariantBulkUpdate` returning a 500 error when `channelListings.create` targeted a channel the variant was already listed in. The mutation now returns a `DUPLICATED_INPUT_ITEM` error recommending the `update` field, and respects the selected `errorPolicy` - #19355 by @ayesha-waris\n+- Added `refundStatus` and `refundStatusDisplay` fields to the `Order` type, reflecting refunds processed through the transaction system. Previously, refunds via `TransactionItem` did not update the `paymentStatus` field. - #XXXX by @vojtesa\n \n ### Webhooks\n "
+        },
+        {
+          "evidence_id": "REQ-SOURCE",
+          "content": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged."
+        }
+      ]
+    },
+    {
+      "blind_id": "BLIND-003",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "Promotion rules may use checkout/order price predicates and reward types.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        },
+        {
+          "requirement_id": "GT-REQ-002",
+          "statement": "Catalogue and checkout/order promotion rule types must not be mixed.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        },
+        {
+          "requirement_id": "GT-REQ-003",
+          "statement": "Applicable promotion rules must preserve the documented discount calculation semantics.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Passes the promotion type into rule validation before accepting checkout/order predicates and reward-related input.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -60,7 +66,15 @@ def clean_input(\n         cleaned_input = super().clean_input(info, instance, data, **kwargs)\n         errors: defaultdict[str, list[ValidationError]] = defaultdict(list)\n \n-        clean_promotion_rule(cleaned_input, errors, PromotionRuleCreateErrorCode)\n+        promotion = cleaned_input[\"promotion\"]\n+        promotion_type = promotion.type\n+\n+        clean_promotion_rule(\n+            cleaned_input,\n+            promotion_type,\n+            errors,\n+            PromotionRuleCreateErrorCode,\n+        )\n \n         if errors:\n             raise ValidationError(errors)"
+          ],
+          "confidence": null,
+          "basis": null
+        },
+        {
+          "mapping_id": "GT-CODE-002",
+          "claim": "Rejects a catalogue predicate on an ORDER promotion and an order predicate on a CATALOGUE promotion.",
+          "evidence_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -1,30 +1,160 @@\n from typing import TYPE_CHECKING, Union\n \n+from django.conf import settings\n from django.core.exceptions import ValidationError\n+from django.db.models import Q\n from graphene.utils.str_converters import to_camel_case\n \n-from .....discount import RewardValueType\n+from .....discount import PromotionType, RewardValueType\n+from .....discount.models import PromotionRule\n from ....core.validators import validate_price_precision\n \n if TYPE_CHECKING:\n     from decimal import Decimal\n \n \n-def clean_promotion_rule(cleaned_input, errors, error_class, index=None):\n-    if \"catalogue_predicate\" not in cleaned_input:\n-        errors[\"catalogue_predicate\"].append(\n+def clean_promotion_rule(\n+    cleaned_input, promotion_type, errors, error_class, index=None, instance=None\n+):\n+    catalogue_predicate = cleaned_input.get(\"catalogue_predicate\")\n+    order_predicate = cleaned_input.get(\"order_predicate\")\n+    if instance:\n+        catalogue_predicate = catalogue_predicate or instance.catalogue_predicate\n+        order_predicate = order_predicate or instance.order_predicate\n+    invalid_predicates = _clean_predicates(\n+        catalogue_predicate,\n+        order_predicate,\n+        errors,\n+        error_class,\n+        index,\n+        promotion_type,\n+    )\n+    if not invalid_predicates:\n+        channel_currencies = _get_channel_currencies(cleaned_input, instance)\n+        _clean_catalogue_predicate(\n+            cleaned_input, catalogue_predicate, errors, error_class, index, instance\n+        )\n+        _clean_order_predicate(\n+            cleaned_input,\n+            order_predicate,\n+            channel_currencies,\n+            errors,\n+            error_class,\n+            index,\n+            instance,\n+        )\n+        _clean_reward(\n+            cleaned_input,\n+            catalogue_predicate,\n+            order_predicate,\n+            channel_currencies,\n+            errors,\n+            error_class,\n+            index,\n+            instance,\n+        )\n+\n+    return cleaned_input\n+\n+\n+def _clean_predicates(\n+    catalogue_predicate,\n+    order_predicate,\n+    errors,\n+    error_class,\n+    index,\n+    promotion_type,\n+):\n+    \"\"\"Validate if predicates are provided and if they aren't mixed.\n+\n+    - At least one predicate is required - `catalogue` or `order` predicate.\n+    - Promotion can have only one predicate type, raise error if there are mixed.\n+    \"\"\"\n+    invalid_predicates = False\n+    if promotion_type == PromotionType.CATALOGUE:\n+        if catalogue_predicate is None:\n+            errors[\"catalogue_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"For `catalogue` predicate type, `cataloguePredicate` \"\n+                        \"must be provided.\"\n+                    ),\n+                    code=error_class.REQUIRED.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+        if order_predicate:\n+            errors[\"order_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"`Order` predicate cannot be provided for promotion rule with \"\n+                        \"`catalogue` predicate type.\"\n+                    ),\n+                    code=error_class.INVALID.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+    if promotion_type == PromotionType.ORDER:\n+        if order_predicate is None:\n+            errors[\"order_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"For `order` predicate type, `orderPredicate` \"\n+                        \"must be provided.\"\n+                    ),\n+                    code=error_class.REQUIRED.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+        if catalogue_predicate:\n+            errors[\"catalogue_predicate\"].append(\n+                ValidationError(\n+                    message=(\n+                        \"`Catalogue` predicate cannot be provided for promotion rule \"\n+                        \"with `order` predicate type.\"\n+                    ),\n+                    code=error_class.INVALID.value,\n+                    params={\"index\": index} if index is not None else {},\n+                )\n+            )\n+            invalid_predicates = True\n+    return invalid_predicates\n+\n+\n+def _clean_catalogue_predicate(\n+    cleaned_input, catalogue_predicate, errors, error_class, index, instance\n+):\n+    \"\"\"Clean and validate catalogue predicate.\n+\n+    - Reward type can't be specified for rule with catalogue predicate.\n+    \"\"\"\n+\n+    if not catalogue_predicate:\n+        return\n+\n+    reward_type = cleaned_input.get(\"reward_type\")\n+    if instance and \"reward_type\" not in cleaned_input:\n+        reward_type = reward_type or instance.reward_type\n+    if reward_type:\n+        errors[\"reward_type\"].append(\n             ValidationError(\n-                \"The cataloguePredicate field is required.\",\n-                code=error_class.REQUIRED.value,\n+                message=(\n+                    \"The rewardType can't be specified for rule \"\n+                    \"with cataloguePredicate.\"\n+                ),\n+                code=error_class.INVALID.value,\n                 params={\"index\": index} if index is not None else {},\n             )\n         )\n     else:\n-        clean_reward(cleaned_input, errors, error_class, index)\n-\n+        if \"catalogue_predicate\" not in cleaned_input:\n+            return\n         try:\n             cleaned_input[\"catalogue_predicate\"] = clean_predicate(\n-                cleaned_input.get(\"catalogue_predicate\"),\n+                catalogue_predicate,\n                 error_class,\n                 index,\n             )"
+          ],
+          "confidence": null,
+          "basis": null
+        },
+        {
+          "mapping_id": "GT-CODE-003",
+          "claim": "Separates order-promotion discount handling from existing base calculation and proportional line-discount behavior.",
+          "evidence_ids": [
+            "GT-CODE-003"
+          ],
+          "evidence_excerpts": [
+            "@@ -245,13 +251,13 @@ def checkout_total(\n     shipping_price = base_checkout_delivery_price(checkout_info, lines)\n     discount = checkout_info.checkout.discount\n \n-    # only entire_order discount with apply_once_per_order set to False is not\n-    # already included in the total price\n-    discount_not_included = (\n-        checkout_info.voucher.type == VoucherType.ENTIRE_ORDER\n+    # order promotion discount and entire_order voucher discount with\n+    # apply_once_per_order set to False are not included in the total price yet\n+    discounted_object_promotion = bool(checkout_info.discounts)\n+    discount_not_included = discounted_object_promotion or (\n+        checkout_info.voucher\n+        and checkout_info.voucher.type == VoucherType.ENTIRE_ORDER\n         and not checkout_info.voucher.apply_once_per_order\n-        if checkout_info.voucher\n-        else False\n     )\n     # Discount is subtracted from both gross and net values, which may cause negative\n     # net value if we are having a discount that covers whole price.\n@@ -268,21 +274,44 @@ def apply_checkout_discount_on_checkout_line(\n ):\n     \"\"\"Calculate the checkout line price with discounts.\n \n-    Include the entire order voucher discount.\n+    Include the entire order voucher discount or discount from order\n+    promotion (this discount is applied only when voucher code is not set).\n     The discount amount is calculated for every line proportionally to\n     the rate of total line price to checkout total price.\n     \"\"\"\n     voucher = checkout_info.voucher\n-    if (\n-        not voucher\n-        or voucher.apply_once_per_order\n+    if voucher and (\n+        voucher.apply_once_per_order\n         or voucher.type in [VoucherType.SHIPPING, VoucherType.SPECIFIC_PRODUCT]\n     ):\n         return line_total_price\n \n+    if not voucher and not checkout_info.discounts:\n+        return line_total_price\n+\n     total_discount_amount = checkout_info.checkout.discount_amount\n-    line_total_price = line_total_price\n-    currency = checkout_info.checkout.currency\n+    return _get_discounted_checkout_line_price(\n+        checkout_line_info,\n+        lines,\n+        line_total_price,\n+        total_discount_amount,\n+        checkout_info.channel,\n+    )\n+\n+\n+def _get_discounted_checkout_line_price(\n+    checkout_line_info: \"CheckoutLineInfo\",\n+    lines: Iterable[\"CheckoutLineInfo\"],\n+    line_total_price: Money,\n+    total_discount_amount: \"Decimal\",\n+    channel: \"Channel\",\n+):\n+    \"\"\"Apply checkout discount on checkout line price.\n+\n+    Propagate the discount amount proportionally to total prices of items.\n+    Ensure that the sum of discounts is equal to the discount amount.\n+    \"\"\"\n+    currency = channel.currency_code\n \n     lines = list(lines)\n "
+          ],
+          "confidence": null,
+          "basis": null
+        }
+      ],
+      "gt_focus_questions": [
+        "Do checkout/order predicate and reward-type inputs receive the intended validation before a promotion rule is created?",
+        "Do mutation validation paths consistently reject mixed catalogue and checkout/order rule types?",
+        "Do downstream checkout calculation paths preserve the documented discount semantics when an order promotion applies?"
+      ],
+      "gt_focuses": [
+        {
+          "focus_id": "GT-FOCUS-001",
+          "question": "Do checkout/order predicate and reward-type inputs receive the intended validation before a promotion rule is created?",
+          "requirement_ids": [
+            "GT-REQ-001"
+          ],
+          "mapping_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_ids": [
+            "GT-REQ-001",
+            "GT-CODE-001"
+          ]
+        },
+        {
+          "focus_id": "GT-FOCUS-002",
+          "question": "Do mutation validation paths consistently reject mixed catalogue and checkout/order rule types?",
+          "requirement_ids": [
+            "GT-REQ-002"
+          ],
+          "mapping_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_ids": [
+            "GT-REQ-002",
+            "GT-CODE-002"
+          ]
+        },
+        {
+          "focus_id": "GT-FOCUS-003",
+          "question": "Do downstream checkout calculation paths preserve the documented discount semantics when an order promotion applies?",
+          "requirement_ids": [
+            "GT-REQ-003"
+          ],
+          "mapping_ids": [
+            "GT-CODE-003"
+          ],
+          "evidence_ids": [
+            "GT-REQ-003",
+            "GT-CODE-003"
+          ]
+        }
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "The system must handle changes inferred from the provided Diff, ensuring that modifications are correctly interpreted without explicit authored requirements.",
+          "acceptance_criteria": [
+            {
+              "given": "A Diff is provided without authored requirements",
+              "when": "The system processes the Diff",
+              "then": "the system should infer change intent cautiously and produce a low-confidence requirement point."
+            }
+          ],
+          "confidence": 0.3,
+          "basis": "inferred",
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "The system must handle changes inferred from the provided Diff, ensuring that modifications are correctly interpreted without explicit authored requirements.",
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -8,6 +8,7 @@ All notable, unreleased changes to this project will be documented in this file.\n \n ### Breaking changes\n - Drop `OrderBulkCreateInput.voucher` field. Use `OrderBulkCreateInput.voucherCode` instead. - #14553 by @zedzior\n+- Add new `type` field to `PromotionCreateInput`, the field will be required from 3.20 - #14696 by @IKarbowiak, @zedzior\n - Do not stack promotion rules within the promotion. Only the best promotion rule will be applied within the promotion. Previously discounts from all rules within the promotion that gives the best discount were applied to the variant's price - #15309 by @korycins\n \n ### GraphQL API"
+          ],
+          "confidence": 0.3,
+          "basis": "inferred"
+        }
+      ],
+      "predicted_focuses": [],
+      "evidence_catalog": [
+        {
+          "evidence_id": "EV-HUNK-001",
+          "content": "@@ -8,6 +8,7 @@ All notable, unreleased changes to this project will be documented in this file.\n \n ### Breaking changes\n - Drop `OrderBulkCreateInput.voucher` field. Use `OrderBulkCreateInput.voucherCode` instead. - #14553 by @zedzior\n+- Add new `type` field to `PromotionCreateInput`, the field will be required from 3.20 - #14696 by @IKarbowiak, @zedzior\n - Do not stack promotion rules within the promotion. Only the best promotion rule will be applied within the promotion. Previously discounts from all rules within the promotion that gives the best discount were applied to the variant's price - #15309 by @korycins\n \n ### GraphQL API"
+        },
+        {
+          "evidence_id": "REQ-SOURCE",
+          "content": "Promotion rules may use checkout/order price predicates and reward types, but catalogue and checkout/order rule types must not be mixed; applicable rules must preserve the documented discount calculation semantics."
+        }
+      ]
+    },
+    {
+      "blind_id": "BLIND-004",
+      "gt_requirements": [
+        {
+          "requirement_id": "GT-REQ-001",
+          "statement": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        },
+        {
+          "requirement_id": "GT-REQ-002",
+          "statement": "Payment and charge balance reporting must not treat refunded value as still charged.",
+          "acceptance_criteria": [],
+          "confidence": null,
+          "basis": null,
+          "evidence_ids": []
+        }
+      ],
+      "gt_mappings": [
+        {
+          "mapping_id": "GT-CODE-001",
+          "claim": "Computes and persists NONE, PARTIAL, or FULL refund status from refunded and charged transaction amounts.",
+          "evidence_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_excerpts": [
+            "@@ -1082,6 +1098,76 @@ def update_order_authorize_data(\n         )\n \n \n+def _get_total_refunded(\n+    order_payments: QuerySet[\"Payment\"],\n+    order_transactions: Iterable[\"TransactionItem\"],\n+) -> Decimal:\n+    \"\"\"Return the refunded amount for the order.\n+\n+    When the order is processed with legacy payments, the refunded amount is\n+    calculated based on the successful refund transactions of the last payment,\n+    as the captured amount for the payment is decreased during the refund\n+    process. Otherwise, the sum of the refunded values of the order's\n+    transactionItems is used.\n+    \"\"\"\n+    last_payment = get_last_payment(order_payments)\n+    payment_is_active = last_payment and last_payment.is_active\n+    payment_is_fully_refunded = (\n+        last_payment and last_payment.charge_status == ChargeStatus.FULLY_REFUNDED\n+    )\n+    if payment_is_active or payment_is_fully_refunded:\n+        refunded_amount = (\n+            last_payment.transactions.filter(\n+                kind=TransactionKind.REFUND, is_success=True\n+            ).aggregate(total=Sum(\"amount\"))[\"total\"]\n+            or Decimal(0)\n+        )\n+        return refunded_amount\n+    return sum([tr.refunded_value for tr in order_transactions], Decimal(0))\n+\n+\n+def update_order_refund_status(\n+    order: Order,\n+    order_payments: QuerySet[\"Payment\"],\n+    order_transactions: Iterable[\"TransactionItem\"],\n+):\n+    \"\"\"Update the current refund status for the order.\n+\n+    The order is fully refunded when the refunded amount is equal to or bigger\n+    than the charged amount. The order is partially refunded when the refunded\n+    amount covers only a part of the charged amount. The order is not refunded\n+    when the refunded amount is 0.\n+    \"\"\"\n+    total_refunded = _get_total_refunded(\n+        order_payments, order_transactions=order_transactions\n+    )\n+    total_charged = order.total_charged_amount or Decimal(0)\n+\n+    if total_refunded <= Decimal(0):\n+        order.refund_status = OrderRefundStatus.NONE\n+    elif total_refunded >= total_charged:\n+        order.refund_status = OrderRefundStatus.FULL\n+    else:\n+        order.refund_status = OrderRefundStatus.PARTIAL\n+\n+\n+def update_order_refund_data(\n+    order: Order,\n+    order_payments: QuerySet[\"Payment\"] | None = None,\n+    order_transactions: QuerySet[\"TransactionItem\"] | None = None,\n+    with_save=True,\n+):\n+    if order_payments is None:\n+        order_payments = order.payments.all()\n+    if order_transactions is None:\n+        order_transactions = order.payment_transactions.all()\n+    update_order_refund_status(\n+        order, order_payments=order_payments, order_transactions=order_transactions\n+    )\n+    if with_save:\n+        order.save(update_fields=[\"refund_status\", \"updated_at\"])\n+\n+\n def updates_amounts_for_order(order: Order, save: bool = True):\n     order_payments = order.payments.all()\n     order_transactions = order.payment_transactions.all()"
+          ],
+          "confidence": null,
+          "basis": null
+        },
+        {
+          "mapping_id": "GT-CODE-002",
+          "claim": "Subtracts refunded and pending-refund transaction values when resolving the order total balance.",
+          "evidence_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_excerpts": [
+            "@@ -2391,12 +2414,17 @@ def _resolve_total_balance(data):\n                 zero_money(order.currency),\n             )\n             total_charged = prices.Money(Decimal(0), order.currency)\n+            total_refunded = prices.Money(Decimal(0), order.currency)\n \n             for transaction in transactions:\n                 total_charged += transaction.amount_charged\n                 total_charged += transaction.amount_charge_pending\n+                total_refunded += transaction.amount_refunded\n+                total_refunded += transaction.amount_refund_pending\n             order_granted_refunds_difference = order.total.gross - total_granted_refund\n-            return total_charged - order_granted_refunds_difference\n+            return (\n+                total_charged - total_refunded - order_granted_refunds_difference\n+            )\n \n         granted_refunds = OrderGrantedRefundsByOrderIdLoader(info.context).load(\n             order.id"
+          ],
+          "confidence": null,
+          "basis": null
+        }
+      ],
+      "gt_focus_questions": [
+        "Are no-refund, partial-refund, and full-refund transaction states classified consistently for an order?",
+        "Does balance reporting subtract refunded value so it is not still presented as charged?"
+      ],
+      "gt_focuses": [
+        {
+          "focus_id": "GT-FOCUS-001",
+          "question": "Are no-refund, partial-refund, and full-refund transaction states classified consistently for an order?",
+          "requirement_ids": [
+            "GT-REQ-001"
+          ],
+          "mapping_ids": [
+            "GT-CODE-001"
+          ],
+          "evidence_ids": [
+            "GT-REQ-001",
+            "GT-CODE-001"
+          ]
+        },
+        {
+          "focus_id": "GT-FOCUS-002",
+          "question": "Does balance reporting subtract refunded value so it is not still presented as charged?",
+          "requirement_ids": [
+            "GT-REQ-002"
+          ],
+          "mapping_ids": [
+            "GT-CODE-002"
+          ],
+          "evidence_ids": [
+            "GT-REQ-002",
+            "GT-CODE-002"
+          ]
+        }
+      ],
+      "predicted_requirements": [
+        {
+          "requirement_id": "PRED-REQ-001",
+          "statement": "Expose transaction-based refund status on orders",
+          "acceptance_criteria": [
+            {
+              "given": "an order with no refund transactions",
+              "when": "the refund status is requested",
+              "then": "the status returned is NONE"
+            },
+            {
+              "given": "an order with some but not all transactions refunded",
+              "when": "the refund status is requested",
+              "then": "the status returned is PARTIAL"
+            },
+            {
+              "given": "an order where all transactions have been fully refunded",
+              "when": "the refund status is requested",
+              "then": "the status returned is FULL"
+            }
+          ],
+          "confidence": 0.9,
+          "basis": "explicit",
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ]
+        },
+        {
+          "requirement_id": "PRED-REQ-002",
+          "statement": "Payment/charge balance reporting must not treat refunded value as still charged",
+          "acceptance_criteria": [
+            {
+              "given": "an order with a transaction that was fully charged and then fully refunded",
+              "when": "the payment/charge balance report is generated",
+              "then": "the net charge for that transaction is zero"
+            },
+            {
+              "given": "an order with a transaction that was partially refunded",
+              "when": "the payment/charge balance report is generated",
+              "then": "the net charge equals the original charge minus the refunded amount"
+            }
+          ],
+          "confidence": 0.9,
+          "basis": "explicit",
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ]
+        }
+      ],
+      "predicted_mappings": [
+        {
+          "mapping_id": "PRED-MAP-001",
+          "claim": "Expose transaction-based refund status on orders",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-003",
+            "EV-HUNK-013",
+            "EV-HUNK-017",
+            "EV-HUNK-018",
+            "EV-HUNK-019"
+          ],
+          "evidence_excerpts": [
+            "@@ -34,6 +34,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Removed the deprecated `note` field from the `Checkout` type. Use `customerNote` instead.\n - Removed the deprecated `isDigital` field from the `ProductType` type, the `isDigital` input from `ProductTypeInput`, the `DIGITAL` value from the `ProductTypeEnum` filter, and the `DIGITAL` value from `ProductTypeSortField`. These had no effect; use metadata or attributes instead (or `SHIPPING_REQUIRED` for sorting).\n - Fixed `productVariantBulkUpdate` returning a 500 error when `channelListings.create` targeted a channel the variant was already listed in. The mutation now returns a `DUPLICATED_INPUT_ITEM` error recommending the `update` field, and respects the selected `errorPolicy` - #19355 by @ayesha-waris\n+- Added `refundStatus` and `refundStatusDisplay` fields to the `Order` type, reflecting refunds processed through the transaction system. Previously, refunds via `TransactionItem` did not update the `paymentStatus` field. - #XXXX by @vojtesa\n \n ### Webhooks\n ",
+            "@@ -57,6 +58,11 @@ def order_event_enum_description(enum):\n )\n OrderChargeStatusEnum.doc_category = DOC_CATEGORY_ORDERS\n \n+OrderRefundStatusEnum: Final[graphene.Enum] = to_enum(\n+    OrderRefundStatus, description=OrderRefundStatus.__doc__\n+)\n+OrderRefundStatusEnum.doc_category = DOC_CATEGORY_ORDERS\n+\n OrderGrantRefundCreateErrorCode: Final[graphene.Enum] = graphene.Enum.from_enum(\n     error_codes.OrderGrantRefundCreateErrorCode\n )",
+            "@@ -1711,6 +1729,11 @@ class Order(SyncWebhookControlContextModelObjectType[ModelObjectType[models.Orde\n         description=\"The charge status of the order.\",\n         required=True,\n     )\n+    refund_status = OrderRefundStatusEnum(\n+        description=\"The refund status of the order.\"\n+        + ADDED_IN_324,\n+        required=True,\n+    )\n     tax_exemption = graphene.Boolean(\n         description=\"Returns True if order has to be exempt from taxes.\",\n         required=True,",
+            "@@ -11847,6 +11847,10 @@ type Order implements Node & ObjectWithMetadata @doc(category: \"Orders\") {\n   \"\"\"The charge status of the order.\"\"\"\n   chargeStatus: OrderChargeStatusEnum!\n \n+  \"\"\"The refund status of the order.\n+  Added in Saleor 3.24.\"\"\"\n+  refundStatus: OrderRefundStatusEnum!\n+\n   \"\"\"Returns True if order has to be exempt from taxes.\"\"\"\n   taxExemption: Boolean!\n ",
+            "@@ -12771,6 +12775,17 @@ enum OrderChargeStatusEnum @doc(category: \"Orders\") {\n   OVERCHARGED\n }\n \n+\"\"\"\n+Determine the current refund status for the order.\n+\n+The refund status is computed from TransactionItem refunded amounts compared to the order's total charged amount.\n+\"\"\"\n+enum OrderRefundStatusEnum @doc(category: \"Orders\") {\n+  NONE\n+  PARTIAL\n+  FULL\n+}\n+\n \"\"\"\n Represents a payment of a given type.\n ",
+            "@@ -300,6 +300,29 @@ class OrderChargeStatus:\n     ]\n \n \n+class OrderRefundStatus:\n+    \"\"\"Determine the current refund status for the order.\n+\n+    The refund status is computed from TransactionItem refunded amounts\n+    compared to the order's total charged amount.\n+\n+    NONE - no refunds were made.\n+    PARTIAL - the sum of refunded amounts is less than the total charged amount.\n+    FULL - the sum of refunded amounts equals or exceeds the total charged amount\n+    and the total charged amount is greater than 0.\n+    \"\"\"\n+\n+    NONE = \"none\"\n+    PARTIAL = \"partial\"\n+    FULL = \"full\"\n+\n+    CHOICES = [\n+        (NONE, \"No refunds were made.\"),\n+        (PARTIAL, \"The order is partially refunded\"),\n+        (FULL, \"The order is fully refunded\"),\n+    ]\n+\n+\n @dataclass\n class FulfillmentLineData:\n     line: \"FulfillmentLine\""
+          ],
+          "confidence": 1.0,
+          "basis": "explicit"
+        },
+        {
+          "mapping_id": "PRED-MAP-002",
+          "claim": "Payment/charge balance reporting must not treat refunded value as still charged",
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-014"
+          ],
+          "evidence_excerpts": [
+            "@@ -153,7 +153,10 @@ def test_total_balance_only_refunded(\n \n     # then\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n-    total_balance = quantize_price(-order.total.gross.amount, order.currency)\n+    total_refunded = sum([t.refunded_value for t in transactions], Decimal(0))\n+    total_balance = quantize_price(\n+        -total_refunded - order.total.gross.amount, order.currency\n+    )\n     assert (\n         quantize_price(Decimal(order_data[\"totalBalance\"][\"amount\"]), order.currency)\n         == total_balance",
+            "@@ -197,7 +200,12 @@ def test_total_balance_refunded_and_pending_refund(\n \n     # then\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n-    total_balance = quantize_price(-order.total.gross.amount, order.currency)\n+    total_refunded = sum(\n+        [t.refunded_value + t.refund_pending_value for t in transactions], Decimal(0)\n+    )\n+    total_balance = quantize_price(\n+        -total_refunded - order.total.gross.amount, order.currency\n+    )\n     assert (\n         quantize_price(Decimal(order_data[\"totalBalance\"][\"amount\"]), order.currency)\n         == total_balance",
+            "@@ -242,8 +250,9 @@ def test_total_balance_refunded_and_charged(\n     # then\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n     total_charged = sum([t.charged_value for t in transactions], Decimal(0))\n+    total_refunded = sum([t.refunded_value for t in transactions], Decimal(0))\n     total_balance = quantize_price(\n-        total_charged - order.total.gross.amount, order.currency\n+        total_charged - total_refunded - order.total.gross.amount, order.currency\n     )\n     assert (\n         quantize_price(Decimal(order_data[\"totalBalance\"][\"amount\"]), order.currency)",
+            "@@ -339,8 +348,14 @@ def test_total_balance_with_granted_refund_and_transactions(\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n     total_charged = sum([t.charged_value for t in transactions], Decimal(0))\n     total_charged += sum([t.charge_pending_value for t in transactions], Decimal(0))\n+    total_refunded = sum([t.refunded_value for t in transactions], Decimal(0))\n+    total_refunded += sum(\n+        [t.refund_pending_value for t in transactions], Decimal(0)\n+    )\n     total_balance = quantize_price(\n-        total_charged - (order.total.gross.amount - granted_refund.amount_value),\n+        total_charged\n+        - total_refunded\n+        - (order.total.gross.amount - granted_refund.amount_value),\n         order.currency,\n     )\n     assert (",
+            "@@ -2391,12 +2414,17 @@ def _resolve_total_balance(data):\n                 zero_money(order.currency),\n             )\n             total_charged = prices.Money(Decimal(0), order.currency)\n+            total_refunded = prices.Money(Decimal(0), order.currency)\n \n             for transaction in transactions:\n                 total_charged += transaction.amount_charged\n                 total_charged += transaction.amount_charge_pending\n+                total_refunded += transaction.amount_refunded\n+                total_refunded += transaction.amount_refund_pending\n             order_granted_refunds_difference = order.total.gross - total_granted_refund\n-            return total_charged - order_granted_refunds_difference\n+            return (\n+                total_charged - total_refunded - order_granted_refunds_difference\n+            )\n \n         granted_refunds = OrderGrantedRefundsByOrderIdLoader(info.context).load(\n             order.id"
+          ],
+          "confidence": 1.0,
+          "basis": "explicit"
+        }
+      ],
+      "predicted_focuses": [],
+      "evidence_catalog": [
+        {
+          "evidence_id": "EV-HUNK-001",
+          "content": "@@ -34,6 +34,7 @@ All notable, unreleased changes to this project will be documented in this file.\n - Removed the deprecated `note` field from the `Checkout` type. Use `customerNote` instead.\n - Removed the deprecated `isDigital` field from the `ProductType` type, the `isDigital` input from `ProductTypeInput`, the `DIGITAL` value from the `ProductTypeEnum` filter, and the `DIGITAL` value from `ProductTypeSortField`. These had no effect; use metadata or attributes instead (or `SHIPPING_REQUIRED` for sorting).\n - Fixed `productVariantBulkUpdate` returning a 500 error when `channelListings.create` targeted a channel the variant was already listed in. The mutation now returns a `DUPLICATED_INPUT_ITEM` error recommending the `update` field, and respects the selected `errorPolicy` - #19355 by @ayesha-waris\n+- Added `refundStatus` and `refundStatusDisplay` fields to the `Order` type, reflecting refunds processed through the transaction system. Previously, refunds via `TransactionItem` did not update the `paymentStatus` field. - #XXXX by @vojtesa\n \n ### Webhooks\n "
+        },
+        {
+          "evidence_id": "EV-HUNK-003",
+          "content": "@@ -57,6 +58,11 @@ def order_event_enum_description(enum):\n )\n OrderChargeStatusEnum.doc_category = DOC_CATEGORY_ORDERS\n \n+OrderRefundStatusEnum: Final[graphene.Enum] = to_enum(\n+    OrderRefundStatus, description=OrderRefundStatus.__doc__\n+)\n+OrderRefundStatusEnum.doc_category = DOC_CATEGORY_ORDERS\n+\n OrderGrantRefundCreateErrorCode: Final[graphene.Enum] = graphene.Enum.from_enum(\n     error_codes.OrderGrantRefundCreateErrorCode\n )"
+        },
+        {
+          "evidence_id": "EV-HUNK-005",
+          "content": "@@ -153,7 +153,10 @@ def test_total_balance_only_refunded(\n \n     # then\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n-    total_balance = quantize_price(-order.total.gross.amount, order.currency)\n+    total_refunded = sum([t.refunded_value for t in transactions], Decimal(0))\n+    total_balance = quantize_price(\n+        -total_refunded - order.total.gross.amount, order.currency\n+    )\n     assert (\n         quantize_price(Decimal(order_data[\"totalBalance\"][\"amount\"]), order.currency)\n         == total_balance"
+        },
+        {
+          "evidence_id": "EV-HUNK-007",
+          "content": "@@ -197,7 +200,12 @@ def test_total_balance_refunded_and_pending_refund(\n \n     # then\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n-    total_balance = quantize_price(-order.total.gross.amount, order.currency)\n+    total_refunded = sum(\n+        [t.refunded_value + t.refund_pending_value for t in transactions], Decimal(0)\n+    )\n+    total_balance = quantize_price(\n+        -total_refunded - order.total.gross.amount, order.currency\n+    )\n     assert (\n         quantize_price(Decimal(order_data[\"totalBalance\"][\"amount\"]), order.currency)\n         == total_balance"
+        },
+        {
+          "evidence_id": "EV-HUNK-008",
+          "content": "@@ -242,8 +250,9 @@ def test_total_balance_refunded_and_charged(\n     # then\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n     total_charged = sum([t.charged_value for t in transactions], Decimal(0))\n+    total_refunded = sum([t.refunded_value for t in transactions], Decimal(0))\n     total_balance = quantize_price(\n-        total_charged - order.total.gross.amount, order.currency\n+        total_charged - total_refunded - order.total.gross.amount, order.currency\n     )\n     assert (\n         quantize_price(Decimal(order_data[\"totalBalance\"][\"amount\"]), order.currency)"
+        },
+        {
+          "evidence_id": "EV-HUNK-009",
+          "content": "@@ -339,8 +348,14 @@ def test_total_balance_with_granted_refund_and_transactions(\n     order_data = content[\"data\"][\"orders\"][\"edges\"][0][\"node\"]\n     total_charged = sum([t.charged_value for t in transactions], Decimal(0))\n     total_charged += sum([t.charge_pending_value for t in transactions], Decimal(0))\n+    total_refunded = sum([t.refunded_value for t in transactions], Decimal(0))\n+    total_refunded += sum(\n+        [t.refund_pending_value for t in transactions], Decimal(0)\n+    )\n     total_balance = quantize_price(\n-        total_charged - (order.total.gross.amount - granted_refund.amount_value),\n+        total_charged\n+        - total_refunded\n+        - (order.total.gross.amount - granted_refund.amount_value),\n         order.currency,\n     )\n     assert ("
+        },
+        {
+          "evidence_id": "EV-HUNK-013",
+          "content": "@@ -1711,6 +1729,11 @@ class Order(SyncWebhookControlContextModelObjectType[ModelObjectType[models.Orde\n         description=\"The charge status of the order.\",\n         required=True,\n     )\n+    refund_status = OrderRefundStatusEnum(\n+        description=\"The refund status of the order.\"\n+        + ADDED_IN_324,\n+        required=True,\n+    )\n     tax_exemption = graphene.Boolean(\n         description=\"Returns True if order has to be exempt from taxes.\",\n         required=True,"
+        },
+        {
+          "evidence_id": "EV-HUNK-014",
+          "content": "@@ -2391,12 +2414,17 @@ def _resolve_total_balance(data):\n                 zero_money(order.currency),\n             )\n             total_charged = prices.Money(Decimal(0), order.currency)\n+            total_refunded = prices.Money(Decimal(0), order.currency)\n \n             for transaction in transactions:\n                 total_charged += transaction.amount_charged\n                 total_charged += transaction.amount_charge_pending\n+                total_refunded += transaction.amount_refunded\n+                total_refunded += transaction.amount_refund_pending\n             order_granted_refunds_difference = order.total.gross - total_granted_refund\n-            return total_charged - order_granted_refunds_difference\n+            return (\n+                total_charged - total_refunded - order_granted_refunds_difference\n+            )\n \n         granted_refunds = OrderGrantedRefundsByOrderIdLoader(info.context).load(\n             order.id"
+        },
+        {
+          "evidence_id": "EV-HUNK-017",
+          "content": "@@ -11847,6 +11847,10 @@ type Order implements Node & ObjectWithMetadata @doc(category: \"Orders\") {\n   \"\"\"The charge status of the order.\"\"\"\n   chargeStatus: OrderChargeStatusEnum!\n \n+  \"\"\"The refund status of the order.\n+  Added in Saleor 3.24.\"\"\"\n+  refundStatus: OrderRefundStatusEnum!\n+\n   \"\"\"Returns True if order has to be exempt from taxes.\"\"\"\n   taxExemption: Boolean!\n "
+        },
+        {
+          "evidence_id": "EV-HUNK-018",
+          "content": "@@ -12771,6 +12775,17 @@ enum OrderChargeStatusEnum @doc(category: \"Orders\") {\n   OVERCHARGED\n }\n \n+\"\"\"\n+Determine the current refund status for the order.\n+\n+The refund status is computed from TransactionItem refunded amounts compared to the order's total charged amount.\n+\"\"\"\n+enum OrderRefundStatusEnum @doc(category: \"Orders\") {\n+  NONE\n+  PARTIAL\n+  FULL\n+}\n+\n \"\"\"\n Represents a payment of a given type.\n "
+        },
+        {
+          "evidence_id": "EV-HUNK-019",
+          "content": "@@ -300,6 +300,29 @@ class OrderChargeStatus:\n     ]\n \n \n+class OrderRefundStatus:\n+    \"\"\"Determine the current refund status for the order.\n+\n+    The refund status is computed from TransactionItem refunded amounts\n+    compared to the order's total charged amount.\n+\n+    NONE - no refunds were made.\n+    PARTIAL - the sum of refunded amounts is less than the total charged amount.\n+    FULL - the sum of refunded amounts equals or exceeds the total charged amount\n+    and the total charged amount is greater than 0.\n+    \"\"\"\n+\n+    NONE = \"none\"\n+    PARTIAL = \"partial\"\n+    FULL = \"full\"\n+\n+    CHOICES = [\n+        (NONE, \"No refunds were made.\"),\n+        (PARTIAL, \"The order is partially refunded\"),\n+        (FULL, \"The order is fully refunded\"),\n+    ]\n+\n+\n @dataclass\n class FulfillmentLineData:\n     line: \"FulfillmentLine\""
+        },
+        {
+          "evidence_id": "REQ-SOURCE",
+          "content": "An order must expose refund status NONE, PARTIAL, or FULL according to its transactions, and payment/charge balance reporting must not treat refunded value as still charged."
+        }
+      ]
+    }
+  ]
+}
