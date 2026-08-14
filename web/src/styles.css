@@ -188,3 +188,19 @@ label, legend { color: #453c31; }.optional { color: #887963; }.required { color:
     .agent-model-row, .connection-panel { grid-template-columns: 1fr; gap: .8rem; }
     .provider-management-list { grid-template-columns: 1fr; }
   }
+
+  /* Light-mode contrast pass: no pale blue text on warm surfaces. */
+  :root { --link-ink: #654313; --control-ink: #5d5142; --disabled-ink: #776d60; --disabled-surface: #e7ddc8; }
+  .brand-mark { color: var(--link-ink); border-color: #bda77e; }
+  .nav-item { color: var(--control-ink); }
+  .nav-item:hover { color: var(--link-ink); background: #eadfc9; }
+  .nav-item.muted, .sidebar .nav-item.muted { color: #776d60; }
+  .server-chip { color: var(--control-ink); border-color: #a99b87; }
+  .text-button, .remove-button, .file-button, .back-link, .replay-source-link { color: var(--link-ink); }
+  .file-button { border-color: #bda77e; background: #fffaf0; }
+  .text-button:hover, .remove-button:hover, .file-button:hover, .back-link:hover { color: #4e320d; }
+  .secondary-action { color: var(--link-ink); border-color: #a89169; background: #fffaf0; }
+  .primary-action { color: #fffaf0; background: #75531e; border-color: #75531e; }
+  .primary-action:hover:not(:disabled) { background: #5f4318; border-color: #5f4318; }
+  .primary-action:disabled, .secondary-action:disabled { color: var(--disabled-ink); background: var(--disabled-surface); border-color: #d1c2a9; opacity: 1; }
+  .download-button { color: #fffaf0; background: #75531e; border-color: #75531e; }
