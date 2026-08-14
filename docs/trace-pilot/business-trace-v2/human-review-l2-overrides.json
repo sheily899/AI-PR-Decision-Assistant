@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "review_scope": "Requirement+Diff L2 strict E2E full manual review",
+  "reviewed_obligations": 13,
+  "original_ai_blind_strict_e2e": {
+    "pass": 13,
+    "fail": 0,
+    "unsure": 0,
+    "coverage": 1.0
+  },
+  "human_review_adjusted_strict_e2e": {
+    "pass": 10,
+    "fail": 3,
+    "unsure": 0,
+    "coverage": 0.769
+  },
+  "overrides": [
+    {
+      "case_id": "case-017",
+      "blind_id": "BLIND-010",
+      "gt_requirement_id": "GT-REQ-001",
+      "original_strict_e2e": "pass",
+      "human_review_strict_e2e": "fail",
+      "primary_failed_dimension": "focus_grounding",
+      "reason": "The predicted requirement and mapping are directionally correct, but the cited focus evidence is too weak. PRED-FOCUS-001 cites EV-HUNK-001, which only shows test imports/mocks; PRED-FOCUS-002 cites another import hunk; PRED-FOCUS-003 covers a delete path rather than the full authorization plus passkey-binding obligation."
+    },
+    {
+      "case_id": "case-019",
+      "blind_id": "BLIND-032",
+      "gt_requirement_id": "GT-REQ-001",
+      "original_strict_e2e": "pass",
+      "human_review_strict_e2e": "fail",
+      "primary_failed_dimension": "focus_quality",
+      "reason": "The predicted requirement and mapping match the GT, but the focus reverses the premise. The diff changes the code to avoid using a fallback policy so later real policy registration is not blocked; the focus asks whether the fallback policy registered in the file blocks later registration, which describes the old hazard as if it were still the current implementation."
+    },
+    {
+      "case_id": "case-021",
+      "blind_id": "BLIND-044",
+      "gt_requirement_id": "GT-REQ-001",
+      "original_strict_e2e": "pass",
+      "human_review_strict_e2e": "fail",
+      "primary_failed_dimension": "mapping_evidence_sufficiency",
+      "reason": "The requirement and focus are plausible, but the mapping evidence is insufficient. The mapping claims mainly cite EV-HUNK-001, a changeset/release-note text, while the implementation condition is in EV-HUNK-008. Strict E2E should not pass when the mapping claim does not cite sufficient implementation evidence."
+    }
+  ],
+  "unchanged_passes": [
+    "case-007:GT-REQ-001",
+    "case-008:GT-REQ-001",
+    "case-009:GT-REQ-001",
+    "case-009:GT-REQ-002",
+    "case-010:GT-REQ-001",
+    "case-018:GT-REQ-001",
+    "case-020:GT-REQ-001",
+    "case-022:GT-REQ-001",
+    "case-023:GT-REQ-001",
+    "case-023:GT-REQ-002"
+  ]
+}
