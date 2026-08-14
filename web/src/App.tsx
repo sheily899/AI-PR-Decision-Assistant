@@ -5,7 +5,6 @@ import { SettingsPage } from "./SettingsPage";
 
 type SourceKind = "prd" | "jira" | "tapd" | "feishu" | "github_issue" | "commit_message";
 type InputLevel = "L0" | "L1" | "L2" | "L3";
-type ExecutionMode = "local" | "remote";
 
 interface RequirementSourceDraft {
   id: string;
@@ -31,7 +30,6 @@ interface ReviewDraft {
   patch: string;
   repoPath: string;
   sources: RequirementSourceDraft[];
-  includeCodeSemantics: boolean;
 }
 
 const REVIEW_DRAFT_STORAGE_KEY = "reviewlens.review-draft.v1";
@@ -167,17 +165,15 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
   const [patch, setPatch] = useState(draft.patch);
   const [repoPath, setRepoPath] = useState(draft.repoPath);
   const [sources, setSources] = useState<RequirementSourceDraft[]>(draft.sources);
-  const [executionMode, setExecutionMode] = useState<ExecutionMode>("remote");
   const [remoteConsent, setRemoteConsent] = useState(false);
-  const [includeCodeSemantics, setIncludeCodeSemantics] = useState(draft.includeCodeSemantics);
   const [preflight, setPreflight] = useState<PreflightResult | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    saveReviewDraft({ title, description, patch, repoPath, sources, includeCodeSemantics });
-  }, [description, includeCodeSemantics, patch, repoPath, sources, title]);
+    saveReviewDraft({ title, description, patch, repoPath, sources });
+  }, [description, patch, repoPath, sources, title]);
 
   const requestBody = useMemo(
     () => ({
@@ -185,9 +181,8 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
       description,
       patch,
       repoPath: repoPath.trim() || null,
-      executionMode,
+      executionMode: "remote" as const,
       remoteModelConsent: remoteConsent,
-      includeCodeSemantics,
       sources: sources
         .filter((source) => source.title.trim() || source.body.trim())
         .map(({ kind, title: sourceTitle, body }) => ({
@@ -198,10 +193,10 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
           constraints: [],
         })),
     }),
-    [description, executionMode, includeCodeSemantics, patch, remoteConsent, repoPath, sources, title],
+    [description, patch, remoteConsent, repoPath, sources, title],
   );
 
-  const canStart = preflight !== null && preflight.inputLevel !== "L0" && !isStarting;
+  const canStart = preflight !== null && preflight.inputLevel !== "L0" && remoteConsent && !isStarting;
 
   async function checkReadiness() {
     setIsChecking(true);
@@ -432,31 +427,12 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
               <div className="panel-heading">
                 <p className="section-index">05</p>
                 <div>
-                  <h2>模型边界</h2>
-                  <p>选择远程模型前，请先在“模型与连接”中完成配置。</p>
+                  <h2>模型授权</h2>
+                  <p>当前版本仅支持远程模型。请先在“模型与连接”里完成配置，再授权本次审阅。</p>
                 </div>
               </div>
-              <fieldset className="provider-choice">
-                <legend>分析模型</legend>
-                <label className="provider-unavailable">
-                  <input type="radio" name="execution-mode" checked={executionMode === "local"} disabled /> 本地模型{" "}
-                  <span>即将支持</span>
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="execution-mode"
-                    checked={executionMode === "remote"}
-                    onChange={() => {
-                      setExecutionMode("remote");
-                      setPreflight(null);
-                    }}
-                  />{" "}
-                  远程模型
-                </label>
-              </fieldset>
               <p className="privacy-note">
-                远程分析会使用本地后端已保存的模型配置；前端不会回显明文 Key。<a href="#settings">配置模型</a>
+                远程分析会使用本地后端已保存的模型配置；前端不会回显明文 Key。<a href="#settings">去配置模型</a>
               </p>
               <label className="consent">
                 <input
@@ -468,18 +444,6 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
                   }}
                 />
                 我同意将本次审阅输入发送给已配置的远程模型。
-              </label>
-              <label className="consent experimental-option">
-                <input
-                  type="checkbox"
-                  checked={includeCodeSemantics}
-                  onChange={(event) => {
-                    setIncludeCodeSemantics(event.target.checked);
-                    setPreflight(null);
-                  }}
-                />
-                启用实验性代码派生约束
-                <span>将额外调用一次模型；发现不是作者需求或风险结论。</span>
               </label>
             </section>
           </section>
@@ -629,7 +593,6 @@ function loadReviewDraft(): ReviewDraft {
     patch: "",
     repoPath: "",
     sources: [],
-    includeCodeSemantics: false,
   };
 
   try {
@@ -641,7 +604,6 @@ function loadReviewDraft(): ReviewDraft {
       patch: typeof value.patch === "string" ? value.patch : "",
       repoPath: typeof value.repoPath === "string" ? value.repoPath : "",
       sources: Array.isArray(value.sources) ? value.sources.filter(isRequirementSourceDraft) : [],
-      includeCodeSemantics: value.includeCodeSemantics === true,
     };
   } catch {
     return empty;

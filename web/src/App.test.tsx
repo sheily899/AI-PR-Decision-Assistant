@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -30,7 +30,7 @@ describe("App", () => {
     cleanup();
   });
 
-  it("从新建审阅页进入模型设置时显示设置页面", async () => {
+  it("从新建审阅页进入模型与连接时，会打开设置页", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "fetch").mockResolvedValue(
       new Response(
@@ -40,7 +40,7 @@ describe("App", () => {
           providers: {
             openai: { configured: false, maskedKey: null },
             anthropic: { configured: false, maskedKey: null },
-            deepseek: { configured: true, maskedKey: "sk-••••1234" },
+            deepseek: { configured: true, maskedKey: "sk-·····234" },
             zhipu: { configured: false, maskedKey: null },
           },
           catalog: {
@@ -58,10 +58,10 @@ describe("App", () => {
 
     await user.click(screen.getAllByRole("link", { name: /模型与连接/ })[0]);
 
-    expect(await screen.findByRole("heading", { name: "选择审阅模型" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "设置审阅模型" })).toBeInTheDocument();
   });
 
-  it("仅向本地预检查端点发送用户提供的输入，并展示中文 L3 边界", async () => {
+  it("填写 Diff 后可以检查输入就绪度，并展示中文的 L3 提示", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(window, "fetch")
@@ -77,7 +77,7 @@ describe("App", () => {
       expect.objectContaining({ method: "POST" }),
     );
     expect(await screen.findByText("L3 · 仅基于 Diff 审阅")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "开始分析" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "开始分析" })).toBeDisabled();
   });
 
   it("L0 时保持开始分析按钮禁用", async () => {
@@ -100,7 +100,7 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "开始分析" })).toBeDisabled();
   });
 
-  it("远程运行需要用户明确授权", async () => {
+  it("远程分析需要用户明确授权", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(window, "fetch")
@@ -108,11 +108,11 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.click(screen.getByRole("radio", { name: "远程模型" }));
-    const consent = screen.getByRole("checkbox", {
-      name: /我同意将本次审阅输入发送给已配置的远程模型/i,
-    });
-    await user.click(consent);
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /我同意将本次审阅输入发送给已配置的远程模型/i,
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "检查输入就绪度" }));
 
     const [, init] = fetchMock.mock.calls[0];
@@ -122,34 +122,50 @@ describe("App", () => {
     });
   });
 
-  it("默认使用远程模型，并禁用尚未支持的本地模型", () => {
+  it("页面不再展示本地模型入口，只保留远程授权", () => {
     render(<App />);
 
-    expect(screen.getByRole("radio", { name: /本地模型.*即将支持/i })).toBeDisabled();
-    expect(screen.getByRole("radio", { name: "远程模型" })).toBeChecked();
+    expect(screen.getByText("模型授权")).toBeInTheDocument();
+    expect(screen.queryByText(/本地模型/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", {
+        name: /我同意将本次审阅输入发送给已配置的远程模型/i,
+      }),
+    ).toBeInTheDocument();
   });
 
-  it("L1-L3 就绪后才能创建审阅", async () => {
+  it("勾选远程授权后，才能创建审阅", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(window, "fetch")
       .mockResolvedValueOnce(new Response(JSON.stringify(L3_PREFLIGHT), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ reviewId: "review-123" }), { status: 202 }));
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ reviewId: "review-123" }), { status: 202 }),
+      );
 
     render(<App />);
 
     await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH);
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /我同意将本次审阅输入发送给已配置的远程模型/i,
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "检查输入就绪度" }));
-    await user.click(await screen.findByRole("button", { name: "开始分析" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "开始分析" })).toBeEnabled();
+    });
+    await user.click(screen.getByRole("button", { name: "开始分析" }));
 
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
       "/api/reviews",
       expect.objectContaining({ method: "POST" }),
     );
     expect(window.location.hash).toBe("#reviews/review-123");
   });
 
-  it("代码派生约束默认关闭，并且只有明确勾选后才发送", async () => {
+  it("页面不再展示实验性代码派生约束", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(window, "fetch")
@@ -158,16 +174,24 @@ describe("App", () => {
     render(<App />);
 
     await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH);
-    const toggle = screen.getByRole("checkbox", { name: /启用实验性代码派生约束/i });
-    expect(toggle).not.toBeChecked();
-    await user.click(toggle);
+    expect(screen.queryByText(/启用实验性代码派生约束/)).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /我同意将本次审阅输入发送给已配置的远程模型/i,
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "检查输入就绪度" }));
 
     const [, init] = fetchMock.mock.calls[0];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ includeCodeSemantics: true });
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      executionMode: "remote",
+      remoteModelConsent: true,
+    });
+    expect(JSON.parse(String(init?.body))).not.toHaveProperty("includeCodeSemantics");
   });
 
-  it("变更需求来源后要求重新检查", async () => {
+  it("变更需求来源后要重新检查", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "fetch").mockResolvedValue(
       new Response(JSON.stringify(L3_PREFLIGHT), { status: 200 }),
@@ -176,8 +200,15 @@ describe("App", () => {
     render(<App />);
 
     await user.type(screen.getByLabelText("Unified Diff"), VALID_PATCH);
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /我同意将本次审阅输入发送给已配置的远程模型/i,
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "检查输入就绪度" }));
-    expect(await screen.findByRole("button", { name: "开始分析" })).toBeEnabled();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "开始分析" })).toBeEnabled();
+    });
     await user.click(screen.getByRole("button", { name: /添加来源/ }));
     await user.type(screen.getByRole("textbox", { name: "内容" }), "退款授权要求");
     expect(screen.getByRole("button", { name: "开始分析" })).toBeDisabled();
@@ -194,7 +225,7 @@ describe("App", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("刷新后恢复未提交的本地草稿，但不恢复远程授权", async () => {
+  it("刷新后会恢复未提交的本地草稿，但不恢复远程授权", async () => {
     const user = userEvent.setup();
     const first = render(<App />);
 

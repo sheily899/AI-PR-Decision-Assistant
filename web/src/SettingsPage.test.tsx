@@ -12,9 +12,9 @@ const SETTINGS_RESPONSE = {
     risk: { provider: "anthropic", model: "claude-sonnet-4-5" },
   },
   providers: {
-    openai: { configured: true, maskedKey: "••••5678" },
+    openai: { configured: true, maskedKey: "sk-·····678" },
     anthropic: { configured: false, maskedKey: null },
-    deepseek: { configured: true, maskedKey: "••••1234" },
+    deepseek: { configured: true, maskedKey: "sk-·····234" },
     zhipu: { configured: false, maskedKey: null },
   },
   catalog: {
@@ -35,21 +35,19 @@ describe("SettingsPage", () => {
     cleanup();
   });
 
-  it("读取本地设置并只展示脱敏后的 key 状态", async () => {
+  it("读取本地设置后，只展示脱敏后的 key 状态", async () => {
     vi.spyOn(window, "fetch").mockResolvedValue(
       new Response(JSON.stringify(SETTINGS_RESPONSE), { status: 200 }),
     );
 
     render(<App />);
 
-    expect(
-      await screen.findByRole("heading", { name: "选择审阅模型" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("已配置：••••1234")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "设置审阅模型" })).toBeInTheDocument();
+    expect(screen.getByText("已配置：sk-·····234")).toBeInTheDocument();
     expect(screen.queryByText(/deepseek-secret/i)).not.toBeInTheDocument();
   });
 
-  it("可为每个 Agent 直接选择模型，并在保存时提交对应绑定", async () => {
+  it("可以为每个审阅步骤直接选择模型，并在保存时提交对应绑定", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .spyOn(window, "fetch")
@@ -61,7 +59,7 @@ describe("SettingsPage", () => {
             defaultTarget: { provider: "openai", model: "gpt-5-mini" },
             providers: {
               ...SETTINGS_RESPONSE.providers,
-              openai: { configured: true, maskedKey: "••••9999" },
+              openai: { configured: true, maskedKey: "sk-·····999" },
             },
           }),
           { status: 200 },
@@ -69,17 +67,11 @@ describe("SettingsPage", () => {
       );
 
     render(<App />);
-    await screen.findByRole("heading", { name: "选择审阅模型" });
+    await screen.findByRole("heading", { name: "设置审阅模型" });
 
-    await user.selectOptions(
-      screen.getByLabelText("理解需求使用的模型"),
-      "openai::gpt-5-mini",
-    );
-    await user.selectOptions(
-      screen.getByLabelText("定位相关代码使用的模型"),
-      "deepseek::deepseek-v4-flash",
-    );
-    await user.click(screen.getAllByText(/管理已连接的 Provider/)[0]);
+    await user.selectOptions(screen.getByLabelText("需求理解使用的模型"), "openai::gpt-5-mini");
+    await user.selectOptions(screen.getByLabelText("代码定位使用的模型"), "deepseek::deepseek-v4-flash");
+    await user.click(screen.getAllByText(/管理已连接的模型凭据/)[0]);
     await user.type(screen.getByLabelText("OpenAI API Key"), "openai-secret-9999");
     await user.click(screen.getByRole("button", { name: "保存并应用" }));
 
@@ -93,30 +85,28 @@ describe("SettingsPage", () => {
     });
 
     await waitFor(() => {
-      expect(
-        screen.getByText("本地模型设置已保存。API Key 只保存在本机后端。"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("设置已保存。API Key 只保存在本机后端。")).toBeInTheDocument();
     });
     expect(screen.queryByDisplayValue("openai-secret-9999")).not.toBeInTheDocument();
-    expect(screen.getByText("已配置：••••9999")).toBeInTheDocument();
+    expect(screen.getByText("已配置：sk-·····999")).toBeInTheDocument();
   });
 
-  it("用审阅步骤说明模型用途，并在选中未连接的模型后就地填写 Key", async () => {
+  it("选中未连接的模型后，会在下方直接出现连接表单", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "fetch").mockResolvedValue(
       new Response(JSON.stringify(SETTINGS_RESPONSE), { status: 200 }),
     );
 
     render(<App />);
-    await screen.findByRole("heading", { name: "选择审阅模型" });
+    await screen.findByRole("heading", { name: "设置审阅模型" });
 
-    expect(screen.getByText("理解需求")).toBeInTheDocument();
-    expect(screen.getByText("定位相关代码")).toBeInTheDocument();
-    expect(screen.getByText("整理审阅重点")).toBeInTheDocument();
+    expect(screen.getByText("需求理解")).toBeInTheDocument();
+    expect(screen.getByText("代码定位")).toBeInTheDocument();
+    expect(screen.getByText("审阅重点")).toBeInTheDocument();
     expect(screen.queryByText("Provider 凭据")).not.toBeInTheDocument();
 
     await user.selectOptions(
-      screen.getByLabelText("定位相关代码使用的模型"),
+      screen.getByLabelText("代码定位使用的模型"),
       "anthropic::claude-sonnet-4-5",
     );
 

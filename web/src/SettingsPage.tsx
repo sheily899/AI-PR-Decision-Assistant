@@ -39,18 +39,18 @@ const PROVIDERS: ProviderName[] = ["openai", "anthropic", "deepseek", "zhipu"];
 const REVIEW_STEPS: Array<{ id: AgentName; label: string; description: string }> = [
   {
     id: "requirement",
-    label: "理解需求",
-    description: "从需求说明中提炼本次变更需要满足的规则。",
+    label: "需求理解",
+    description: "从需求说明里提炼本次变更必须满足的规则。",
   },
   {
     id: "mapping",
-    label: "定位相关代码",
-    description: "把需求关联到本次 Diff 中值得查看的代码位置。",
+    label: "代码定位",
+    description: "把需求关联到本次 Diff 里值得查看的代码位置。",
   },
   {
     id: "risk",
-    label: "整理审阅重点",
-    description: "根据需求与代码证据，生成需要人工确认的问题。",
+    label: "审阅重点",
+    description: "根据需求和代码证据，整理需要人工确认的问题。",
   },
 ];
 
@@ -156,7 +156,7 @@ export function SettingsPage() {
       setAgentTargets(payload.agentTargets);
       setDraftKeys({ openai: "", anthropic: "", deepseek: "", zhipu: "" });
       setClearKeys({ openai: false, anthropic: false, deepseek: false, zhipu: false });
-      setSavedMessage("本地模型设置已保存。API Key 只保存在本机后端。");
+      setSavedMessage("设置已保存。API Key 只保存在本机后端。");
     } catch (reason) {
       setError(messageFrom(reason));
     } finally {
@@ -192,8 +192,8 @@ export function SettingsPage() {
         <header className="page-header">
           <div>
             <p className="eyebrow">本地工作台</p>
-            <h1>选择审阅模型</h1>
-            <p className="lede">为三个审阅步骤选择模型。首次选择某个模型时，可直接在下方连接它的官方 API。</p>
+            <h1>设置审阅模型</h1>
+            <p className="lede">为三个审阅步骤分别选择模型。首次选中某个模型时，可直接在下方连接它的官方 API。</p>
           </div>
           <span className="server-chip">
             <span className="status-dot" /> 本机模式
@@ -204,8 +204,8 @@ export function SettingsPage() {
             <section className="panel model-setup-panel">
               <div className="panel-heading">
                 <div>
-                  <h2>审阅流程</h2>
-                  <p>模型各司其职；你只需要按审阅步骤选择即可。</p>
+                  <h2>按审阅步骤单独指定</h2>
+                  <p>留空时会沿用全局默认模型。这里仅改模型绑定，不改任何审阅逻辑。</p>
                 </div>
               </div>
               <div className="agent-settings-stack">
@@ -244,8 +244,8 @@ export function SettingsPage() {
             </section>
 
             <details className="provider-management">
-              <summary>管理已连接的 Provider（{configuredProviderCount}）</summary>
-              <p>可更新或移除已保存的 API Key。未连接的 Provider 会在选择模型时出现。</p>
+              <summary>管理已连接的模型凭据（{configuredProviderCount}）</summary>
+              <p>可更新或移除已保存的 API Key。未连接的模型会在选择时提示补充。</p>
               <div className="provider-management-list">
                 {PROVIDERS.filter((provider) => settings?.providers[provider].configured).map((provider) => (
                   <fieldset className="provider-management-row" key={provider}>
@@ -281,7 +281,7 @@ export function SettingsPage() {
                           }))
                         }
                       />
-                      移除此 Provider 的 Key
+                      移除这个模型的密钥
                     </label>
                   </fieldset>
                 ))}
