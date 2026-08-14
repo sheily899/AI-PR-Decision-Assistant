@@ -1,0 +1,1172 @@
+{
+  "schema_version": 1,
+  "total_rows": 64,
+  "overall": {
+    "total": 64,
+    "strict_e2e": {
+      "pass": 26,
+      "fail": 38,
+      "unsure": 0
+    },
+    "requirement_match": {
+      "pass": 30,
+      "fail": 34,
+      "unsure": 0
+    },
+    "mapping_relevance": {
+      "pass": 33,
+      "unsure": 28,
+      "fail": 3
+    },
+    "mapping_evidence_sufficiency": {
+      "pass": 33,
+      "fail": 31,
+      "unsure": 0
+    },
+    "focus_quality": {
+      "pass": 28,
+      "fail": 35,
+      "unsure": 1
+    },
+    "focus_grounding": {
+      "pass": 28,
+      "fail": 35,
+      "unsure": 1
+    }
+  },
+  "by_arm": {
+    "diff_only": {
+      "total": 32,
+      "strict_e2e": {
+        "fail": 32,
+        "pass": 0,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "fail": 32,
+        "pass": 0,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "unsure": 28,
+        "pass": 3,
+        "fail": 1
+      },
+      "mapping_evidence_sufficiency": {
+        "fail": 29,
+        "pass": 3,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "fail": 29,
+        "pass": 2,
+        "unsure": 1
+      },
+      "focus_grounding": {
+        "fail": 29,
+        "pass": 2,
+        "unsure": 1
+      }
+    },
+    "requirement_diff": {
+      "total": 32,
+      "strict_e2e": {
+        "pass": 26,
+        "fail": 6,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "pass": 30,
+        "fail": 2,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "pass": 30,
+        "fail": 2,
+        "unsure": 0
+      },
+      "mapping_evidence_sufficiency": {
+        "pass": 30,
+        "fail": 2,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "pass": 26,
+        "fail": 6,
+        "unsure": 0
+      },
+      "focus_grounding": {
+        "pass": 26,
+        "fail": 6,
+        "unsure": 0
+      }
+    }
+  },
+  "by_arm_level": {
+    "diff_only:L3": {
+      "total": 32,
+      "strict_e2e": {
+        "fail": 32,
+        "pass": 0,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "fail": 32,
+        "pass": 0,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "unsure": 28,
+        "pass": 3,
+        "fail": 1
+      },
+      "mapping_evidence_sufficiency": {
+        "fail": 29,
+        "pass": 3,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "fail": 29,
+        "pass": 2,
+        "unsure": 1
+      },
+      "focus_grounding": {
+        "fail": 29,
+        "pass": 2,
+        "unsure": 1
+      }
+    },
+    "requirement_diff:L1": {
+      "total": 19,
+      "strict_e2e": {
+        "pass": 13,
+        "fail": 6,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "pass": 17,
+        "fail": 2,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "pass": 17,
+        "fail": 2,
+        "unsure": 0
+      },
+      "mapping_evidence_sufficiency": {
+        "pass": 17,
+        "fail": 2,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "pass": 13,
+        "fail": 6,
+        "unsure": 0
+      },
+      "focus_grounding": {
+        "pass": 13,
+        "fail": 6,
+        "unsure": 0
+      }
+    },
+    "requirement_diff:L2": {
+      "total": 13,
+      "strict_e2e": {
+        "pass": 13,
+        "fail": 0,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "pass": 13,
+        "fail": 0,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "pass": 13,
+        "fail": 0,
+        "unsure": 0
+      },
+      "mapping_evidence_sufficiency": {
+        "pass": 13,
+        "fail": 0,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "pass": 13,
+        "fail": 0,
+        "unsure": 0
+      },
+      "focus_grounding": {
+        "pass": 13,
+        "fail": 0,
+        "unsure": 0
+      }
+    }
+  },
+  "by_source_level": {
+    "L1": {
+      "total": 38,
+      "strict_e2e": {
+        "pass": 13,
+        "fail": 25,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "pass": 17,
+        "fail": 21,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "pass": 20,
+        "unsure": 15,
+        "fail": 3
+      },
+      "mapping_evidence_sufficiency": {
+        "pass": 20,
+        "fail": 18,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "pass": 15,
+        "fail": 22,
+        "unsure": 1
+      },
+      "focus_grounding": {
+        "pass": 15,
+        "fail": 22,
+        "unsure": 1
+      }
+    },
+    "L2": {
+      "total": 26,
+      "strict_e2e": {
+        "fail": 13,
+        "pass": 13,
+        "unsure": 0
+      },
+      "requirement_match": {
+        "fail": 13,
+        "pass": 13,
+        "unsure": 0
+      },
+      "mapping_relevance": {
+        "unsure": 13,
+        "pass": 13,
+        "fail": 0
+      },
+      "mapping_evidence_sufficiency": {
+        "fail": 13,
+        "pass": 13,
+        "unsure": 0
+      },
+      "focus_quality": {
+        "fail": 13,
+        "pass": 13,
+        "unsure": 0
+      },
+      "focus_grounding": {
+        "fail": 13,
+        "pass": 13,
+        "unsure": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "blind_id": "BLIND-001",
+      "case_id": "case-011",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-002",
+      "case_id": "case-023",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-002",
+      "case_id": "case-023",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-003",
+      "case_id": "case-011",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-004",
+      "case_id": "case-017",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-005",
+      "case_id": "case-016",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-005",
+      "case_id": "case-016",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "unsure",
+      "focus_grounding": "unsure"
+    },
+    {
+      "blind_id": "BLIND-005",
+      "case_id": "case-016",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-003",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-006",
+      "case_id": "case-022",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-007",
+      "case_id": "case-008",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-008",
+      "case_id": "case-002",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-009",
+      "case_id": "case-004",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-009",
+      "case_id": "case-004",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-010",
+      "case_id": "case-017",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-011",
+      "case_id": "case-009",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-011",
+      "case_id": "case-009",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-012",
+      "case_id": "case-004",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-012",
+      "case_id": "case-004",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-013",
+      "case_id": "case-005",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-014",
+      "case_id": "case-012",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-015",
+      "case_id": "case-001",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-016",
+      "case_id": "case-019",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-017",
+      "case_id": "case-006",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-018",
+      "case_id": "case-018",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-019",
+      "case_id": "case-013",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-020",
+      "case_id": "case-010",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-021",
+      "case_id": "case-015",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "fail",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-022",
+      "case_id": "case-014",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-022",
+      "case_id": "case-014",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "fail",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-022",
+      "case_id": "case-014",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-003",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "fail",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-023",
+      "case_id": "case-020",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-024",
+      "case_id": "case-020",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-025",
+      "case_id": "case-013",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-026",
+      "case_id": "case-016",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-026",
+      "case_id": "case-016",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-026",
+      "case_id": "case-016",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-003",
+      "strict_e2e": "fail",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-027",
+      "case_id": "case-007",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-028",
+      "case_id": "case-003",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-028",
+      "case_id": "case-003",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-028",
+      "case_id": "case-003",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-003",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-029",
+      "case_id": "case-010",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-030",
+      "case_id": "case-022",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-031",
+      "case_id": "case-007",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-032",
+      "case_id": "case-019",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-033",
+      "case_id": "case-021",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-034",
+      "case_id": "case-014",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-034",
+      "case_id": "case-014",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-034",
+      "case_id": "case-014",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-003",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-035",
+      "case_id": "case-002",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-036",
+      "case_id": "case-015",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-037",
+      "case_id": "case-006",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-038",
+      "case_id": "case-003",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-038",
+      "case_id": "case-003",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-038",
+      "case_id": "case-003",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-003",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-039",
+      "case_id": "case-009",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-039",
+      "case_id": "case-009",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-040",
+      "case_id": "case-005",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-041",
+      "case_id": "case-008",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-042",
+      "case_id": "case-018",
+      "arm": "diff_only",
+      "runtime_input_level": "L3",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "fail",
+      "requirement_match": "fail",
+      "mapping_relevance": "unsure",
+      "mapping_evidence_sufficiency": "fail",
+      "focus_quality": "fail",
+      "focus_grounding": "fail"
+    },
+    {
+      "blind_id": "BLIND-043",
+      "case_id": "case-012",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-044",
+      "case_id": "case-021",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-045",
+      "case_id": "case-001",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L1",
+      "source_input_level": "L1",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-046",
+      "case_id": "case-023",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-001",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    },
+    {
+      "blind_id": "BLIND-046",
+      "case_id": "case-023",
+      "arm": "requirement_diff",
+      "runtime_input_level": "L2",
+      "source_input_level": "L2",
+      "gt_requirement_id": "GT-REQ-002",
+      "strict_e2e": "pass",
+      "requirement_match": "pass",
+      "mapping_relevance": "pass",
+      "mapping_evidence_sufficiency": "pass",
+      "focus_quality": "pass",
+      "focus_grounding": "pass"
+    }
+  ]
+}

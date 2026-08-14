@@ -9,10 +9,17 @@ from pydantic import ValidationError
 from pr_decision.evaluation.trace_coverage import (
     BlindAdjudicationResponse,
     TraceAlignmentTemplate,
+    TraceDimensionJudgment,
+    TraceRequirementJudgment,
+    TraceStrictE2EJudgment,
+    TraceV2AdjudicationResponse,
+    aggregate_trace_v2_results,
     build_blind_pilot_package,
     build_empty_adjudication_responses,
+    build_full_business_trace_template,
     build_gt_atomicity_review,
     validate_blind_adjudications,
+    validate_trace_v2_adjudications,
     write_trace_pilot_artifacts,
 )
 
@@ -233,6 +240,61 @@ def test_trace_pilot_writer_creates_package_response_and_atomicity_files(tmp_pat
     assert "case_id" in json.dumps(source_index)
 
 
+def test_business_blind_package_uses_actual_session_requirement_input(tmp_path: Path) -> None:
+    full_template_path = tmp_path / "business-template.json"
+    full_template_path.write_text(
+        json.dumps(
+            [
+                item.model_dump(mode="json")
+                for item in build_full_business_trace_template(
+                    manifest_path=PROJECT_ROOT
+                    / "datasets"
+                    / "business-semantics"
+                    / "manifest.jsonl",
+                    sessions_root=PROJECT_ROOT
+                    / "storage"
+                    / "evaluation"
+                    / "sessions-business-semantics",
+                )
+            ],
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    write_trace_pilot_artifacts(
+        project_root=PROJECT_ROOT,
+        template_path=full_template_path,
+        output_dir=tmp_path,
+        seed="business-trace-v2-2026-08-14",
+        rubric_version="business-trace-v2",
+    )
+    package = json.loads((tmp_path / "blind-package.json").read_text(encoding="utf-8"))
+    source_index = {
+        item["blind_id"]: item
+        for item in json.loads(
+            (tmp_path / "maintainer-source-index.json").read_text(encoding="utf-8")
+        )
+    }
+    items = {item["blind_id"]: item for item in package["items"]}
+    diff_only_case_001 = next(
+        blind_id
+        for blind_id, item in source_index.items()
+        if item["case_id"] == "case-001" and item["mode"] == "diff_only"
+    )
+    requirement_diff_case_001 = next(
+        blind_id
+        for blind_id, item in source_index.items()
+        if item["case_id"] == "case-001" and item["mode"] == "requirement_diff"
+    )
+
+    diff_only_source = _evidence_content(items[diff_only_case_001], "REQ-SOURCE")
+    requirement_diff_source = _evidence_content(items[requirement_diff_case_001], "REQ-SOURCE")
+
+    assert diff_only_source.startswith("No authored requirement was supplied")
+    assert "renamed model" not in diff_only_source
+    assert "renamed model" in requirement_diff_source
+
+
 def test_trace_pilot_cli_writes_artifacts(tmp_path: Path) -> None:
     result = subprocess.run(
         [
@@ -255,6 +317,140 @@ def test_trace_pilot_cli_writes_artifacts(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "blind-package.json").exists()
+
+
+def test_full_business_trace_template_covers_all_23_cases_and_46_arms() -> None:
+    template = build_full_business_trace_template(
+        manifest_path=PROJECT_ROOT / "datasets" / "business-semantics" / "manifest.jsonl",
+        sessions_root=PROJECT_ROOT / "storage" / "evaluation" / "sessions-business-semantics",
+    )
+
+    assert len(template) == 46
+    assert {item.mode for item in template} == {"diff_only", "requirement_diff"}
+    assert {item.ground_truth_snapshot for item in template} == {"atomic_v2"}
+    assert {item.case_id for item in template} == {
+        f"case-{number:03d}" for number in range(1, 24)
+    }
+    assert all(item.status == "pending_blind_adjudication" for item in template)
+
+
+def test_trace_v2_response_validation_and_strict_aggregation() -> None:
+    package = build_blind_pilot_package(
+        project_root=PROJECT_ROOT,
+        template_path=ATOMIC_V2_PILOT_TEMPLATE,
+        seed="trace-pilot-atomic-v2",
+    )
+    responses = [
+        TraceV2AdjudicationResponse(
+            blind_id=item.blind_id,
+            judgments={
+                requirement.requirement_id: TraceRequirementJudgment(
+                    requirement_match=_dimension(
+                        "pass", _first_ids(item.predicted_requirements), ["REQ-SOURCE"]
+                    ),
+                    mapping_relevance=_dimension(
+                        "pass", _first_ids(item.predicted_mappings), _first_evidence_ids(item)
+                    ),
+                    mapping_evidence_sufficiency=_dimension(
+                        "pass", _first_ids(item.predicted_mappings), _first_evidence_ids(item)
+                    ),
+                    focus_quality=_dimension(
+                        "pass", _first_ids(item.predicted_focuses), ["REQ-SOURCE"]
+                    ),
+                    focus_grounding=_dimension(
+                        "pass",
+                        _first_ids(item.predicted_focuses),
+                        ["REQ-SOURCE", *_first_evidence_ids(item)],
+                    ),
+                    strict_e2e=TraceStrictE2EJudgment(
+                        status="pass",
+                        reason="All core dimensions pass in this synthetic fixture.",
+                    ),
+                )
+                for requirement in item.gt_requirements
+            },
+            notes="Synthetic all-pass response for aggregation contract.",
+        )
+        for item in package.items
+    ]
+
+    validate_trace_v2_adjudications(package, responses)
+    summary = aggregate_trace_v2_results(package, responses)
+
+    assert summary.total_requirements == 10
+    assert summary.strict_e2e["pass"] == 10
+    assert summary.strict_e2e["fail"] == 0
+    assert summary.dimension_counts["mapping_evidence_sufficiency"]["pass"] == 10
+
+
+def test_trace_v2_validation_rejects_inconsistent_declared_strict_e2e() -> None:
+    package = build_blind_pilot_package(
+        project_root=PROJECT_ROOT,
+        template_path=ATOMIC_V2_PILOT_TEMPLATE,
+        seed="trace-pilot-atomic-v2",
+    )
+    responses = [
+        TraceV2AdjudicationResponse(
+            blind_id=item.blind_id,
+            judgments={
+                requirement.requirement_id: TraceRequirementJudgment(
+                    requirement_match=_dimension("pass", [], []),
+                    mapping_relevance=_dimension("pass", [], []),
+                    mapping_evidence_sufficiency=_dimension("pass", [], []),
+                    focus_quality=_dimension("pass", [], []),
+                    focus_grounding=_dimension("pass", [], []),
+                    strict_e2e=TraceStrictE2EJudgment(
+                        status="fail",
+                        reason="Incorrect declared strict result for contract validation.",
+                    ),
+                )
+                for requirement in item.gt_requirements
+            },
+            notes="Synthetic inconsistent response.",
+        )
+        for item in package.items
+    ]
+
+    with pytest.raises(ValueError, match="declared strict_e2e"):
+        validate_trace_v2_adjudications(package, responses)
+
+
+def _dimension(
+    status: str, prediction_ids: list[str], evidence_ids: list[str]
+) -> TraceDimensionJudgment:
+    return TraceDimensionJudgment(
+        status=status,
+        prediction_ids=prediction_ids,
+        evidence_ids=evidence_ids,
+        reason=f"{status} for test fixture.",
+    )
+
+
+def _first_ids(entries: list) -> list[str]:
+    if not entries:
+        return []
+    entry = entries[0]
+    if hasattr(entry, "requirement_id"):
+        return [entry.requirement_id]
+    if hasattr(entry, "mapping_id"):
+        return [entry.mapping_id]
+    return [entry.focus_id]
+
+
+def _first_evidence_ids(item) -> list[str]:
+    return [
+        evidence.evidence_id
+        for evidence in item.evidence_catalog
+        if evidence.evidence_id.startswith("EV-HUNK-")
+    ][:1]
+
+
+def _evidence_content(item: dict, evidence_id: str) -> str:
+    return next(
+        evidence["content"]
+        for evidence in item["evidence_catalog"]
+        if evidence["evidence_id"] == evidence_id
+    )
 
 
 def _empty_response(item) -> BlindAdjudicationResponse:

@@ -3,11 +3,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, model_validator
 
+from pr_decision.evaluation.dataset import load_validated_cases
 from pr_decision.models import StrictModel
 
 
@@ -66,7 +68,9 @@ class BlindPilotItem(StrictModel):
 
 class BlindPilotPackage(StrictModel):
     schema_version: Literal[1] = 1
-    rubric_version: Literal["e2e-trace-pilot-v1"] = "e2e-trace-pilot-v1"
+    rubric_version: Literal["e2e-trace-pilot-v1", "business-trace-v2"] = (
+        "e2e-trace-pilot-v1"
+    )
     ground_truth_snapshot: Literal["aggregate_v1", "atomic_v2"]
     instructions: list[str]
     items: list[BlindPilotItem] = Field(min_length=1)
@@ -78,6 +82,49 @@ class BlindAdjudicationResponse(StrictModel):
     supported_mapping_ids: dict[str, list[str]]
     supported_focus_ids: dict[str, list[str]]
     notes: str = Field(min_length=1)
+
+
+TraceJudgmentStatus = Literal["pass", "fail", "unsure"]
+TraceDimensionName = Literal[
+    "requirement_match",
+    "mapping_relevance",
+    "mapping_evidence_sufficiency",
+    "focus_quality",
+    "focus_grounding",
+]
+
+
+class TraceDimensionJudgment(StrictModel):
+    status: TraceJudgmentStatus
+    prediction_ids: list[str]
+    evidence_ids: list[str]
+    reason: str = Field(min_length=1)
+
+
+class TraceStrictE2EJudgment(StrictModel):
+    status: TraceJudgmentStatus
+    reason: str = Field(min_length=1)
+
+
+class TraceRequirementJudgment(StrictModel):
+    requirement_match: TraceDimensionJudgment
+    mapping_relevance: TraceDimensionJudgment
+    mapping_evidence_sufficiency: TraceDimensionJudgment
+    focus_quality: TraceDimensionJudgment
+    focus_grounding: TraceDimensionJudgment
+    strict_e2e: TraceStrictE2EJudgment | None = None
+
+
+class TraceV2AdjudicationResponse(StrictModel):
+    blind_id: str = Field(pattern=r"^BLIND-[0-9]{3}$")
+    judgments: dict[str, TraceRequirementJudgment]
+    notes: str = Field(min_length=1)
+
+
+class TraceV2AggregateSummary(StrictModel):
+    total_requirements: int
+    dimension_counts: dict[str, dict[TraceJudgmentStatus, int]]
+    strict_e2e: dict[TraceJudgmentStatus, int]
 
 
 class TraceAdjudication(StrictModel):
@@ -121,6 +168,9 @@ def build_blind_pilot_package(
     template_path: Path,
     *,
     seed: str,
+    rubric_version: Literal["e2e-trace-pilot-v1", "business-trace-v2"] = (
+        "e2e-trace-pilot-v1"
+    ),
 ) -> BlindPilotPackage:
     templates = [
         TraceAlignmentTemplate.model_validate(item)
@@ -142,6 +192,7 @@ def build_blind_pilot_package(
         for index, template in enumerate(ordered, start=1)
     ]
     return BlindPilotPackage(
+        rubric_version=rubric_version,
         ground_truth_snapshot=snapshots.pop(),
         instructions=[
             "Judge semantic alignment only from the frozen GT and evidence shown here.",
@@ -203,6 +254,120 @@ def build_empty_adjudication_responses(
     ]
 
 
+def build_full_business_trace_template(
+    manifest_path: Path,
+    sessions_root: Path,
+) -> list[TraceAlignmentTemplate]:
+    cases = load_validated_cases(manifest_path)
+    templates: list[TraceAlignmentTemplate] = []
+    for case in cases:
+        gt_requirement_ids = [
+            requirement.evidence_id for requirement in case.ground_truth.requirement_points
+        ]
+        gt_mapping_ids = [mapping.evidence_id for mapping in case.ground_truth.mapping]
+        gt_focus_ids = [
+            focus.evidence_id
+            for focus in case.ground_truth.review_focus
+            if focus.evidence_id is not None
+        ]
+        for mode in ("diff_only", "requirement_diff"):
+            session_path = sessions_root / case.case_id / mode
+            requirement = _read_session_json(session_path, "requirement.json")
+            risk = _read_session_json(session_path, "risk.json")
+            templates.append(
+                TraceAlignmentTemplate(
+                    schema_version=1,
+                    status="pending_blind_adjudication",
+                    ground_truth_snapshot="atomic_v2",
+                    case_id=case.case_id,
+                    mode=mode,
+                    session_fingerprint=_session_fingerprint(session_path),
+                    gt_requirement_ids=gt_requirement_ids,
+                    gt_mapping_ids=gt_mapping_ids,
+                    gt_focus_ids=gt_focus_ids,
+                    predicted_requirement_ids=[
+                        f"PRED-REQ-{index:03d}"
+                        for index, _ in enumerate(requirement.get("points", []), start=1)
+                    ],
+                    predicted_focus_ids=[
+                        f"PRED-FOCUS-{index:03d}"
+                        for index, _ in enumerate(risk.get("top_review_focus", []), start=1)
+                    ],
+                    mapping_claim_ids_available=True,
+                    adjudication=None,
+                )
+            )
+    return templates
+
+
+def validate_trace_v2_adjudications(
+    package: BlindPilotPackage,
+    responses: list[TraceV2AdjudicationResponse],
+) -> None:
+    expected = {item.blind_id: item for item in package.items}
+    actual = [response.blind_id for response in responses]
+    if len(actual) != len(set(actual)) or set(actual) != set(expected):
+        raise ValueError("each blind item requires exactly one response")
+
+    for response in responses:
+        item = expected[response.blind_id]
+        gt_ids = {requirement.requirement_id for requirement in item.gt_requirements}
+        if set(response.judgments) != gt_ids:
+            raise ValueError("every GT requirement requires one five-dimension judgment")
+        known_prediction_ids = {
+            *(requirement.requirement_id for requirement in item.predicted_requirements),
+            *(mapping.mapping_id for mapping in item.predicted_mappings),
+            *(focus.focus_id for focus in item.predicted_focuses),
+        }
+        known_evidence_ids = {
+            *(evidence.evidence_id for evidence in item.evidence_catalog),
+            *(evidence_id for mapping in item.predicted_mappings for evidence_id in mapping.evidence_ids),
+            *(evidence_id for focus in item.predicted_focuses for evidence_id in focus.evidence_ids),
+        }
+        for judgment in response.judgments.values():
+            for dimension in _iter_dimension_judgments(judgment):
+                unknown_predictions = set(dimension.prediction_ids) - known_prediction_ids
+                if unknown_predictions:
+                    raise ValueError(
+                        f"unknown prediction ID: {min(unknown_predictions)}"
+                    )
+                unknown_evidence = set(dimension.evidence_ids) - known_evidence_ids
+                if unknown_evidence:
+                    raise ValueError(f"unknown evidence ID: {min(unknown_evidence)}")
+            if (
+                judgment.strict_e2e is not None
+                and judgment.strict_e2e.status != _strict_e2e_status(judgment)
+            ):
+                raise ValueError("declared strict_e2e does not match computed status")
+
+
+def aggregate_trace_v2_results(
+    package: BlindPilotPackage,
+    responses: list[TraceV2AdjudicationResponse],
+) -> TraceV2AggregateSummary:
+    validate_trace_v2_adjudications(package, responses)
+    dimension_counts: dict[str, Counter[str]] = {
+        name: Counter({"pass": 0, "fail": 0, "unsure": 0})
+        for name in _DIMENSION_NAMES
+    }
+    strict_counts: Counter[str] = Counter({"pass": 0, "fail": 0, "unsure": 0})
+    total = 0
+    for response in responses:
+        for judgment in response.judgments.values():
+            total += 1
+            for name, dimension in _named_dimension_judgments(judgment):
+                dimension_counts[name][dimension.status] += 1
+            strict_counts[_strict_e2e_status(judgment)] += 1
+    return TraceV2AggregateSummary(
+        total_requirements=total,
+        dimension_counts={
+            name: {status: counter[status] for status in ("pass", "fail", "unsure")}
+            for name, counter in dimension_counts.items()
+        },
+        strict_e2e={status: strict_counts[status] for status in ("pass", "fail", "unsure")},
+    )
+
+
 def build_gt_atomicity_review(manifest_path: Path) -> list[dict]:
     rows: list[dict] = []
     for raw_line in manifest_path.read_text(encoding="utf-8").splitlines():
@@ -241,8 +406,13 @@ def write_trace_pilot_artifacts(
     output_dir: Path,
     *,
     seed: str,
+    rubric_version: Literal["e2e-trace-pilot-v1", "business-trace-v2"] = (
+        "e2e-trace-pilot-v1"
+    ),
 ) -> None:
-    package = build_blind_pilot_package(project_root, template_path, seed=seed)
+    package = build_blind_pilot_package(
+        project_root, template_path, seed=seed, rubric_version=rubric_version
+    )
     responses = build_empty_adjudication_responses(package)
     atomicity = build_gt_atomicity_review(
         project_root / "datasets" / "business-semantics" / "manifest.jsonl"
@@ -267,12 +437,18 @@ def main() -> int:
     parser.add_argument("--template", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--seed", required=True)
+    parser.add_argument(
+        "--rubric-version",
+        choices=("e2e-trace-pilot-v1", "business-trace-v2"),
+        default="e2e-trace-pilot-v1",
+    )
     args = parser.parse_args()
     write_trace_pilot_artifacts(
         args.project_root.resolve(),
         args.template.resolve(),
         args.output_dir.resolve(),
         seed=args.seed,
+        rubric_version=args.rubric_version,
     )
     return 0
 
@@ -282,6 +458,56 @@ def _require_known_ids(values: dict[str, list[str]], known: set[str], label: str
     unknown = cited - known
     if unknown:
         raise ValueError(f"unknown {label} ID: {min(unknown)}")
+
+
+_DIMENSION_NAMES: tuple[TraceDimensionName, ...] = (
+    "requirement_match",
+    "mapping_relevance",
+    "mapping_evidence_sufficiency",
+    "focus_quality",
+    "focus_grounding",
+)
+
+
+def _iter_dimension_judgments(
+    judgment: TraceRequirementJudgment,
+) -> list[TraceDimensionJudgment]:
+    return [dimension for _, dimension in _named_dimension_judgments(judgment)]
+
+
+def _named_dimension_judgments(
+    judgment: TraceRequirementJudgment,
+) -> list[tuple[TraceDimensionName, TraceDimensionJudgment]]:
+    return [(name, getattr(judgment, name)) for name in _DIMENSION_NAMES]
+
+
+def _strict_e2e_status(judgment: TraceRequirementJudgment) -> TraceJudgmentStatus:
+    core = (
+        judgment.requirement_match.status,
+        judgment.mapping_evidence_sufficiency.status,
+        judgment.focus_quality.status,
+        judgment.focus_grounding.status,
+    )
+    if all(status == "pass" for status in core):
+        return "pass"
+    if any(status == "fail" for status in core):
+        return "fail"
+    return "unsure"
+
+
+def _read_session_json(session_path: Path, artifact_name: str) -> dict:
+    try:
+        return json.loads((session_path / artifact_name).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"session artifact is missing or invalid: {session_path}") from error
+
+
+def _session_fingerprint(session_path: Path) -> str:
+    digest = hashlib.sha256()
+    for artifact_name in ("manifest.json", "requirement.json", "mapping.json", "risk.json"):
+        digest.update(artifact_name.encode())
+        digest.update((session_path / artifact_name).read_bytes())
+    return f"sha256:{digest.hexdigest()}"
 
 
 def _build_blind_item(
@@ -300,6 +526,9 @@ def _build_blind_item(
         / template.mode
     )
     case = json.loads(case_path.read_text(encoding="utf-8"))
+    session_requirement_text = (session_path / "input" / "requirement.md").read_text(
+        encoding="utf-8"
+    )
     requirement = json.loads((session_path / "requirement.json").read_text(encoding="utf-8"))
     mapping = json.loads((session_path / "mapping.json").read_text(encoding="utf-8"))
     risk = json.loads((session_path / "risk.json").read_text(encoding="utf-8"))
@@ -390,7 +619,7 @@ def _build_blind_item(
         predicted_mappings=predicted_mappings,
         predicted_focuses=predicted_focuses,
         evidence_catalog=_build_evidence_catalog(
-            requirement_text=case["input"]["requirement"]["description"],
+            requirement_text=session_requirement_text,
             evidence_excerpts=excerpts,
             requirement_points=requirement.get("points", []),
             mapping_claims=mapping.get("claims", []),

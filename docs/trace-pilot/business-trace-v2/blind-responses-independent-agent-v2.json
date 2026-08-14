@@ -1,0 +1,4205 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003",
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-010",
+            "EV-HUNK-012"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003",
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-010",
+            "EV-HUNK-012"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-002",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-003",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-004",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-005",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002",
+            "PRED-MAP-006"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-004",
+            "EV-HUNK-002",
+            "EV-HUNK-006"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002",
+            "PRED-MAP-006"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-004",
+            "EV-HUNK-002",
+            "EV-HUNK-006"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-004"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-004"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-003",
+            "PRED-MAP-006"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-005",
+            "EV-HUNK-002",
+            "EV-HUNK-006"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-003",
+            "PRED-MAP-006"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-005",
+            "EV-HUNK-002",
+            "EV-HUNK-006"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-004"
+          ],
+          "reason": "Reviewer question is directionally related, but it is unclear whether it covers the GT core risk."
+        },
+        "focus_grounding": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-004"
+          ],
+          "reason": "Focus evidence is incomplete or unclear, though not clearly wrong."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-004",
+            "PRED-MAP-005",
+            "PRED-MAP-006"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-009",
+            "EV-HUNK-008",
+            "EV-HUNK-002",
+            "EV-HUNK-006"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-004",
+            "PRED-MAP-005",
+            "PRED-MAP-006"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-009",
+            "EV-HUNK-008",
+            "EV-HUNK-002",
+            "EV-HUNK-006"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-009"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-009"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-006",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-007",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-008",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-005",
+            "EV-HUNK-003"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-005",
+            "EV-HUNK-003"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-009",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-003",
+            "EV-HUNK-013",
+            "EV-HUNK-017",
+            "EV-HUNK-018",
+            "EV-HUNK-019"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-003",
+            "EV-HUNK-013",
+            "EV-HUNK-017",
+            "EV-HUNK-018",
+            "EV-HUNK-019"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-014"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-014"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-010",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003",
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-010"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003",
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-010"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-011",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-004",
+            "EV-HUNK-006",
+            "EV-HUNK-007"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-004",
+            "EV-HUNK-006",
+            "EV-HUNK-007"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-004",
+            "EV-HUNK-006",
+            "EV-HUNK-007"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-004",
+            "EV-HUNK-006",
+            "EV-HUNK-007"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-012",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-013",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-010"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-010"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-010"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-010"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-014",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-015",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-016",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013",
+            "EV-HUNK-014"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013",
+            "EV-HUNK-014"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-017",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013",
+            "EV-HUNK-014",
+            "EV-HUNK-015",
+            "EV-HUNK-016",
+            "EV-HUNK-017",
+            "EV-HUNK-018",
+            "EV-HUNK-019",
+            "EV-HUNK-020",
+            "EV-HUNK-021",
+            "EV-HUNK-022",
+            "EV-HUNK-023",
+            "EV-HUNK-024",
+            "EV-HUNK-025",
+            "EV-HUNK-026",
+            "EV-HUNK-027"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013",
+            "EV-HUNK-014",
+            "EV-HUNK-015",
+            "EV-HUNK-016",
+            "EV-HUNK-017",
+            "EV-HUNK-018",
+            "EV-HUNK-019",
+            "EV-HUNK-020",
+            "EV-HUNK-021",
+            "EV-HUNK-022",
+            "EV-HUNK-023",
+            "EV-HUNK-024",
+            "EV-HUNK-025",
+            "EV-HUNK-026",
+            "EV-HUNK-027"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-018",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "REQ-SOURCE"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "REQ-SOURCE"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-019",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-020",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-021",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence is clearly unrelated to the GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-022",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-007",
+            "EV-HUNK-035",
+            "EV-HUNK-036",
+            "EV-HUNK-048"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-007",
+            "EV-HUNK-035",
+            "EV-HUNK-036",
+            "EV-HUNK-048"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001",
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-007",
+            "EV-HUNK-035"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001",
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-007",
+            "EV-HUNK-035"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-007",
+            "EV-HUNK-035",
+            "EV-HUNK-036",
+            "EV-HUNK-048"
+          ],
+          "reason": "Cited evidence is clearly unrelated to the GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-007",
+            "EV-HUNK-035",
+            "EV-HUNK-036",
+            "EV-HUNK-048"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001",
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-007",
+            "EV-HUNK-035"
+          ],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001",
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-007",
+            "EV-HUNK-035"
+          ],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-007",
+            "EV-HUNK-035",
+            "EV-HUNK-036",
+            "EV-HUNK-048"
+          ],
+          "reason": "Cited evidence is clearly unrelated to the GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-007",
+            "EV-HUNK-035",
+            "EV-HUNK-036",
+            "EV-HUNK-048"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001",
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-007",
+            "EV-HUNK-035"
+          ],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001",
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-007",
+            "EV-HUNK-035"
+          ],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-023",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-024",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-002",
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002",
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-007",
+            "EV-HUNK-004",
+            "EV-HUNK-002",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-003"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002",
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-007",
+            "EV-HUNK-004",
+            "EV-HUNK-002",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-003"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-007",
+            "EV-HUNK-006"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-007",
+            "EV-HUNK-006"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-025",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013",
+            "EV-HUNK-014"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013",
+            "EV-HUNK-014"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-026",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-009"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-009"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-009"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-009"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-009"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-009"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-027",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-028",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-011"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005",
+            "EV-HUNK-011"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-005"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-029",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-030",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-007"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-007"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-031",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-032",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-033",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-034",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-035",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-036",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-005",
+            "EV-HUNK-015",
+            "EV-HUNK-016",
+            "EV-HUNK-033"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-005",
+            "EV-HUNK-015",
+            "EV-HUNK-016",
+            "EV-HUNK-033"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002",
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-037",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-002"
+          ],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-002"
+          ],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-038",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-039",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-040",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005",
+            "EV-HUNK-006",
+            "EV-HUNK-007",
+            "EV-HUNK-008",
+            "EV-HUNK-009",
+            "EV-HUNK-010",
+            "EV-HUNK-011",
+            "EV-HUNK-012",
+            "EV-HUNK-013"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-041",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-042",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "EV-DIFF-ONLY-INPUT"
+          ],
+          "reason": "Candidate requirement is absent, generic, contradictory, or about a neighboring obligation rather than this GT."
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "Cited evidence touches changed code but anonymous context is insufficient to confirm this GT path."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001",
+            "EV-HUNK-002",
+            "EV-HUNK-003",
+            "EV-HUNK-004",
+            "EV-HUNK-005"
+          ],
+          "reason": "The cited excerpts do not support implementation or validation of this GT obligation."
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Reviewer question is absent, generic, off-topic, or checks the wrong risk for this GT."
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "Focus lacks supporting requirement/code evidence for this GT question or cites evidence for the wrong concern."
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "At least one core dimension failed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-043",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-003",
+            "EV-HUNK-009"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-003",
+            "EV-HUNK-009"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-044",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-008"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-003"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-008"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-045",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-004"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  },
+  {
+    "blind_id": "BLIND-046",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-003",
+            "EV-HUNK-005"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-001"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-003",
+            "EV-HUNK-005"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-003"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-REQ-002"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE"
+          ],
+          "reason": "Candidate statement and acceptance criteria express the same GT business obligation."
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "Cited evidence is on an implementation, validation, schema, or test path affecting this GT obligation."
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-MAP-002"
+          ],
+          "evidence_ids": [
+            "EV-HUNK-001"
+          ],
+          "reason": "The cited excerpts are sufficient to show how the code implements, validates, or affects this GT obligation."
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Reviewer question concretely checks the GT risk, behavior, or acceptance point."
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": [
+            "PRED-FOCUS-001"
+          ],
+          "evidence_ids": [
+            "REQ-SOURCE",
+            "EV-HUNK-001"
+          ],
+          "reason": "Focus cites requirement and code evidence that together justify asking the review question."
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding all passed."
+        }
+      }
+    },
+    "notes": "Judged only from blind-package predictions and anonymous evidence under rubric-v2 isolation controls."
+  }
+]

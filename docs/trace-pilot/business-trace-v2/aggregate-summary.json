@@ -1,0 +1,35 @@
+{
+  "total_requirements": 64,
+  "dimension_counts": {
+    "requirement_match": {
+      "pass": 30,
+      "fail": 34,
+      "unsure": 0
+    },
+    "mapping_relevance": {
+      "pass": 33,
+      "fail": 3,
+      "unsure": 28
+    },
+    "mapping_evidence_sufficiency": {
+      "pass": 33,
+      "fail": 31,
+      "unsure": 0
+    },
+    "focus_quality": {
+      "pass": 28,
+      "fail": 35,
+      "unsure": 1
+    },
+    "focus_grounding": {
+      "pass": 28,
+      "fail": 35,
+      "unsure": 1
+    }
+  },
+  "strict_e2e": {
+    "pass": 26,
+    "fail": 38,
+    "unsure": 0
+  }
+}
