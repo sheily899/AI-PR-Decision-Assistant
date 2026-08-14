@@ -40,3 +40,8 @@ $env:PYTHONPATH = 'src'
 ```
 
 重新生成会覆盖本目录的空白回收表；任何已填写的独立裁决结果必须先另存并通过回收表校验。
+
+## 当前裁决状态
+
+`blind-responses-independent-agent-draft.json` 是一次只读取盲包的隔离子 Agent 草案，便于复核
+对齐工作流是否可执行。它不是人工裁决，尚未冻结，不能用于正式 End-to-End Trace Coverage 计分。

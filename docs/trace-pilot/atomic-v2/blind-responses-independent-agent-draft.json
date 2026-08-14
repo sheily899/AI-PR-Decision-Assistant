@@ -1,0 +1,92 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "requirement_matches": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": [],
+      "GT-REQ-002": [],
+      "GT-REQ-003": []
+    },
+    "notes": "预测内容仅描述无需求输入时的推断行为，与三项冻结促销规则需求均无语义对齐。"
+  },
+  {
+    "blind_id": "BLIND-002",
+    "requirement_matches": {
+      "GT-REQ-001": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": []
+    },
+    "notes": "预测内容是缺少作者需求时的谨慎推断，不涉及模型重命名后的权限名称或 codename 一致性。"
+  },
+  {
+    "blind_id": "BLIND-003",
+    "requirement_matches": {
+      "GT-REQ-001": ["PRED-REQ-001"],
+      "GT-REQ-002": ["PRED-REQ-002"],
+      "GT-REQ-003": ["PRED-REQ-003"]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": ["PRED-MAP-001"],
+      "GT-REQ-002": ["PRED-MAP-002"],
+      "GT-REQ-003": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": ["PRED-FOCUS-001"],
+      "GT-REQ-002": ["PRED-FOCUS-002"],
+      "GT-REQ-003": []
+    },
+    "notes": "三项预测需求均与冻结需求语义对齐。映射 001 和 002 的摘录分别支持订单谓词与类型混用校验；映射 003 的单一摘录只更新了价格说明，未充分支持完整折扣语义保持，故不采纳其映射或关联 focus。"
+  },
+  {
+    "blind_id": "BLIND-004",
+    "requirement_matches": {
+      "GT-REQ-001": ["PRED-REQ-001"]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": ["PRED-MAP-001"]
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": ["PRED-FOCUS-001"]
+    },
+    "notes": "预测需求直接复述冻结需求；代码摘录展示前后向权限 name 与 codename 重命名及冲突处理，支持对应映射和审查问题。"
+  },
+  {
+    "blind_id": "BLIND-005",
+    "requirement_matches": {
+      "GT-REQ-001": []
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": []
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": []
+    },
+    "notes": "预测内容仅关于缺失需求输入的默认推断，不涉及工作流状态重新进入时创建新动作和通知。"
+  },
+  {
+    "blind_id": "BLIND-006",
+    "requirement_matches": {
+      "GT-REQ-001": ["PRED-REQ-001"]
+    },
+    "supported_mapping_ids": {
+      "GT-REQ-001": ["PRED-MAP-001"]
+    },
+    "supported_focus_ids": {
+      "GT-REQ-001": ["PRED-FOCUS-001"]
+    },
+    "notes": "预测需求覆盖状态重新进入、已完成历史动作不应抑制新动作和邮件通知；测试与 open-status 过滤摘录支持映射及其审查问题。"
+  }
+]
