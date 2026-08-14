@@ -170,9 +170,6 @@ export function SettingsPage() {
           <div>
             <p className="eyebrow">本地模型设置</p>
             <h1>配置模型与 API Key</h1>
-            <p className="lede">
-              这些凭据仅保存在当前机器的本地后端。前端只显示是否已配置与脱敏后的状态。
-            </p>
           </div>
           <span className="server-chip">
             <span className="status-dot" /> 仅本机可用
