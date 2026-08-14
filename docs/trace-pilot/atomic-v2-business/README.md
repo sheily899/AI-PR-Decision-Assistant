@@ -41,13 +41,17 @@ $env:PYTHONPATH = 'src'
 
 ## 当前裁决状态
 
-`blind-responses-independent-agent-draft.json` 是一次隔离子 Agent 草案。该裁决者被限制只能读取
+`blind-responses-independent-agent-draft.json` 是一次隔离子 Agent 三环草案。该裁决者被限制只能读取
 `blind-package.json` 与 `blind-responses.json`，并按固定 rubric 逐 GT requirement 判断
 requirement、mapping 与 focus 三环。结果显示 10 条原子判断中仅 1 条形成完整 E2E trace。
-
-该文件只能作为 draft AI adjudication 和后续人工复核材料；它不是 human-calibrated KPI，也不能直接
-替代正式盲审冻结结果。
 
 下一轮裁决使用 `rubric-v2.md`：它将旧的三环判断拆分为 Requirement Match、Mapping Relevance、
 Mapping Evidence Sufficiency、Focus Quality、Focus Grounding 与 Strict E2E 聚合，避免让 Mapping
 失败自动污染 Focus Quality 判断。
+
+`blind-responses-independent-agent-v2-draft.json` 是按 `rubric-v2.md` 重新裁决的隔离子 Agent 草案。
+V2 结果仍显示 Strict E2E 为 1/10，但能进一步区分：Requirement Match 4/10、Mapping Relevance
+5/10、Mapping Evidence Sufficiency 2/10、Focus Quality 2/10、Focus Grounding 1/10。
+
+以上 draft 文件只能作为 AI adjudication 和后续人工复核材料；它们不是 human-calibrated KPI，也不能
+直接替代正式盲审冻结结果。

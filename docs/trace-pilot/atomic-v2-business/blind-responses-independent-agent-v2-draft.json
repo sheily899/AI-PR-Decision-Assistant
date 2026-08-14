@@ -1,0 +1,386 @@
+[
+  {
+    "blind_id": "BLIND-001",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "unsure",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测覆盖 checkout/order predicate eligibility，但未明确覆盖价格谓词和 reward type 这一核心义务。"
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001", "EV-HUNK-003"],
+          "reason": "证据展示了 checkoutAndOrder promotion rules 和 order_predicate 输入，位于该义务相关路径。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "unsure",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001", "EV-HUNK-003"],
+          "reason": "证据足以显示新增 order_predicate，但不足以确认 price predicates 与 reward types 都被实现或验证。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": ["PRED-FOCUS-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001"],
+          "reason": "问题关注 catalogue data leakage 和 empty checkout，未直接检查 checkout/order price predicates 与 reward type validation。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": ["PRED-FOCUS-001"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-001"],
+          "reason": "引用的 changelog 不能支撑其关于 catalogue data leakage 或 empty checkout 的具体检查。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Focus Quality 和 Focus Grounding failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-002"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测明确表达 catalogue 与 checkout/order rule types 不得混用。"
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-002"],
+          "evidence_ids": ["EV-HUNK-005", "EV-HUNK-011"],
+          "reason": "测试证据直接覆盖 invalid order predicate 与 invalid catalogue predicate 的混用拒绝。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-002"],
+          "evidence_ids": ["EV-HUNK-005", "EV-HUNK-011"],
+          "reason": "证据展示单元与 e2e 测试围绕混用 predicate 的拒绝行为，足以支撑映射。"
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": ["PRED-FOCUS-002"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-005"],
+          "reason": "问题具体询问 catalogue 与 checkout/order segregation 是否可被绕过，契合 GT 风险。"
+        },
+        "focus_grounding": {
+          "status": "pass",
+          "prediction_ids": ["PRED-FOCUS-002"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-005"],
+          "reason": "需求和测试证据共同支撑 reviewer 检查 mixed configuration bypass。"
+        },
+        "strict_e2e": {
+          "status": "pass",
+          "reason": "All four core dimensions passed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-003"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测明确要求 checkout/order predicates 和 reward types 下保持 documented discount calculation semantics。"
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-003"],
+          "evidence_ids": ["EV-HUNK-002"],
+          "reason": "证据位于 line unit price discount/voucher 计算说明，属于折扣语义相关路径。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-003"],
+          "evidence_ids": ["EV-HUNK-002"],
+          "reason": "证据仅是 docstring 从 sales 改为 catalogue promotions，不能证明 checkout/order promotion 的语义保持。"
+        },
+        "focus_quality": {
+          "status": "pass",
+          "prediction_ids": ["PRED-FOCUS-003"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-002"],
+          "reason": "问题检查 reward types 与 stacking rules 的测试覆盖，切中 discount semantics 风险。"
+        },
+        "focus_grounding": {
+          "status": "unsure",
+          "prediction_ids": ["PRED-FOCUS-003"],
+          "evidence_ids": ["REQ-SOURCE", "EV-HUNK-002"],
+          "reason": "需求支持该问题方向，但 EV-HUNK-002 只显示文档文字变化，支撑当前 PR 触发该问题的证据不足。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Mapping Evidence Sufficiency failed."
+        }
+      }
+    },
+    "notes": "一个 requirement 严格通过；其余主要缺口是 reward/price 细节和 discount semantics 证据不足。"
+  },
+  {
+    "blind_id": "BLIND-002",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测描述 null/undefined 防护，未表达订单 refund status NONE/PARTIAL/FULL。"
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "映射 claim 是 null conditional check，和 refund status 暴露无关。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "EV-HUNK-001 只是 changelog，且不支持 null-check claim 或完整状态计算。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测描述 null/undefined 防护，未表达 refunded value 不应仍被视为 charged。"
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "映射 claim 与 payment/charge balance reporting 无关。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "changelog 只提 refundStatus 字段，不能支撑 balance reporting 扣除 refund 的实现。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding failed."
+        }
+      }
+    },
+    "notes": "预测整体偏离为 null-check 主题，两个 GT 均未命中。"
+  },
+  {
+    "blind_id": "BLIND-003",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测是关于无 authored requirements 时谨慎推断 Diff，不是 promotion predicate/reward type 业务义务。"
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "证据仅为 PromotionCreateInput type 字段 changelog，未显示 checkout/order price predicates 或 reward types。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "changelog 不能支持该 GT 的实现、验证或影响。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测没有表达 catalogue 与 checkout/order promotion rule types 不得混用。"
+        },
+        "mapping_relevance": {
+          "status": "unsure",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "PromotionCreateInput type 字段可能与类型区分有关，但匿名证据不足以确认它影响混用校验路径。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "证据只是 changelog，不能证明混用 rule types 被拒绝。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding failed."
+        }
+      },
+      "GT-REQ-003": {
+        "requirement_match": {
+          "status": "fail",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测没有表达 promotion discount calculation semantics。"
+        },
+        "mapping_relevance": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "PromotionCreateInput type 字段 changelog 与 downstream discount calculation semantics 无明确关系。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "fail",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001"],
+          "reason": "证据不能支持折扣计算语义保持。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Requirement Match, Mapping Evidence Sufficiency, Focus Quality, and Focus Grounding failed."
+        }
+      }
+    },
+    "notes": "预测为元层面的 diff 推断要求，未形成业务 trace。"
+  },
+  {
+    "blind_id": "BLIND-004",
+    "judgments": {
+      "GT-REQ-001": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-001"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测明确要求订单按交易暴露 NONE/PARTIAL/FULL refund status。"
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001", "EV-HUNK-003", "EV-HUNK-013", "EV-HUNK-017", "EV-HUNK-018", "EV-HUNK-019"],
+          "reason": "证据覆盖 Order refundStatus 字段、GraphQL enum 和状态定义，属于该义务相关路径。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "unsure",
+          "prediction_ids": ["PRED-MAP-001"],
+          "evidence_ids": ["EV-HUNK-001", "EV-HUNK-003", "EV-HUNK-013", "EV-HUNK-017", "EV-HUNK-018", "EV-HUNK-019"],
+          "reason": "证据显示字段和枚举说明，但未展示 resolver 或计算实现，无法确认状态确实按 transactions 计算。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Focus Quality and Focus Grounding failed."
+        }
+      },
+      "GT-REQ-002": {
+        "requirement_match": {
+          "status": "pass",
+          "prediction_ids": ["PRED-REQ-002"],
+          "evidence_ids": ["REQ-SOURCE"],
+          "reason": "预测明确表达 balance reporting 不应把 refunded value 仍视为 charged。"
+        },
+        "mapping_relevance": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-002"],
+          "evidence_ids": ["EV-HUNK-005", "EV-HUNK-007", "EV-HUNK-008", "EV-HUNK-009", "EV-HUNK-014"],
+          "reason": "证据直接位于 totalBalance 测试和 _resolve_total_balance 计算路径。"
+        },
+        "mapping_evidence_sufficiency": {
+          "status": "pass",
+          "prediction_ids": ["PRED-MAP-002"],
+          "evidence_ids": ["EV-HUNK-005", "EV-HUNK-007", "EV-HUNK-008", "EV-HUNK-009", "EV-HUNK-014"],
+          "reason": "实现和测试证据均显示 total_refunded/refund_pending 被从 charged balance 中扣除。"
+        },
+        "focus_quality": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供任何 predicted focus。"
+        },
+        "focus_grounding": {
+          "status": "fail",
+          "prediction_ids": [],
+          "evidence_ids": [],
+          "reason": "未提供 focus 及其需求和代码证据。"
+        },
+        "strict_e2e": {
+          "status": "fail",
+          "reason": "Focus Quality and Focus Grounding failed."
+        }
+      }
+    },
+    "notes": "需求和映射总体较好，但没有 predicted focuses，因此 strict E2E 均失败。"
+  }
+]
