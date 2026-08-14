@@ -432,7 +432,7 @@ function NewReview({ onReviewCreated }: { onReviewCreated: (reviewId: string) =>
                 </div>
               </div>
               <p className="privacy-note">
-                远程分析会使用本地后端已保存的模型配置；前端不会回显明文 Key。<a href="#settings">去配置模型</a>
+                <a href="#settings">去配置模型</a>
               </p>
               <label className="consent">
                 <input
