@@ -27,11 +27,11 @@ test("浅色界面的可交互文字保持暖色高对比", async ({ page }) => 
   await page.goto("/");
   await expect(page.getByRole("link", { name: "模型与连接" })).toHaveCSS(
     "color",
-    "rgb(93, 81, 66)",
+    "rgb(98, 85, 71)",
   );
   await expect(page.getByRole("button", { name: "开始分析" })).toHaveCSS(
     "color",
-    "rgb(119, 109, 96)",
+    "rgb(122, 110, 95)",
   );
 });
 
@@ -40,5 +40,5 @@ test("公开示例目录使用独立的浅色目录布局", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "审阅示例目录" })).toBeVisible();
   await expect(page.locator(".replay-entry")).toHaveCount(1);
   await expect(page.locator(".replay-entry")).toHaveCSS("background-color", "rgb(255, 250, 240)");
-  await expect(page.getByRole("link", { name: "查看示例" })).toHaveCSS("background-color", "rgb(117, 83, 30)");
+  await expect(page.getByRole("link", { name: "查看示例" })).toHaveCSS("background-color", "rgb(234, 217, 188)");
 });
